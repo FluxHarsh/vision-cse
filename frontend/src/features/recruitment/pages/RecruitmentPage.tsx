@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import RecruitmentShell from '../components/RecruitmentShell'
+import { supabase } from '../lib/supabase'
 
 const sections = 'ABCDEFGHIJ'.split('')
 const verticals = [
@@ -27,6 +28,7 @@ export default function RecruitmentPage() {
   const [reduceMotion, setReduceMotion] = useState(false)
   const [isCompiling, setIsCompiling] = useState(false)
   const [draftId, setDraftId] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState('')
   const matrixRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -182,7 +184,7 @@ export default function RecruitmentPage() {
     return () => window.removeEventListener('pointermove', updatePointer)
   }, [])
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (isCompiling) return
     const controls = Array.from(event.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select'))
@@ -193,11 +195,27 @@ export default function RecruitmentPage() {
       return
     }
 
+    if (!supabase) { setSubmitError('error: application service is not configured'); return }
+    const values = new FormData(event.currentTarget)
+    const applicationCode = makeDraftId()
     setIsCompiling(true)
-    window.setTimeout(() => {
-      setDraftId(makeDraftId())
+    setSubmitError('')
+    try {
+    const { error } = await supabase.from('recruitment_applications').insert({
+      application_code: applicationCode,
+      full_name: values.get('fullName'), contact: values.get('contact'), email: values.get('email'),
+      scholar_number: values.get('scholarNumber'), branch: values.get('branch'), section: values.get('section'),
+      vertical: values.get('vertical'), resume: values.get('resume') || null,
+      codeforces: values.get('codeforces') || null, codechef: values.get('codechef') || null,
+      leetcode: values.get('leetcode') || null,
+    })
+    setIsCompiling(false)
+    if (error) { console.error('Supabase application insert failed:', error); setSubmitError(`error: submission failed (${error.code ?? 'unknown'}): ${error.message}`); return }
+    setDraftId(applicationCode)
+    } catch {
       setIsCompiling(false)
-    }, 550)
+      setSubmitError('error: could not connect to the application service. Please try again.')
+    }
   }
 
   return <>
@@ -223,8 +241,7 @@ export default function RecruitmentPage() {
       {draftId ? (
         <section className="terminal-success" role="status">
           <p className="success-title">&gt; compile complete</p>
-          <pre><span>✓ local draft generated</span>{'\n'}id: {draftId}{'\n'}status: not submitted to server</pre>
-          <p className="success-note">This preview did not send or save your application.</p>
+          <pre><span>✓ application received</span>{'\n'}id: {draftId}{'\n'}status: submitted</pre>
         </section>
       ) : (
         <form className="application-form" noValidate onSubmit={handleSubmit}>
@@ -273,7 +290,8 @@ export default function RecruitmentPage() {
             </div>
           </section>
 
-          <button className="submit-button" type="submit" disabled={isCompiling}>{isCompiling ? '[ COMPILING... ]' : '[ COMPILE & SUBMIT ]'}</button>
+          {submitError && <p role="alert" className="success-note">{submitError}</p>}
+          <button className="submit-button" type="submit" disabled={isCompiling}>{isCompiling ? '[ SUBMITTING... ]' : '[ COMPILE & SUBMIT ]'}</button>
         </form>
       )}
     </RecruitmentShell>
