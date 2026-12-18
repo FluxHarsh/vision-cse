@@ -24,6 +24,7 @@ revoke all on public.recruitment_applications from anon, authenticated;
 revoke all on public.recruitment_admins from anon, authenticated;
 grant insert on public.recruitment_applications to anon, authenticated;
 grant select on public.recruitment_applications to authenticated;
+grant update, delete on public.recruitment_applications to authenticated;
 grant select on public.recruitment_admins to authenticated;
 
 drop policy if exists "public can submit applications" on public.recruitment_applications;
@@ -33,6 +34,17 @@ with check (true);
 
 create policy "authenticated admins can view applications"
 on public.recruitment_applications for select to authenticated
+using (exists (select 1 from public.recruitment_admins a where a.user_id = auth.uid()));
+
+drop policy if exists "admins can update applications" on public.recruitment_applications;
+create policy "admins can update applications"
+on public.recruitment_applications for update to authenticated
+using (exists (select 1 from public.recruitment_admins a where a.user_id = auth.uid()))
+with check (exists (select 1 from public.recruitment_admins a where a.user_id = auth.uid()));
+
+drop policy if exists "admins can delete applications" on public.recruitment_applications;
+create policy "admins can delete applications"
+on public.recruitment_applications for delete to authenticated
 using (exists (select 1 from public.recruitment_admins a where a.user_id = auth.uid()));
 
 create policy "admins can read own admin record"
