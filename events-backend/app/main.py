@@ -11,8 +11,35 @@ from app.auth.routers import (
 )
 from app.core.config import settings
 from app.core.database import Base, engine
-from app.models import AuthSession, Event, EventTeam, EventTeamMember, StaffUser, TeamTask, User  # noqa: F401
+from app.models import (  # noqa: F401
+    AttendanceRecord,
+    AuthSession,
+    Certificate,
+    CertificateTemplate,
+    Coupon,
+    EmailLog,
+    Event,
+    EventTeam,
+    EventTeamMember,
+    PaymentSubmission,
+    Registration,
+    EventResource,
+    StaffUser,
+    TeamTask,
+    User,
+)
+from app.modules.attendance.router import staff_attendance_router, user_passes_router
+from app.modules.certificates.router import admin_certs_router, user_certs_router
+from app.modules.coupons.router import admin_coupons_router, public_coupons_router
 from app.modules.events.router import admin_events_router, public_router as public_events_router
+from app.modules.payments.router import staff_payments_router
+from app.modules.registrations.router import public_reg_router, staff_reg_router
+from app.modules.resources.router import (
+    public_resource_dl_router,
+    public_resources_router,
+    staff_resources_router,
+    user_resources_router,
+)
 from app.modules.teams.router import admin_teams_router, moderator_teams_router
 
 
@@ -55,9 +82,22 @@ def health_check():
 
 
 app.include_router(public_events_router)
+app.include_router(public_resources_router)
+app.include_router(public_resource_dl_router)
+app.include_router(public_coupons_router)
+app.include_router(public_reg_router)
 app.include_router(admin_events_router)
+app.include_router(admin_coupons_router)
 app.include_router(admin_teams_router)
 app.include_router(moderator_teams_router)
+app.include_router(staff_reg_router)
+app.include_router(staff_payments_router)
+app.include_router(staff_attendance_router)
+app.include_router(staff_resources_router)
+app.include_router(admin_certs_router)
+app.include_router(user_passes_router)
+app.include_router(user_resources_router)
+app.include_router(user_certs_router)
 app.include_router(admin_auth_router)
 app.include_router(moderator_auth_router)
 app.include_router(user_auth_router)
