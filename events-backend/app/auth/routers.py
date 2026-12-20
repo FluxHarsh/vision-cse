@@ -1,3 +1,7 @@
+import hashlib
+import secrets
+from datetime import timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,16 +20,20 @@ from app.auth.service import (
     revoke_all_subject_sessions,
     rotate_realm_session,
 )
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import AuthRealm, hash_password, utc_now, verify_password
-from app.models.auth import AuthSession, User
+from app.models.auth import AuthSession, PasswordResetToken, User
 from app.schemas.auth import (
     AuthMessageResponse,
     ChangePasswordRequest,
+    ForgotPasswordRequest,
     IdentityResponse,
     LoginRequest,
+    ResetPasswordRequest,
     SessionOut,
 )
+from app.services.mailer import send_email
 
 
 def _to_identity(p: AuthenticatedPrincipal) -> IdentityResponse:
@@ -136,6 +144,75 @@ def user_change_password(
     # Revoke all OTHER active sessions for this user
     revoke_all_subject_sessions(db, acc.id, AuthRealm.USER, except_session_id=principal.session_id)
     return AuthMessageResponse(message="Password updated successfully.")
+
+
+@user_auth_router.post("/forgot-password", response_model=AuthMessageResponse)
+def user_forgot_password(body: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    # Always return a generic message to prevent email enumeration
+    generic_msg = "If an account exists for that email, a password reset link has been sent."
+    normalized = str(body.email).strip().lower()
+    acc = db.scalar(select(User).where(User.email == normalized, User.is_active.is_(True)))
+    if not acc:
+        return AuthMessageResponse(message=generic_msg)
+
+    # Invalidate prior unused reset tokens for this user
+    now = utc_now()
+    old_tokens = db.scalars(
+        select(PasswordResetToken).where(PasswordResetToken.user_id == acc.id, PasswordResetToken.used_at.is_(None))
+    ).all()
+    for ot in old_tokens:
+        ot.used_at = now
+
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    db.add(
+        PasswordResetToken(
+            user_id=acc.id,
+            token_hash=token_hash,
+            expires_at=now + timedelta(minutes=30),
+        )
+    )
+    db.commit()
+
+    reset_url = f"{settings.frontend_base_url.rstrip('/')}/reset-password?token={raw_token}"
+    send_email(
+        db,
+        recipient_email=acc.email,
+        subject="Reset Your Vision CSE Events Password",
+        body_text=(
+            f"Hi {acc.full_name},\n\n"
+            f"We received a request to reset your Vision CSE Events password.\n"
+            f"Click the link below to choose a new password (expires in 30 minutes):\n\n"
+            f"{reset_url}\n\n"
+            "If you did not request this, you can safely ignore this email."
+        ),
+        email_type="password_reset",
+        contains_secret=True,
+    )
+    return AuthMessageResponse(message=generic_msg)
+
+
+@user_auth_router.post("/reset-password", response_model=AuthMessageResponse)
+def user_reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)):
+    token_hash = hashlib.sha256(body.token.strip().encode("utf-8")).hexdigest()
+    now = utc_now()
+    row = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash))
+    if not row or row.used_at is not None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or already-used reset link.")
+    exp = row.expires_at if row.expires_at.tzinfo is not None else row.expires_at.replace(tzinfo=timezone.utc)
+    if exp <= now:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This reset link has expired. Please request a new one.")
+
+    acc = db.scalar(select(User).where(User.id == row.user_id, User.is_active.is_(True)))
+    if not acc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Account not found or inactive.")
+
+    acc.password_hash = hash_password(body.new_password)
+    acc.must_change_password = False
+    row.used_at = now
+    db.commit()
+    revoke_all_subject_sessions(db, acc.id, AuthRealm.USER)
+    return AuthMessageResponse(message="Password reset successfully. You can now sign in with your new password.")
 
 
 # ==================== RBAC & SESSION MANAGEMENT (/api/v1/rbac, /api/v1/admin/sessions) ====================

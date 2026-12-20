@@ -27,7 +27,20 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5175,http://127.0.0.1:5175"
     enable_docs: bool = True
 
-    # Optional SMTP email settings (when empty in dev, Mailer logs to stdout only)
+    # Mail provider settings: 'auto' | 'resend' | 'smtp' | 'console'
+    # 'auto' picks Resend if RESEND_API_KEY is set, else SMTP if SMTP_HOST is set, else console logging.
+    mail_provider: str = "auto"
+    resend_api_key: str = ""
+    resend_api_url: str = "https://api.resend.com/emails"
+    mail_from: str = "Vision CSE Events <onboarding@resend.dev>"
+    mail_reply_to: str = ""
+    # Testing helper for Resend's onboarding@resend.dev sandbox sender:
+    # When set, ALL outbound emails are delivered to this single verified email
+    # with [TEST -> original@email] in the subject. Leave EMPTY in production!
+    mail_test_override_to: str = ""
+    mail_daily_soft_limit: int = 100
+
+    # Optional SMTP fallback settings (used when MAIL_PROVIDER=smtp or auto without Resend key)
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""

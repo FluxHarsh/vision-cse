@@ -19,11 +19,16 @@ from app.models import (  # noqa: F401
     Coupon,
     EmailLog,
     Event,
+    EventAnnouncement,
     EventTeam,
     EventTeamMember,
+    PasswordResetToken,
     PaymentSubmission,
     Registration,
     EventResource,
+    FeedbackResponse,
+    FeedbackSubmissionLock,
+    GalleryItem,
     StaffUser,
     TeamTask,
     User,
@@ -31,7 +36,15 @@ from app.models import (  # noqa: F401
 from app.modules.attendance.router import staff_attendance_router, user_passes_router
 from app.modules.certificates.router import admin_certs_router, user_certs_router
 from app.modules.coupons.router import admin_coupons_router, public_coupons_router
+from app.modules.emails.router import (
+    admin_emails_router,
+    public_announcements_router,
+    staff_emails_router,
+    user_announcements_router,
+)
 from app.modules.events.router import admin_events_router, public_router as public_events_router
+from app.modules.feedback.router import staff_feedback_router, user_feedback_router
+from app.modules.gallery.router import public_gallery_router, staff_gallery_router
 from app.modules.payments.router import staff_payments_router
 from app.modules.registrations.router import public_reg_router, staff_reg_router
 from app.modules.resources.router import (
@@ -82,6 +95,8 @@ def health_check():
 
 
 app.include_router(public_events_router)
+app.include_router(public_announcements_router)
+app.include_router(public_gallery_router)
 app.include_router(public_resources_router)
 app.include_router(public_resource_dl_router)
 app.include_router(public_coupons_router)
@@ -94,9 +109,15 @@ app.include_router(staff_reg_router)
 app.include_router(staff_payments_router)
 app.include_router(staff_attendance_router)
 app.include_router(staff_resources_router)
+app.include_router(staff_feedback_router)
+app.include_router(staff_gallery_router)
 app.include_router(admin_certs_router)
+app.include_router(admin_emails_router)
+app.include_router(staff_emails_router)
 app.include_router(user_passes_router)
+app.include_router(user_announcements_router)
 app.include_router(user_resources_router)
+app.include_router(user_feedback_router)
 app.include_router(user_certs_router)
 app.include_router(admin_auth_router)
 app.include_router(moderator_auth_router)

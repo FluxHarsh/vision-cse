@@ -107,6 +107,24 @@ def public_register_for_event(
     if not event.registrations_enabled or event.is_archived or event.status == "closed":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Registrations are closed for this event.")
 
+    # Auto-close if past reg_close_at (supports YYYY-MM-DD or ISO datetime strings)
+    if event.reg_close_at and event.reg_close_at.strip():
+        raw_close = event.reg_close_at.strip()
+        try:
+            if len(raw_close) == 10:
+                close_dt = datetime.fromisoformat(f"{raw_close}T23:59:59+00:00")
+            else:
+                close_dt = datetime.fromisoformat(raw_close.replace("Z", "+00:00"))
+                if close_dt.tzinfo is None:
+                    close_dt = close_dt.replace(tzinfo=timezone.utc)
+            if datetime.now(timezone.utc) > close_dt:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Registration deadline has passed for this event.",
+                )
+        except ValueError:
+            pass  # ignore non-ISO display strings
+
     # Capacity check
     active_count = db.scalar(
         select(func.count(Registration.id)).where(

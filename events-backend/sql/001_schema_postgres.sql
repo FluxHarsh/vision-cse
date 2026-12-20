@@ -261,3 +261,74 @@ CREATE TABLE IF NOT EXISTS event_resources (
 );
 
 CREATE INDEX IF NOT EXISTS ix_event_resources_event_id ON event_resources (event_id);
+
+-- Event Feedback (structurally unlinkable anonymous mode + separate duplicate lock)
+CREATE TABLE IF NOT EXISTS feedback_responses (
+    id                  VARCHAR(36) PRIMARY KEY,
+    event_id            VARCHAR(36) NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    is_anonymous        BOOLEAN NOT NULL DEFAULT TRUE,
+    participant_name    VARCHAR(120),
+    overall_rating      INTEGER NOT NULL CHECK (overall_rating BETWEEN 1 AND 5),
+    speaker_rating      INTEGER NOT NULL CHECK (speaker_rating BETWEEN 1 AND 5),
+    content_rating      INTEGER NOT NULL CHECK (content_rating BETWEEN 1 AND 5),
+    organization_rating INTEGER NOT NULL CHECK (organization_rating BETWEEN 1 AND 5),
+    comments            TEXT NOT NULL DEFAULT '',
+    submitted_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_feedback_responses_event_id ON feedback_responses (event_id);
+
+CREATE TABLE IF NOT EXISTS feedback_submission_locks (
+    id              VARCHAR(36) PRIMARY KEY,
+    event_id        VARCHAR(36) NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    registration_id VARCHAR(36) NOT NULL REFERENCES registrations(id) ON DELETE CASCADE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_fb_lock_event_reg UNIQUE (event_id, registration_id)
+);
+
+-- Event Gallery (photos, uploaded videos & external video links)
+CREATE TABLE IF NOT EXISTS gallery_items (
+    id                VARCHAR(36) PRIMARY KEY,
+    event_id          VARCHAR(36) NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    album             VARCHAR(120) NOT NULL DEFAULT 'General',
+    media_type        VARCHAR(20) NOT NULL CHECK (media_type IN ('photo', 'video_upload', 'video_link')),
+    stored_filename   VARCHAR(255),
+    original_filename VARCHAR(255),
+    external_url      VARCHAR(1000),
+    caption           VARCHAR(400) NOT NULL DEFAULT '',
+    is_published      BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by_id     VARCHAR(36),
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_gallery_items_event_id ON gallery_items (event_id);
+CREATE INDEX IF NOT EXISTS ix_gallery_items_published ON gallery_items (is_published);
+
+-- Password Reset Tokens (single-use, expiring, SHA-256 hashed)
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id         VARCHAR(36) PRIMARY KEY,
+    user_id    VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash VARCHAR(128) NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at    TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_pw_reset_user_id ON password_reset_tokens (user_id);
+
+-- Event Announcements (public/participant feed + optional email broadcast)
+CREATE TABLE IF NOT EXISTS event_announcements (
+    id              VARCHAR(36) PRIMARY KEY,
+    event_id        VARCHAR(36) NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    title           VARCHAR(180) NOT NULL,
+    body            TEXT NOT NULL,
+    audience        VARCHAR(20) NOT NULL DEFAULT 'confirmed' CHECK (audience IN ('all', 'confirmed', 'pending', 'attended')),
+    is_published    BOOLEAN NOT NULL DEFAULT TRUE,
+    emailed_count   INTEGER NOT NULL DEFAULT 0,
+    created_by_id   VARCHAR(36),
+    created_by_name VARCHAR(120) NOT NULL DEFAULT 'Admin',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_event_announcements_event_id ON event_announcements (event_id);
+CREATE INDEX IF NOT EXISTS ix_event_announcements_published ON event_announcements (is_published);
