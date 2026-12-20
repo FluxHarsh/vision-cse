@@ -1,0 +1,15 @@
+# Python / Virtualenv
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local secrets & database
+.env
+*.db
+*.sqlite
+*.sqlite3
+
+# Local uploaded files
+uploads/
