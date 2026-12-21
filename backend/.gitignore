@@ -1,0 +1,14 @@
+# dependencies and build output
+node_modules
+dist
+
+# secrets: never commit real env files (the root .gitignore does NOT cover this)
+.env
+.env.*
+!.env.example
+
+# logs and tool caches
+*.log
+coverage
+*.tsbuildinfo
+.DS_Store

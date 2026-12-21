@@ -1,0 +1,134 @@
+from datetime import datetime
+from typing import Literal
+from pydantic import BaseModel, Field, model_validator
+
+EventStatus = Literal["upcoming", "open", "closing_soon", "closed", "archived"]
+RegMode = Literal["individual", "team"]
+FieldType = Literal["text", "email", "number", "url", "select", "checkbox", "textarea"]
+
+
+class CustomFieldSchema(BaseModel):
+    key: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9_]+$")
+    label: str = Field(min_length=1, max_length=120)
+    type: FieldType = "text"
+    required: bool = False
+    options: list[str] = Field(default_factory=list)
+
+
+class EventCreateRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+    summary: str = Field(default="", max_length=400)
+    description: str = Field(default="", max_length=10000)
+    venue: str = Field(default="", max_length=200)
+    event_date: str = Field(default="", max_length=40)
+    event_time: str = Field(default="", max_length=80)
+    reg_open_at: str = Field(default="", max_length=40)
+    reg_close_at: str = Field(default="", max_length=40)
+
+    max_capacity: int = Field(default=100, ge=0, le=100000)
+    is_paid: bool = False
+    fee_inr: int = Field(default=0, ge=0, le=1000000)
+    registration_mode: RegMode = "individual"
+    max_team_size: int = Field(default=1, ge=1, le=20)
+
+    upi_id: str = Field(default="", max_length=120)
+    coordinators: list[str] = Field(default_factory=list)
+    custom_fields: list[CustomFieldSchema] = Field(default_factory=list)
+
+    status: EventStatus = "upcoming"
+    is_active: bool = False
+    is_published: bool = True
+    registrations_enabled: bool = True
+    allow_cancellation: bool = True
+    allow_payment_resubmit: bool = True
+
+    @model_validator(mode="after")
+    def _normalize_payment_and_team(self):
+        if not self.is_paid:
+            self.fee_inr = 0
+        if self.registration_mode == "individual":
+            self.max_team_size = 1
+        elif self.max_team_size < 2:
+            self.max_team_size = 2
+        return self
+
+
+class EventUpdateRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=200)
+    summary: str | None = Field(default=None, max_length=400)
+    description: str | None = Field(default=None, max_length=10000)
+    venue: str | None = Field(default=None, max_length=200)
+    event_date: str | None = Field(default=None, max_length=40)
+    event_time: str | None = Field(default=None, max_length=80)
+    reg_open_at: str | None = Field(default=None, max_length=40)
+    reg_close_at: str | None = Field(default=None, max_length=40)
+
+    max_capacity: int | None = Field(default=None, ge=0, le=100000)
+    is_paid: bool | None = None
+    fee_inr: int | None = Field(default=None, ge=0, le=1000000)
+    registration_mode: RegMode | None = None
+    max_team_size: int | None = Field(default=None, ge=1, le=20)
+
+    upi_id: str | None = Field(default=None, max_length=120)
+    coordinators: list[str] | None = None
+    custom_fields: list[CustomFieldSchema] | None = None
+
+    status: EventStatus | None = None
+    is_active: bool | None = None
+    is_published: bool | None = None
+    is_archived: bool | None = None
+    registrations_enabled: bool | None = None
+    allow_cancellation: bool | None = None
+    allow_payment_resubmit: bool | None = None
+
+
+class EventOut(BaseModel):
+    id: str
+    title: str
+    summary: str
+    description: str
+    banner_url: str | None
+    venue: str
+    event_date: str
+    event_time: str
+    reg_open_at: str
+    reg_close_at: str
+    max_capacity: int
+    is_paid: bool
+    fee_inr: int
+    registration_mode: str
+    max_team_size: int
+    upi_id: str
+    upi_qr_url: str | None
+    coordinators: list[str]
+    custom_fields: list[CustomFieldSchema]
+    status: str
+    is_active: bool
+    is_published: bool
+    is_archived: bool
+    registrations_enabled: bool
+    allow_cancellation: bool
+    allow_payment_resubmit: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class PublicEventCardOut(BaseModel):
+    id: str
+    title: str
+    summary: str
+    banner_url: str | None
+    venue: str
+    event_date: str
+    event_time: str
+    is_paid: bool
+    fee_inr: int
+    registration_mode: str
+    status: str
+    is_active: bool
+    is_archived: bool
+
+
+class PublicEventsResponse(BaseModel):
+    upcoming: list[PublicEventCardOut]
+    past: list[PublicEventCardOut]
