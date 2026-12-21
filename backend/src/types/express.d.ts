@@ -1,6 +1,7 @@
 import type { Logger } from "pino";
+import type { AuthUser } from "../modules/auth/auth.types.js";
 
-// Tell TypeScript about the two fields our middleware adds to every request.
+// Tell TypeScript about the fields our middleware adds to every request.
 declare global {
   namespace Express {
     interface Request {
@@ -8,6 +9,10 @@ declare global {
       id: string;
       /** Logger that already includes { requestId } in every line. */
       log: Logger;
+      /** Set by requireAuth. Undefined on routes that do not require login. */
+      user?: AuthUser;
+      /** Set by requireAuth: the id of the session row used for this request. */
+      sessionId?: string;
     }
   }
 }
