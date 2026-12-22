@@ -1,17 +1,82 @@
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { RECRUITMENT_OPEN } from '../config/siteConfig'
+import HomePage from '../features/home/pages/HomePage'
+import TeamPage from '../features/home/pages/TeamPage'
+import AdminLoginPortalPage from '../features/admin/pages/AdminLoginPortalPage'
+import { EventsStaffAuthProvider } from '../features/events/context/EventsAuthContext'
+import EventAdminLayout from '../features/events/components/EventAdminLayout'
+import EventsOverviewPage from '../features/events/pages/EventsOverviewPage'
+import EventsManagePage from '../features/events/pages/EventsManagePage'
+import EventsTeamsPage from '../features/events/pages/EventsTeamsPage'
+import EventsCouponsPage from '../features/events/pages/EventsCouponsPage'
+import EventsRegistrationsPage from '../features/events/pages/EventsRegistrationsPage'
+import EventsPaymentsPage from '../features/events/pages/EventsPaymentsPage'
+import EventsAttendancePage from '../features/events/pages/EventsAttendancePage'
+import EventsResourcesPage from '../features/events/pages/EventsResourcesPage'
+import EventsCertificatesPage from '../features/events/pages/EventsCertificatesPage'
+import EventsGalleryPage from '../features/events/pages/EventsGalleryPage'
+import EventsFeedbackPage from '../features/events/pages/EventsFeedbackPage'
+import EventsEmailsPage from '../features/events/pages/EventsEmailsPage'
+import EventsSessionsPage from '../features/events/pages/EventsSessionsPage'
+import RecruitmentClosedPage from '../features/recruitment/pages/RecruitmentClosedPage'
 import RecruitmentPage from '../features/recruitment/pages/RecruitmentPage'
 import AdminLoginPage from '../features/recruitment/pages/AdminLoginPage'
 import AdminDashboardPage from '../features/recruitment/pages/AdminDashboardPage'
 
-function HomePage() {
-  return <main className="home-page"><p className="eyebrow">VISION CSE · MANIT BHOPAL</p><h1>Hello world</h1><p>Your existing home page is preserved.</p><Link className="text-link" to="/recruitment">Open recruitment preview ↗</Link></main>
+function ScrollManager() {
+  const { pathname, hash } = useLocation()
+  useEffect(() => {
+    if (hash) {
+      const id = hash.slice(1)
+      window.setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+      }, 40)
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
+  }, [pathname, hash])
+  return null
 }
+
 export default function AppRoutes() {
-  return <BrowserRouter><Routes>
-    <Route path="/" element={<HomePage />} />
-    <Route path="/recruitment" element={<RecruitmentPage />} />
-    <Route path="/recruitment/admin/login" element={<AdminLoginPage />} />
-    <Route path="/recruitment/admin" element={<AdminDashboardPage />} />
-    <Route path="*" element={<Navigate to="/" replace />} />
-  </Routes></BrowserRouter>
+  return (
+    <EventsStaffAuthProvider>
+      <BrowserRouter>
+        <ScrollManager />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/team" element={<TeamPage />} />
+          <Route path="/admin" element={<AdminLoginPortalPage />} />
+
+          {/* Event Admin Panel (direct /admin login required; no public links) */}
+          <Route path="/events/admin" element={<EventAdminLayout />}>
+            <Route index element={<EventsOverviewPage />} />
+            <Route path="events" element={<EventsManagePage />} />
+            <Route path="teams" element={<EventsTeamsPage />} />
+            <Route path="coupons" element={<EventsCouponsPage />} />
+            <Route path="registrations" element={<EventsRegistrationsPage />} />
+            <Route path="payments" element={<EventsPaymentsPage />} />
+            <Route path="attendance" element={<EventsAttendancePage />} />
+            <Route path="resources" element={<EventsResourcesPage />} />
+            <Route path="certificates" element={<EventsCertificatesPage />} />
+            <Route path="gallery" element={<EventsGalleryPage />} />
+            <Route path="feedback" element={<EventsFeedbackPage />} />
+            <Route path="emails" element={<EventsEmailsPage />} />
+            <Route path="sessions" element={<EventsSessionsPage />} />
+          </Route>
+
+          <Route
+            path="/recruitment"
+            element={RECRUITMENT_OPEN ? <RecruitmentPage /> : <RecruitmentClosedPage />}
+          />
+          {/* Direct preview of the live recruitment form anytime (before launch) */}
+          <Route path="/recruitment/form" element={<RecruitmentPage />} />
+          <Route path="/recruitment/admin/login" element={<AdminLoginPage />} />
+          <Route path="/recruitment/admin" element={<AdminDashboardPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </EventsStaffAuthProvider>
+  )
 }
