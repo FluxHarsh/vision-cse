@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { useEventsUserAuth } from '../../events/context/EventsUserAuthContext'
 
 interface SiteHeaderProps {
   scrolled?: boolean
@@ -13,7 +12,6 @@ export default function SiteHeader({
 }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
-  const { user } = useEventsUserAuth()
   const isHome = pathname === '/'
 
   const navLink = (hash: string, label: string) => {
@@ -63,12 +61,6 @@ export default function SiteHeader({
           </nav>
 
           <div className="vc-nav-right">
-            <Link
-              to={user ? '/portal' : '/login'}
-              className="vc-btn vc-btn-ghost vc-btn-sm vc-nav-cta"
-            >
-              {user ? 'My Events' : 'Login'}
-            </Link>
             <Link to="/recruitment" className="vc-btn vc-btn-primary vc-btn-sm vc-nav-cta">
               Recruitment →
             </Link>
@@ -98,13 +90,6 @@ export default function SiteHeader({
         <Link to="/team" onClick={() => setMenuOpen(false)}>Team</Link>
         {navLink('arena', 'Arena')}
         {navLink('contact', 'Contact')}
-        <Link
-          to={user ? '/portal' : '/login'}
-          className="vc-btn vc-btn-ghost"
-          onClick={() => setMenuOpen(false)}
-        >
-          {user ? 'My Events →' : 'Event Login →'}
-        </Link>
         <Link to="/recruitment" className="vc-btn vc-btn-primary" onClick={() => setMenuOpen(false)}>
           Recruitment →
         </Link>
