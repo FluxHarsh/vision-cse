@@ -1,0 +1,56 @@
+# Judge0 CE for Arena. Based on the official v1.13.1 compose file, with two changes:
+#   1. the API port is bound to ${JUDGE0_BIND} (default 127.0.0.1), NOT to every network interface;
+#   2. the image is configurable (${JUDGE0_IMAGE}).
+# Run it through ./setup.sh, which writes judge0.conf and .env first.
+#
+# WHY THE PORT BINDING MATTERS: Docker publishes ports by editing the firewall (iptables) itself, which
+# BYPASSES ufw. "ports: 2358:2358" would expose the code-execution API to the whole internet even if
+# ufw says "deny". Binding to a private address is the only reliable fix on the Docker side.
+
+x-logging:
+  &default-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 100M
+
+services:
+  server:
+    image: ${JUDGE0_IMAGE:-judge0/judge0:1.13.1}
+    volumes:
+      - ./judge0.conf:/judge0.conf:ro
+    ports:
+      - "${JUDGE0_BIND:-127.0.0.1}:2358:2358"
+    privileged: true # isolate (the sandbox) needs it. This is why the VM must run nothing else that matters.
+    <<: *default-logging
+    restart: always
+
+  workers:
+    image: ${JUDGE0_IMAGE:-judge0/judge0:1.13.1}
+    command: ["./scripts/workers"]
+    volumes:
+      - ./judge0.conf:/judge0.conf:ro
+    privileged: true
+    <<: *default-logging
+    restart: always
+
+  db:
+    image: postgres:16.2
+    env_file: judge0.conf
+    volumes:
+      - data:/var/lib/postgresql/data/
+    <<: *default-logging
+    restart: always
+
+  redis:
+    image: redis:7.2.4
+    command: [
+      "bash", "-c",
+      'docker-entrypoint.sh --appendonly no --requirepass "$$REDIS_PASSWORD"'
+    ]
+    env_file: judge0.conf
+    <<: *default-logging
+    restart: always
+
+volumes:
+  data:

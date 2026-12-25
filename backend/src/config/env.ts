@@ -18,6 +18,7 @@ const envSchema = z
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
+
     // Comma-separated list of browser origins allowed to call this API.
     CORS_ORIGINS: z
       .string()
@@ -32,15 +33,62 @@ const envSchema = z
         message:
           "must be a comma-separated list of origins like https://example.com (no path, no trailing slash, no '*')",
       }),
+
+    // --- Database (Task 2) ---
+    DATABASE_URL: z
+      .string()
+      .refine((value) => /^postgres(ql)?:\/\//.test(value), {
+        message: "must be a PostgreSQL connection string starting with postgresql://",
+      }),
+    // Max connections in THIS process's pool. All API instances together must stay
+    // below Postgres's max_connections (default 100, shared with the events database).
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+
+    // --- Authentication (Task 3) ---
+    // The OAuth client ID is PUBLIC (it is visible in the browser), not a secret.
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    STUDENT_EMAIL_DOMAIN: z
+      .string()
+      .toLowerCase()
+      .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, { message: "must be a domain like stu.manit.ac.in" })
+      .default("stu.manit.ac.in"),
+    SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+    LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(10),
+
+    // --- Object storage for test data (Task 5). Any S3-compatible service: Cloudflare R2 in
+    // production, MinIO on your laptop. Optional in development (test-case routes answer 503
+    // until set); required in production.
+    S3_ENDPOINT: z.url().optional(), // R2: https://<account-id>.r2.cloudflarestorage.com
+    S3_REGION: z.string().min(1).default("auto"), // R2 uses "auto"; real AWS S3 needs the bucket's region
+    S3_BUCKET: z.string().min(3).optional(),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    S3_FORCE_PATH_STYLE: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"), // MinIO needs true
+    UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+
+    // Test-data limits (decision D35, provisional: tune after the Judge0 measurements in Task 7).
+    TESTCASE_MAX_FILE_BYTES: z.coerce.number().int().min(1024).max(1_073_741_824).default(10 * 1024 * 1024),
+    TESTCASE_MAX_PER_PROBLEM: z.coerce.number().int().min(1).max(1000).default(100),
+    TESTCASE_MAX_TOTAL_BYTES: z.coerce.number().int().min(1024).max(2_000_000_000).default(200 * 1024 * 1024),
   })
   .superRefine((value, ctx) => {
-    // In production we refuse to guess which websites may call the API.
-    if (value.NODE_ENV === "production" && value.CORS_ORIGINS.length === 0) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["CORS_ORIGINS"],
-        message: "is required when NODE_ENV=production",
-      });
+    // In production we refuse to guess.
+    if (value.NODE_ENV === "production") {
+      if (value.CORS_ORIGINS.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["CORS_ORIGINS"],
+          message: "is required when NODE_ENV=production",
+        });
+      }
+      for (const name of ["GOOGLE_CLIENT_ID", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) {
+        if (!value[name]) {
+          ctx.addIssue({ code: "custom", path: [name], message: "is required when NODE_ENV=production" });
+        }
+      }
     }
   })
   .transform((value) => ({

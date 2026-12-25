@@ -41,6 +41,42 @@ services:
       timeout: 3s
       retries: 10
 
+  # S3-compatible object storage for test-case files, LOCAL DEVELOPMENT AND TESTS ONLY.
+  # Production uses Cloudflare R2 (same API, different endpoint and keys in .env).
+  minio:
+    image: minio/minio
+    container_name: arena-minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: arena_minio
+      MINIO_ROOT_PASSWORD: arena_minio_password
+    ports:
+      - "9000:9000" # the S3 API
+      - "9001:9001" # web console: http://localhost:9001 (login with the two values above)
+    volumes:
+      - arena_miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot helper: creates the two buckets, then exits. Safe to run again.
+  minio-init:
+    image: minio/mc
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >
+        mc alias set local http://minio:9000 arena_minio arena_minio_password &&
+        mc mb --ignore-existing local/arena-testdata &&
+        mc mb --ignore-existing local/arena-test
+    restart: "no"
+
 volumes:
   arena_pgdata:
   arena_redisdata:
+  arena_miniodata:

@@ -1,0 +1,228 @@
+// Arena database schema. Everything here lives in the "arena" Postgres database,
+// separate from the events database (decision D3).
+//
+// Naming: models are PascalCase in code; tables/columns are snake_case in the database (@@map/@map).
+// Time: every DateTime is @db.Timestamptz(3). Plain DateTime maps to a type WITHOUT a timezone.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+  DEVELOPER
+
+  @@map("user_role")
+}
+
+model User {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Google's permanent account id. Null until the person logs in for the first time
+  /// (admins are pre-created by email and linked on their first login).
+  googleSub     String?   @unique @map("google_sub")
+  /// Always lowercase (enforced by a CHECK constraint added by hand in the migration).
+  email         String    @unique
+  name          String?
+  /// Derived from the email when its local part is all digits, e.g. 25112011260.
+  scholarNumber String?   @map("scholar_number")
+  role          Role      @default(STUDENT)
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(3)
+
+  sessions        Session[]
+  createdContests Contest[]
+  createdProblems Problem[]
+  registrations   ContestRegistration[]
+
+  @@map("users")
+}
+
+model Session {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  /// SHA-256 of the random token stored in the browser cookie. The raw token is never stored.
+  tokenHash  String    @unique @map("token_hash")
+  userAgent  String?   @map("user_agent")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+enum ContestStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+
+  @@map("contest_status")
+}
+
+/// Only what an admin controls is stored in `status`. Whether a PUBLISHED contest is
+/// upcoming, running or ended is DERIVED from the clock (see contest.rules.ts), never stored.
+model Contest {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String
+  /// Markdown. The frontend must render it with raw HTML disabled.
+  description String        @default("")
+  status      ContestStatus @default(DRAFT)
+
+  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt   DateTime @map("ends_at") @db.Timestamptz(3)
+
+  /// null = registration opens as soon as the contest is published.
+  registrationOpensAt  DateTime? @map("registration_opens_at") @db.Timestamptz(3)
+  /// null = registration closes when the contest starts.
+  registrationClosesAt DateTime? @map("registration_closes_at") @db.Timestamptz(3)
+
+  /// Scoring (decision D23). The maths is implemented in Task 10; the settings live here.
+  penaltyPerWrongMinutes Int     @default(10) @map("penalty_per_wrong_minutes")
+  partialScoring         Boolean @default(false) @map("partial_scoring")
+  virtualEnabled         Boolean @default(false) @map("virtual_enabled")
+
+  createdById String    @map("created_by_id") @db.Uuid
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy     User                  @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  problems      ContestProblem[]
+  registrations ContestRegistration[]
+
+  @@index([status, startsAt])
+  @@map("contests")
+}
+
+enum Language {
+  CPP
+  JAVA
+  PYTHON
+  JAVASCRIPT
+
+  @@map("language")
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+
+  @@map("difficulty")
+}
+
+enum ProblemStatus {
+  DRAFT
+  PUBLISHED
+
+  @@map("problem_status")
+}
+
+enum TestCaseKind {
+  /// Shown to students on the problem page.
+  SAMPLE
+  /// Used only for judging. Never leaves the server.
+  HIDDEN
+
+  @@map("test_case_kind")
+}
+
+enum TestCaseStatus {
+  /// Row created and upload URLs issued; files not yet confirmed to exist.
+  PENDING
+  /// Both files exist in object storage with the declared sizes.
+  READY
+
+  @@map("test_case_status")
+}
+
+model Problem {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title            String
+  /// Markdown. The frontend must render it with raw HTML disabled.
+  statement        String        @default("")
+  inputFormat      String        @default("") @map("input_format")
+  outputFormat     String        @default("") @map("output_format")
+  constraints      String        @default("")
+  difficulty       Difficulty    @default(MEDIUM)
+  timeLimitMs      Int           @default(1000) @map("time_limit_ms")
+  memoryLimitMb    Int           @default(256) @map("memory_limit_mb")
+  allowedLanguages Language[]    @map("allowed_languages")
+  status           ProblemStatus @default(DRAFT)
+  publishedAt      DateTime?     @map("published_at") @db.Timestamptz(3)
+  createdById      String        @map("created_by_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  testCases ProblemTestCase[]
+  contests  ContestProblem[]
+
+  @@index([status, createdAt])
+  @@map("problems")
+}
+
+/// Metadata only. The test data itself lives in object storage (R2/S3), referenced by key.
+model ProblemTestCase {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  problemId       String         @map("problem_id") @db.Uuid
+  position        Int
+  kind            TestCaseKind
+  weight          Int            @default(1)
+  inputKey        String         @map("input_key")
+  outputKey       String         @map("output_key")
+  inputSizeBytes  Int            @map("input_size_bytes")
+  outputSizeBytes Int            @map("output_size_bytes")
+  status          TestCaseStatus @default(PENDING)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@index([problemId, position])
+  @@map("problem_test_cases")
+}
+
+/// A problem inside a contest. Points live HERE (not on the problem) because the same problem
+/// can appear in several contests with different scoring (decision D31).
+model ContestProblem {
+  contestId String @map("contest_id") @db.Uuid
+  problemId String @map("problem_id") @db.Uuid
+  /// "A", "B", "C"... derived from the order.
+  label     String
+  position  Int
+  points    Int    @default(100)
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Restrict)
+
+  @@id([contestId, problemId])
+  @@unique([contestId, label])
+  @@index([problemId])
+  @@map("contest_problems")
+}
+
+/// A student who signed up for a contest (decision D24: registration is required to take part).
+/// The composite primary key makes "register twice" impossible at the database level.
+model ContestRegistration {
+  contestId    String   @map("contest_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  registeredAt DateTime @default(now()) @map("registered_at") @db.Timestamptz(3)
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([contestId, userId])
+  @@index([userId])
+  @@map("contest_registrations")
+}
