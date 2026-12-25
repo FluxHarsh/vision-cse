@@ -7,7 +7,7 @@
  */
 export const RECRUITMENT_OPEN = import.meta.env.VITE_RECRUITMENT_OPEN === 'true'
 
-export const SITE_EMAIL = 'contact@visionmanit.com'
+export const SITE_EMAIL = 'manit.visioncse@gmail.com'
 export const SITE_ORG = 'VISION CSE'
 export const SITE_INSTITUTE = 'MANIT Bhopal'
 export const SITE_LINKEDIN_URL = 'https://www.linkedin.com/company/vision-manit/home/'

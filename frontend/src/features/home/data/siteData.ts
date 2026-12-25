@@ -178,7 +178,7 @@ export const CLI_RESPONSES: Record<string, string> = {
   'ls verticals/': 'technical/   technical+sponsorship/   technical+graphic-designer/',
   'events --next': 'UPCOMING: WebWizards (30–31 Jan 2027) @ Auditorium, MANIT\nRECENT  : CodeCrux 2.0 (10–11 Oct 2026) — Gallery available\nONGOING : Contests for MANIT students + WhatsApp Guidance',
   guidance: 'whatsapp : Active peer & senior mentorship for MANIT students\naccess   : Invite link is shared internally on campus (not posted publicly)',
-  contact: 'email    : contact@visionmanit.com\nlocation : Dept. of CSE, MANIT Bhopal\nsupport  : WhatsApp Guidance Community + /team + /recruitment',
+  contact: 'email    : manit.visioncse@gmail.com\nlocation : Dept. of CSE, MANIT Bhopal\nsupport  : WhatsApp Guidance Community + /team + /recruitment',
   help: 'Commands: whoami | ls verticals/ | events --next | guidance | contact | sudo make it happen | clear',
   'sudo make it happen': '[ OK ] permission granted. See you at the next contest & WebWizards!',
 }
