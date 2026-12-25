@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     cookie_samesite: str = "lax"
     cookie_domain: str | None = None
 
-    cors_origins: str = "http://localhost:5175,http://127.0.0.1:5175"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5175,http://127.0.0.1:5175"
     enable_docs: bool = True
 
     # Mail provider settings: 'auto' | 'resend' | 'smtp' | 'console'
@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from_email: str = "noreply@visioncse.in"
     smtp_use_tls: bool = True
-    frontend_base_url: str = "http://localhost:5175"
+    frontend_base_url: str = "http://localhost:5173"
 
     @property
     def cors_origin_list(self) -> list[str]:

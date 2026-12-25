@@ -125,6 +125,7 @@ export default function EventsOverviewPage() {
                   <span className="vc-ea-pill is-green">{activeEvent.is_active ? 'Active Event' : 'Latest Event'}</span>
                   <StatusPill status={activeEvent.status} />
                   <span className="vc-ea-pill">{activeEvent.is_paid ? `₹${activeEvent.fee_inr}` : 'Free'}</span>
+                  {activeEvent.free_for_manit && <span className="vc-ea-pill is-green">MANIT Free</span>}
                 </div>
                 <h2>{activeEvent.title}</h2>
                 <div className="vc-ea-hero-meta">
@@ -134,6 +135,24 @@ export default function EventsOverviewPage() {
                 </div>
               </div>
               <div className="vc-ea-row">
+                {activeEvent.free_for_manit && (
+                  <button
+                    type="button"
+                    className="vc-ea-btn vc-ea-btn-sm"
+                    onClick={async () => {
+                      const path = activeEvent.manit_register_path || `/events/${activeEvent.id}/register/manit`
+                      const fullUrl = `${window.location.origin}${path}`
+                      try {
+                        await navigator.clipboard.writeText(fullUrl)
+                        notify('MANIT free registration link copied!', 'ok')
+                      } catch {
+                        notify(fullUrl, 'ok')
+                      }
+                    }}
+                  >
+                    Copy MANIT Link
+                  </button>
+                )}
                 <Link to="/events/admin/payments" className="vc-ea-btn vc-ea-btn-primary vc-ea-btn-sm">
                   <IconCard size={14} /> Verify Payments ({payments.pending_count})
                 </Link>

@@ -18,6 +18,9 @@ interface FormState {
   max_capacity: number
   is_paid: boolean
   fee_inr: number
+  team_registration_enabled: boolean
+  team_fee_inr: number
+  free_for_manit: boolean
   registration_mode: RegMode
   max_team_size: number
   upi_id: string
@@ -43,8 +46,11 @@ const EMPTY_FORM: FormState = {
   max_capacity: 100,
   is_paid: false,
   fee_inr: 0,
+  team_registration_enabled: false,
+  team_fee_inr: 0,
+  free_for_manit: true,
   registration_mode: 'individual',
-  max_team_size: 1,
+  max_team_size: 3,
   upi_id: '',
   coordinatorsText: '',
   custom_fields: [],
@@ -69,8 +75,11 @@ function toForm(e: EventRecord): FormState {
     max_capacity: e.max_capacity,
     is_paid: e.is_paid,
     fee_inr: e.fee_inr,
+    team_registration_enabled: e.team_registration_enabled ?? false,
+    team_fee_inr: e.team_fee_inr ?? 0,
+    free_for_manit: e.free_for_manit ?? true,
     registration_mode: e.registration_mode,
-    max_team_size: e.max_team_size,
+    max_team_size: e.team_registration_enabled ? Math.max(2, e.max_team_size || 3) : e.max_team_size,
     upi_id: e.upi_id,
     coordinatorsText: e.coordinators.join(', '),
     custom_fields: e.custom_fields,
@@ -177,8 +186,11 @@ export default function EventsManagePage() {
         max_capacity: Number(form.max_capacity) || 0,
         is_paid: form.is_paid,
         fee_inr: form.is_paid ? Number(form.fee_inr) || 0 : 0,
-        registration_mode: form.registration_mode,
-        max_team_size: form.registration_mode === 'team' ? Math.max(2, Number(form.max_team_size) || 2) : 1,
+        team_registration_enabled: form.team_registration_enabled,
+        team_fee_inr: form.is_paid && form.team_registration_enabled ? Number(form.team_fee_inr) || 0 : 0,
+        free_for_manit: form.free_for_manit,
+        registration_mode: form.team_registration_enabled ? 'team' : 'individual',
+        max_team_size: form.team_registration_enabled ? Math.max(2, Number(form.max_team_size) || 3) : 1,
         upi_id: form.upi_id,
         coordinators: form.coordinatorsText.split(',').map((s) => s.trim()).filter(Boolean),
         custom_fields: form.custom_fields,
@@ -228,7 +240,7 @@ export default function EventsManagePage() {
       <div className="vc-ea-head">
         <div>
           <h1 className="vc-ea-title">Events Management</h1>
-          <p className="vc-ea-sub">Published events appear dynamically on the public #events section alongside CodeCrux 1.0 &amp; 2.0.</p>
+          <p className="vc-ea-sub">Create, publish, and configure events, fees, and registration links.</p>
         </div>
         <button type="button" className="vc-ea-btn vc-ea-btn-primary" onClick={showForm ? () => setShowForm(false) : startCreate}>
           {showForm ? 'Close Form' : <><IconPlus size={14} /> Create Event</>}
@@ -287,21 +299,32 @@ export default function EventsManagePage() {
                 <input type="number" min={0} value={form.max_capacity} onChange={(e) => setForm({ ...form, max_capacity: Number(e.target.value) })} />
               </div>
               <div className="vc-ea-field">
-                <label>Registration Mode</label>
-                <select value={form.registration_mode} onChange={(e) => setForm({ ...form, registration_mode: e.target.value as RegMode })}>
-                  <option value="individual">Individual</option>
-                  <option value="team">Team</option>
+                <label>Outside Registration Options</label>
+                <select
+                  value={form.team_registration_enabled ? 'both' : 'single'}
+                  onChange={(e) => {
+                    const enableTeam = e.target.value === 'both'
+                    setForm({
+                      ...form,
+                      team_registration_enabled: enableTeam,
+                      registration_mode: enableTeam ? 'team' : 'individual',
+                      max_team_size: enableTeam ? Math.max(2, form.max_team_size || 3) : 1,
+                    })
+                  }}
+                >
+                  <option value="single">Single Only</option>
+                  <option value="both">Single + Team (outside only)</option>
                 </select>
               </div>
-              {form.registration_mode === 'team' && (
+              {form.team_registration_enabled && (
                 <div className="vc-ea-field">
-                  <label>Max Team Size</label>
+                  <label>Outside Team Size (exact members)</label>
                   <input type="number" min={2} max={20} value={form.max_team_size} onChange={(e) => setForm({ ...form, max_team_size: Number(e.target.value) })} />
                 </div>
               )}
               <div className="vc-ea-field">
                 <label>Fee Type</label>
-                <select value={form.is_paid ? 'paid' : 'free'} onChange={(e) => setForm({ ...form, is_paid: e.target.value === 'paid', fee_inr: e.target.value === 'paid' ? form.fee_inr : 0 })}>
+                <select value={form.is_paid ? 'paid' : 'free'} onChange={(e) => setForm({ ...form, is_paid: e.target.value === 'paid', fee_inr: e.target.value === 'paid' ? form.fee_inr : 0, team_fee_inr: e.target.value === 'paid' ? form.team_fee_inr : 0 })}>
                   <option value="free">Free</option>
                   <option value="paid">Paid</option>
                 </select>
@@ -309,9 +332,15 @@ export default function EventsManagePage() {
               {form.is_paid && (
                 <>
                   <div className="vc-ea-field">
-                    <label>Fee Amount (₹)</label>
-                    <input type="number" min={0} value={form.fee_inr} onChange={(e) => setForm({ ...form, fee_inr: Number(e.target.value) })} />
+                    <label>Single Fee Amount (₹)</label>
+                    <input type="number" min={0} placeholder="e.g. 399" value={form.fee_inr} onChange={(e) => setForm({ ...form, fee_inr: Number(e.target.value) })} />
                   </div>
+                  {form.team_registration_enabled && (
+                    <div className="vc-ea-field">
+                      <label>Team of {Math.max(2, form.max_team_size || 3)} Fee (₹)</label>
+                      <input type="number" min={0} placeholder="e.g. 1099" value={form.team_fee_inr} onChange={(e) => setForm({ ...form, team_fee_inr: Number(e.target.value) })} />
+                    </div>
+                  )}
                   <div className="vc-ea-field">
                     <label>Club UPI ID</label>
                     <input placeholder="club@upi" value={form.upi_id} onChange={(e) => setForm({ ...form, upi_id: e.target.value })} />
@@ -345,6 +374,7 @@ export default function EventsManagePage() {
             </div>
 
             <div className="vc-ea-row" style={{ gap: 18 }}>
+              <label className="vc-ea-check"><input type="checkbox" checked={form.free_for_manit} onChange={(e) => setForm({ ...form, free_for_manit: e.target.checked })} /> Free for MANIT students (<code>@stu.manit.ac.in</code> verification)</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /> Active Event</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} /> Published on site</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.registrations_enabled} onChange={(e) => setForm({ ...form, registrations_enabled: e.target.checked })} /> Registrations Enabled</label>
@@ -421,12 +451,27 @@ export default function EventsManagePage() {
                     <td>
                       <strong>{ev.title}</strong>
                       <div className="vc-ea-small vc-ea-muted">{ev.summary}</div>
+                      <div className="vc-ea-small vc-ea-muted">
+                        {ev.team_registration_enabled ? `Outside: Single or Team of ${Math.max(2, ev.max_team_size || 3)}` : 'Individual (1)'}
+                      </div>
                     </td>
                     <td className="vc-ea-small">
                       {ev.event_date || '—'}
                       <div className="vc-ea-muted">{ev.venue || '—'}</div>
                     </td>
-                    <td className="vc-ea-nowrap">{ev.is_paid ? `₹${ev.fee_inr}` : 'Free'}</td>
+                    <td className="vc-ea-nowrap">
+                      {ev.is_paid ? `Single ₹${ev.fee_inr}` : 'Free'}
+                      {ev.is_paid && ev.team_registration_enabled && (
+                        <div className="vc-ea-small vc-ea-muted">
+                          Team({Math.max(2, ev.max_team_size || 3)}): ₹{ev.team_fee_inr > 0 ? ev.team_fee_inr : ev.fee_inr}
+                        </div>
+                      )}
+                      {ev.free_for_manit && (
+                        <div className="vc-ea-small" style={{ color: 'var(--ea-accent)' }}>
+                          MANIT Free
+                        </div>
+                      )}
+                    </td>
                     <td>
                       <div className="vc-ea-row">
                         <StatusPill status={ev.status} />
@@ -437,6 +482,39 @@ export default function EventsManagePage() {
                     <td className="vc-ea-nowrap">
                       <div className="vc-ea-row">
                         <button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={() => startEdit(ev)}>Edit</button>
+                        <button
+                          type="button"
+                          className="vc-ea-btn vc-ea-btn-sm"
+                          onClick={async () => {
+                            const fullUrl = `${window.location.origin}/events/${ev.id}/register`
+                            try {
+                              await navigator.clipboard.writeText(fullUrl)
+                              notify(`Copied registration link: ${fullUrl}`, 'ok')
+                            } catch {
+                              notify(fullUrl, 'ok')
+                            }
+                          }}
+                        >
+                          Copy Reg Link
+                        </button>
+                        {ev.free_for_manit && (
+                          <button
+                            type="button"
+                            className="vc-ea-btn vc-ea-btn-sm"
+                            onClick={async () => {
+                              const path = ev.manit_register_path || `/events/${ev.id}/register/manit`
+                              const fullUrl = `${window.location.origin}${path}`
+                              try {
+                                await navigator.clipboard.writeText(fullUrl)
+                                notify(`Copied MANIT link: ${fullUrl}`, 'ok')
+                              } catch {
+                                notify(fullUrl, 'ok')
+                              }
+                            }}
+                          >
+                            Copy MANIT Link
+                          </button>
+                        )}
                         {!ev.is_active && !ev.is_archived && (
                           <button type="button" className="vc-ea-btn vc-ea-btn-sm vc-ea-btn-primary" onClick={() => doAction(`/api/v1/admin/events/${ev.id}/activate`, 'POST', 'Event activated.')}>Activate</button>
                         )}

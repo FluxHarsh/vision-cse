@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { SITE_EMAIL } from '../../../config/siteConfig'
+import { SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL } from '../../../config/siteConfig'
 import { VERTICALS } from '../../home/data/siteData'
 import SiteHeader from '../../home/components/SiteHeader'
 import '../../home/styles/home.css'
@@ -17,7 +17,7 @@ export default function RecruitmentClosedPage() {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (!email.trim()) return
-    setReceipt(`✓ Saved alert request for ${email.trim()} (demo preview — connect to backend/Supabase to send emails).`)
+    setReceipt(`Recruitment alerts aren't active yet for ${email.trim()}. Follow Vision CSE on LinkedIn or Instagram, or email ${SITE_EMAIL} for updates.`)
     setEmail('')
   }
 
@@ -34,9 +34,11 @@ export default function RecruitmentClosedPage() {
             </h1>
             <p className="vc-sub" style={{ margin: 0, textAlign: 'center' }}>
               Vision CSE recruitment for <strong>CSE &amp; MDS</strong> students at MANIT Bhopal has{' '}
-              <strong>not started yet</strong>. Our live Supabase recruitment portal is already built
-              and wired — once enabled via <code>VITE_RECRUITMENT_OPEN=true</code>, this route opens
-              the application form automatically.
+              <strong>not started yet</strong>. Check back here when drives open, or follow us on{' '}
+              <a href={SITE_LINKEDIN_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--vc-accent)' }}>LinkedIn</a>
+              {' '}and{' '}
+              <a href={SITE_INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--vc-accent)' }}>Instagram</a>
+              {' '}for announcements.
             </p>
             <form className="vc-notify-form" onSubmit={onSubmit}>
               <input

@@ -15,7 +15,7 @@ from app.models.registration import EmailLog
 logger = logging.getLogger("vcse.mailer")
 
 _URL_RE = re.compile(r"(https?://[^\s<>]+)")
-_KV_HIGHLIGHT_KEYS = ("Registration ID:", "Login Email:", "Password:", "Reason:")
+_KV_HIGHLIGHT_KEYS = ("Registration ID:", "Scholar Number:", "Verification Code:", "Login Email:", "Password:", "Reason:")
 
 
 def resolve_mail_provider() -> str:
@@ -53,6 +53,8 @@ def render_html_email(
     body_text: str,
     *,
     test_redirected_from: str | None = None,
+    action_url: str | None = None,
+    action_label: str | None = None,
 ) -> str:
     """Render a clean, XSS-safe responsive HTML email matching plain-text content."""
     banner_html = ""
@@ -97,7 +99,8 @@ def render_html_email(
 
     safe_subject = html.escape(subject)
     body_html = "\n".join(blocks)
-    login_url = html.escape(f"{settings.frontend_base_url.rstrip('/')}/login", quote=True)
+    cta_url = html.escape(action_url or f"{settings.frontend_base_url.rstrip('/')}/login", quote=True)
+    cta_label = html.escape(action_label or "Open Events Portal")
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -113,11 +116,11 @@ def render_html_email(
       <h2 style="margin:0 0 16px;font-size:18px;color:#0f172a;">{safe_subject}</h2>
       {body_html}
       <div style="margin-top:22px;">
-        <a href="{login_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:10px 18px;border-radius:8px;">Open Events Portal</a>
+        <a href="{cta_url}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:10px 18px;border-radius:8px;">{cta_label}</a>
       </div>
     </div>
     <div style="padding:14px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">
-      This is an automated message from Vision CSE Events. Please do not share your login password with anyone.
+      This is an automated message from Vision CSE Events. Please do not share your verification code or login password with anyone.
     </div>
   </div>
 </body>
@@ -202,6 +205,8 @@ def send_email(
     email_type: str,
     event_id: str | None = None,
     contains_secret: bool = False,
+    action_url: str | None = None,
+    action_label: str | None = None,
 ) -> str:
     """Send an email via Resend (preferred), SMTP fallback, or safe console dev logger.
 
@@ -218,7 +223,13 @@ def send_email(
         if redirected_from
         else body_text
     )
-    wire_html = render_html_email(subject, body_text, test_redirected_from=redirected_from)
+    wire_html = render_html_email(
+        subject,
+        body_text,
+        test_redirected_from=redirected_from,
+        action_url=action_url,
+        action_label=action_label,
+    )
 
     mode = "console_dev"
     error_msg = ""

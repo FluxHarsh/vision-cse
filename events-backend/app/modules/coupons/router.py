@@ -13,7 +13,7 @@ from app.schemas.registration import (
     CouponValidateRequest,
     CouponValidateResponse,
 )
-from app.services.pricing import evaluate_coupon
+from app.services.pricing import evaluate_coupon, get_base_fee_inr
 
 
 def _to_out(db: Session, c: Coupon) -> CouponOut:
@@ -45,11 +45,12 @@ def validate_coupon_public(body: CouponValidateRequest, db: Session = Depends(ge
     event = db.scalar(select(Event).where(Event.id == body.event_id, Event.is_published.is_(True)))
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
-    valid, coupon, discount, final_amt, msg = evaluate_coupon(db, event, body.code)
+    valid, coupon, discount, final_amt, msg = evaluate_coupon(db, event, body.code, body.registration_type)
+    base_amt = get_base_fee_inr(event, body.registration_type)
     return CouponValidateResponse(
         valid=valid,
         code=coupon.code if coupon else None,
-        base_amount_inr=event.fee_inr if event.is_paid else 0,
+        base_amount_inr=base_amt,
         discount_amount_inr=discount,
         final_amount_inr=final_amt,
         message=msg,

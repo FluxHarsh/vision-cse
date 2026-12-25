@@ -28,6 +28,9 @@ class EventCreateRequest(BaseModel):
     max_capacity: int = Field(default=100, ge=0, le=100000)
     is_paid: bool = False
     fee_inr: int = Field(default=0, ge=0, le=1000000)
+    team_registration_enabled: bool = False
+    team_fee_inr: int = Field(default=0, ge=0, le=1000000)
+    free_for_manit: bool = True
     registration_mode: RegMode = "individual"
     max_team_size: int = Field(default=1, ge=1, le=20)
 
@@ -46,8 +49,13 @@ class EventCreateRequest(BaseModel):
     def _normalize_payment_and_team(self):
         if not self.is_paid:
             self.fee_inr = 0
-        if self.registration_mode == "individual":
+            self.team_fee_inr = 0
+        if self.team_registration_enabled:
+            if self.max_team_size < 2:
+                self.max_team_size = 3
+        elif self.registration_mode == "individual":
             self.max_team_size = 1
+            self.team_fee_inr = 0
         elif self.max_team_size < 2:
             self.max_team_size = 2
         return self
@@ -66,6 +74,9 @@ class EventUpdateRequest(BaseModel):
     max_capacity: int | None = Field(default=None, ge=0, le=100000)
     is_paid: bool | None = None
     fee_inr: int | None = Field(default=None, ge=0, le=1000000)
+    team_registration_enabled: bool | None = None
+    team_fee_inr: int | None = Field(default=None, ge=0, le=1000000)
+    free_for_manit: bool | None = None
     registration_mode: RegMode | None = None
     max_team_size: int | None = Field(default=None, ge=1, le=20)
 
@@ -96,6 +107,10 @@ class EventOut(BaseModel):
     max_capacity: int
     is_paid: bool
     fee_inr: int
+    team_registration_enabled: bool = False
+    team_fee_inr: int = 0
+    free_for_manit: bool = True
+    manit_register_path: str = ""
     registration_mode: str
     max_team_size: int
     upi_id: str
@@ -123,7 +138,12 @@ class PublicEventCardOut(BaseModel):
     event_time: str
     is_paid: bool
     fee_inr: int
+    team_registration_enabled: bool = False
+    team_fee_inr: int = 0
+    free_for_manit: bool = True
+    manit_register_path: str = ""
     registration_mode: str
+    max_team_size: int = 1
     status: str
     is_active: bool
     is_archived: bool
