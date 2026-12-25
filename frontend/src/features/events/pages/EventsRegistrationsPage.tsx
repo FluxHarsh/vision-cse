@@ -17,12 +17,14 @@ export default function EventsRegistrationsPage() {
   const [fetching, setFetching] = useState(true)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [typeFilter, setTypeFilter] = useState('all')
   const [selected, setSelected] = useState<RegistrationRecord | null>(null)
 
-  const loadRows = useCallback(async (q = search, st = statusFilter) => {
+  const loadRows = useCallback(async (q = search, st = statusFilter, pt = typeFilter) => {
     try {
       const params = new URLSearchParams()
       if (st !== 'all') params.set('status', st)
+      if (pt !== 'all') params.set('participant_type', pt)
       if (q.trim()) params.set('search', q.trim())
       const list = await eventsRequest<RegistrationRecord[]>(
         `/api/v1/staff/registrations${params.toString() ? `?${params.toString()}` : ''}`,
@@ -35,10 +37,10 @@ export default function EventsRegistrationsPage() {
     } finally {
       setFetching(false)
     }
-  }, [activeRealm, notify, search, statusFilter])
+  }, [activeRealm, notify, search, statusFilter, typeFilter])
 
   useEffect(() => {
-    loadRows('', 'all')
+    loadRows('', 'all', 'all')
   }, [loadRows])
 
   const handleCancel = async (reg: RegistrationRecord) => {
@@ -60,7 +62,12 @@ export default function EventsRegistrationsPage() {
           <h1 className="vc-ea-title">Registrations ({rows.length})</h1>
           <p className="vc-ea-sub">Search, filter, inspect custom answers, and export participant CSV.</p>
         </div>
-        <a href={eventsApiUrl('/api/v1/staff/registrations/export')} className="vc-ea-btn vc-ea-btn-sm">
+        <a
+          href={eventsApiUrl(
+            `/api/v1/staff/registrations/export${typeFilter !== 'all' ? `?participant_type=${typeFilter}` : ''}`,
+          )}
+          className="vc-ea-btn vc-ea-btn-sm"
+        >
           <IconDownload size={13} /> Export CSV
         </a>
       </div>
@@ -70,11 +77,11 @@ export default function EventsRegistrationsPage() {
           <input
             className="vc-ea-input"
             style={{ maxWidth: 280 }}
-            placeholder="Search name, email, or code..."
+            placeholder="Search name, email, scholar no, or code..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
-              loadRows(e.target.value, statusFilter)
+              loadRows(e.target.value, statusFilter, typeFilter)
             }}
           />
           <select
@@ -83,7 +90,7 @@ export default function EventsRegistrationsPage() {
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value)
-              loadRows(search, e.target.value)
+              loadRows(search, e.target.value, typeFilter)
             }}
           >
             <option value="all">All Statuses</option>
@@ -91,6 +98,19 @@ export default function EventsRegistrationsPage() {
             <option value="confirmed">Confirmed</option>
             <option value="rejected">Rejected</option>
             <option value="cancelled">Cancelled</option>
+          </select>
+          <select
+            className="vc-ea-select"
+            style={{ maxWidth: 180 }}
+            value={typeFilter}
+            onChange={(e) => {
+              setTypeFilter(e.target.value)
+              loadRows(search, statusFilter, e.target.value)
+            }}
+          >
+            <option value="all">All Students</option>
+            <option value="manit">MANIT (Free)</option>
+            <option value="outside">Outside College</option>
           </select>
         </div>
 
@@ -101,7 +121,7 @@ export default function EventsRegistrationsPage() {
         ) : (
           <div className="vc-ea-table-wrap">
             <table>
-              <thead><tr><th>Reg ID</th><th>Participant</th><th>Event</th><th>Coupon</th><th>Payable</th><th>Status</th><th>Action</th></tr></thead>
+              <thead><tr><th>Reg ID</th><th>Participant</th><th>Type</th><th>Event</th><th>Coupon</th><th>Payable</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
@@ -109,10 +129,20 @@ export default function EventsRegistrationsPage() {
                     <td>
                       <strong>{r.full_name}</strong>
                       <div className="vc-ea-small vc-ea-muted">{r.email} · {r.phone || '—'}</div>
+                      {r.scholar_number && (
+                        <div className="vc-ea-small" style={{ color: 'var(--ea-accent)' }}>
+                          Scholar: {r.scholar_number}{r.is_manit_verified ? ' ✓' : ''}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <StatusPill status={r.participant_type === 'manit' ? 'manit' : 'outside'} />
                     </td>
                     <td className="vc-ea-small">{r.event_title}</td>
                     <td>{r.coupon_code ? <span className="vc-ea-pill is-blue">{r.coupon_code}</span> : '—'}</td>
-                    <td className="vc-ea-nowrap"><strong>₹{r.final_amount_inr}</strong></td>
+                    <td className="vc-ea-nowrap">
+                      <strong>{r.participant_type === 'manit' && r.final_amount_inr === 0 ? 'FREE' : `₹${r.final_amount_inr}`}</strong>
+                    </td>
                     <td><StatusPill status={r.status} /></td>
                     <td><button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={() => setSelected(r)}>View</button></td>
                   </tr>
@@ -143,7 +173,26 @@ export default function EventsRegistrationsPage() {
             <div><strong>Email:</strong> {selected.email}</div>
             <div><strong>Phone:</strong> {selected.phone || '—'}</div>
             <div><strong>Event:</strong> {selected.event_title}</div>
+            <div>
+              <strong>Participant Type:</strong>{' '}
+              <StatusPill status={selected.participant_type === 'manit' ? 'manit' : 'outside'} />
+              {selected.is_manit_verified && <span className="vc-ea-small" style={{ marginLeft: 8, color: 'var(--ea-accent)' }}>@stu.manit.ac.in verified</span>}
+            </div>
+            {selected.scholar_number && (
+              <div><strong>Scholar Number:</strong> <code>{selected.scholar_number}</code></div>
+            )}
             <div><strong>Mode:</strong> {selected.registration_mode}{selected.team_name ? ` (${selected.team_name})` : ''}</div>
+            {selected.team_members && selected.team_members.length > 0 && (
+              <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
+                <strong>Team Members ({selected.team_members.length + 1} total):</strong>
+                <div className="vc-ea-small vc-ea-muted">1. {selected.full_name} (Leader) · {selected.email}{selected.phone ? ` · ${selected.phone}` : ''}</div>
+                {selected.team_members.map((m, idx) => (
+                  <div key={idx} className="vc-ea-small">
+                    {idx + 2}. <strong>{m.name || '—'}</strong> · {m.email || '—'}{m.phone ? ` · ${m.phone}` : ''}
+                  </div>
+                ))}
+              </div>
+            )}
             <div><strong>Pricing:</strong> Base ₹{selected.base_amount_inr} · Discount −₹{selected.discount_amount_inr} · <strong>Final ₹{selected.final_amount_inr}</strong></div>
             <div><strong>QR Token:</strong> <code>{selected.qr_token}</code></div>
             {selected.latest_rejection_reason && (

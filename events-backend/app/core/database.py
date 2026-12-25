@@ -1,5 +1,5 @@
 from collections.abc import Generator
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from app.core.config import settings
 
@@ -42,6 +42,40 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expi
 
 class Base(DeclarativeBase):
     pass
+
+
+def ensure_schema_migrations(target_engine=None) -> None:
+    """Safely add newly introduced columns to existing local/prod tables."""
+    eng = target_engine or engine
+    is_sqlite = str(eng.url).startswith("sqlite")
+    ts_type = "DATETIME" if is_sqlite else "TIMESTAMPTZ"
+    bool_true = "1" if is_sqlite else "TRUE"
+    bool_false = "0" if is_sqlite else "FALSE"
+
+    additions: dict[str, list[tuple[str, str]]] = {
+        "events": [
+            ("free_for_manit", f"BOOLEAN NOT NULL DEFAULT {bool_true}"),
+            ("team_registration_enabled", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
+            ("team_fee_inr", "INTEGER NOT NULL DEFAULT 0"),
+        ],
+        "registrations": [
+            ("participant_type", "VARCHAR(16) NOT NULL DEFAULT 'outside'"),
+            ("scholar_number", "VARCHAR(32)"),
+            ("is_manit_verified", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
+            ("email_verified_at", f"{ts_type}"),
+        ],
+    }
+
+    insp = inspect(eng)
+    existing_tables = set(insp.get_table_names())
+    with eng.begin() as conn:
+        for table, cols in additions.items():
+            if table not in existing_tables:
+                continue
+            existing_cols = {c["name"] for c in insp.get_columns(table)}
+            for col_name, col_ddl in cols:
+                if col_name not in existing_cols:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_ddl}"))
 
 
 def get_db() -> Generator[Session, None, None]:

@@ -1,0 +1,692 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import PcbBackground from '../../home/components/PcbBackground'
+import SiteHeader from '../../home/components/SiteHeader'
+import '../../home/styles/home.css'
+import '../styles/manitRegister.css'
+import { eventsApiUrl, eventsRequest } from '../lib/eventsApi'
+import type {
+  EventRecord,
+  ManitRegisterResponse,
+  ManitVerificationConfirmedResponse,
+  ManitVerificationRequestResponse,
+} from '../lib/eventsTypes'
+
+const MANIT_DOMAIN = 'stu.manit.ac.in'
+const SCHOLAR_RE = /^[0-9]{7,12}$/
+
+type Step = 'email' | 'otp' | 'form' | 'done'
+
+function extractScholarInput(raw: string): string {
+  const cleaned = raw.trim().toLowerCase()
+  if (cleaned.endsWith(`@${MANIT_DOMAIN}`)) {
+    return cleaned.slice(0, -(MANIT_DOMAIN.length + 1))
+  }
+  return cleaned
+}
+
+export default function ManitRegisterPage() {
+  const { eventId } = useParams<{ eventId?: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const [event, setEvent] = useState<EventRecord | null>(null)
+  const [loadingEvent, setLoadingEvent] = useState(true)
+  const [loadError, setLoadError] = useState('')
+
+  const [step, setStep] = useState<Step>('email')
+  const [scholarInput, setScholarInput] = useState('')
+  const [verifiedEmail, setVerifiedEmail] = useState('')
+  const [verifiedScholar, setVerifiedScholar] = useState('')
+  const [verificationToken, setVerificationToken] = useState('')
+
+  const [otp, setOtp] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [verifyingLink, setVerifyingLink] = useState(false)
+  const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
+
+  // Registration form fields (MANIT is always individual; team is outside-only)
+  const [fullName, setFullName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [customAnswers, setCustomAnswers] = useState<Record<string, string | boolean>>({})
+
+  const [receipt, setReceipt] = useState<ManitRegisterResponse | null>(null)
+  const [copiedCode, setCopiedCode] = useState(false)
+  const handledLinkTokenRef = useRef<string | null>(null)
+
+  // Countdown timer for resend OTP
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [resendCooldown])
+
+  // Load event detail (specific eventId or currently active event)
+  useEffect(() => {
+    let active = true
+    const endpoint = eventId
+      ? `/api/v1/public/events/${encodeURIComponent(eventId)}`
+      : '/api/v1/public/events/active'
+
+    eventsRequest<EventRecord>(endpoint)
+      .then((ev) => {
+        if (!active) return
+        setEvent(ev)
+        setLoadError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setEvent(null)
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Could not find an active event for MANIT student registration.',
+        )
+      })
+      .finally(() => {
+        if (active) setLoadingEvent(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [eventId])
+
+  // Auto-verify direct link token (?token=...) if present once event is loaded
+  const verifyDirectToken = useCallback(
+    async (evId: string, rawToken: string) => {
+      setVerifyingLink(true)
+      setError('')
+      setInfo('Verifying your MANIT student link...')
+      try {
+        const res = await eventsRequest<ManitVerificationConfirmedResponse>(
+          `/api/v1/public/events/${encodeURIComponent(evId)}/manit/verify-link`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ token: rawToken }),
+          },
+        )
+        setVerificationToken(res.verification_token)
+        setVerifiedEmail(res.email)
+        setVerifiedScholar(res.scholar_number)
+        setScholarInput(res.scholar_number)
+        setInfo(res.message)
+        setStep('form')
+      } catch (err) {
+        setInfo('')
+        setError(err instanceof Error ? err.message : 'Verification link is invalid or expired.')
+        setStep('email')
+      } finally {
+        setVerifyingLink(false)
+        // Strip raw token from URL bar immediately for security
+        const next = new URLSearchParams(searchParams)
+        next.delete('token')
+        setSearchParams(next, { replace: true })
+      }
+    },
+    [searchParams, setSearchParams],
+  )
+
+  useEffect(() => {
+    const token = searchParams.get('token')
+    if (
+      event &&
+      token &&
+      handledLinkTokenRef.current !== token &&
+      !verificationToken &&
+      !verifyingLink &&
+      step !== 'done'
+    ) {
+      handledLinkTokenRef.current = token
+      void verifyDirectToken(event.id, token)
+    }
+  }, [event, searchParams, verificationToken, verifyingLink, step, verifyDirectToken])
+
+  const normalizedScholar = extractScholarInput(scholarInput)
+  const previewEmail = normalizedScholar ? `${normalizedScholar}@${MANIT_DOMAIN}` : ''
+  const isClosed =
+    !event || !event.registrations_enabled || event.is_archived || event.status === 'closed'
+  const manitFreeDisabled = Boolean(event && !event.free_for_manit)
+
+  const handleRequestVerification = async (e?: FormEvent) => {
+    if (e) e.preventDefault()
+    if (!event) return
+    setError('')
+    setInfo('')
+
+    if (!SCHOLAR_RE.test(normalizedScholar)) {
+      setError(`Enter a valid numeric MANIT scholar number (7–12 digits, e.g. 231112001).`)
+      return
+    }
+
+    setBusy(true)
+    try {
+      const res = await eventsRequest<ManitVerificationRequestResponse>(
+        `/api/v1/public/events/${encodeURIComponent(event.id)}/manit/request-verification`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            scholar_number: normalizedScholar,
+            email: `${normalizedScholar}@${MANIT_DOMAIN}`,
+          }),
+        },
+      )
+      setVerifiedEmail(res.email)
+      setVerifiedScholar(res.scholar_number)
+      setResendCooldown(res.resend_after_seconds)
+      setOtp('')
+      setInfo(res.message)
+      setStep('otp')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to send verification email.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleVerifyOtp = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!event) return
+    setError('')
+    setInfo('')
+
+    const cleanOtp = otp.replace(/\D/g, '').slice(0, 6)
+    if (cleanOtp.length !== 6) {
+      setError('Enter the 6-digit verification code sent to your @stu.manit.ac.in inbox.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      const res = await eventsRequest<ManitVerificationConfirmedResponse>(
+        `/api/v1/public/events/${encodeURIComponent(event.id)}/manit/verify-otp`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            scholar_number: verifiedScholar || normalizedScholar,
+            email: verifiedEmail || `${normalizedScholar}@${MANIT_DOMAIN}`,
+            otp: cleanOtp,
+          }),
+        },
+      )
+      setVerificationToken(res.verification_token)
+      setVerifiedEmail(res.email)
+      setVerifiedScholar(res.scholar_number)
+      setInfo(res.message)
+      setStep('form')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid verification code.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleCompleteRegistration = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!event) return
+    setError('')
+    setInfo('')
+
+    setBusy(true)
+    try {
+      const res = await eventsRequest<ManitRegisterResponse>(
+        `/api/v1/public/events/${encodeURIComponent(event.id)}/manit/register`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            verification_token: verificationToken,
+            full_name: fullName.trim(),
+            phone: phone.trim(),
+            team_name: '',
+            team_members: [],
+            custom_answers: customAnswers,
+          }),
+        },
+      )
+      setReceipt(res)
+      setStep('done')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not complete registration.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const copyRegCode = async () => {
+    if (!receipt) return
+    try {
+      await navigator.clipboard.writeText(receipt.registration_code)
+      setCopiedCode(true)
+      window.setTimeout(() => setCopiedCode(false), 2000)
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
+  const stepIndex = step === 'email' ? 0 : step === 'otp' ? 1 : 2
+
+  return (
+    <div className="vc-site vc-reg-shell">
+      <div className="vc-reg-pcb-layer" aria-hidden="true">
+        <PcbBackground />
+      </div>
+      <SiteHeader scrolled />
+
+      <main className="vc-manit-wrap">
+        {loadingEvent ? (
+          <div className="vc-card vc-manit-card">
+            <div className="vc-manit-hint">Loading MANIT student registration portal...</div>
+          </div>
+        ) : loadError || !event ? (
+          <div className="vc-card vc-manit-card">
+            <h2>Event Unavailable</h2>
+            <div className="vc-admin-alert is-error" role="alert">
+              {loadError || 'No event found for this registration link.'}
+            </div>
+            <div>
+              <Link to="/#events" className="vc-btn vc-btn-ghost vc-btn-sm">
+                ← Browse Events
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            <section className="vc-manit-hero">
+              {event.banner_url && (
+                <img
+                  className="vc-manit-banner"
+                  src={eventsApiUrl(event.banner_url)}
+                  alt={event.title}
+                />
+              )}
+              <div className="vc-manit-hero-body">
+                <div className="vc-manit-badges">
+                  <span className="vc-manit-badge is-free">FOR MANIT STUDENTS</span>
+                  <span className="vc-manit-badge">Individual</span>
+                </div>
+
+                <h1 className="vc-manit-title">{event.title}</h1>
+                {event.summary && <p className="vc-manit-summary">{event.summary}</p>}
+
+                <div className="vc-manit-specs">
+                  {event.event_date && (
+                    <div className="vc-manit-spec">
+                      <small>Date</small>
+                      <strong>{event.event_date}</strong>
+                    </div>
+                  )}
+                  {event.event_time && (
+                    <div className="vc-manit-spec">
+                      <small>Time</small>
+                      <strong>{event.event_time}</strong>
+                    </div>
+                  )}
+                  {event.venue && (
+                    <div className="vc-manit-spec">
+                      <small>Venue</small>
+                      <strong>{event.venue}</strong>
+                    </div>
+                  )}
+                  <div className="vc-manit-spec">
+                    <small>Participation</small>
+                    <strong>Individual (MANIT Student)</strong>
+                  </div>
+                  {event.reg_close_at && (
+                    <div className="vc-manit-spec">
+                      <small>Reg. Deadline</small>
+                      <strong>{event.reg_close_at}</strong>
+                    </div>
+                  )}
+                  {event.coordinators.length > 0 && (
+                    <div className="vc-manit-spec">
+                      <small>Coordinators</small>
+                      <strong>{event.coordinators.join(', ')}</strong>
+                    </div>
+                  )}
+                </div>
+
+                {event.description && (
+                  <div className="vc-manit-about">
+                    <h2>About This Event</h2>
+                    <p>{event.description}</p>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {manitFreeDisabled ? (
+              <div className="vc-card vc-manit-card">
+                <h2>MANIT Waiver Not Enabled</h2>
+                <div className="vc-admin-alert is-info">
+                  Free MANIT student registration is not enabled for this event. Please register
+                  through the standard events portal.
+                </div>
+                <div>
+                  <Link to="/#events" className="vc-btn vc-btn-primary vc-btn-sm">
+                    Go to Standard Registration →
+                  </Link>
+                </div>
+              </div>
+            ) : isClosed ? (
+              <div className="vc-card vc-manit-card">
+                <h2>Registrations Closed</h2>
+                <div className="vc-admin-alert is-error">
+                  Registrations are currently closed for {event.title}.
+                </div>
+                <div>
+                  <Link to="/#events" className="vc-btn vc-btn-ghost vc-btn-sm">
+                    ← Back to Events
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <>
+                {step !== 'done' && (
+                  <div className="vc-manit-steps" aria-label="Registration steps">
+                    <div className={`vc-manit-step ${stepIndex === 0 ? 'is-active' : 'is-done'}`}>
+                      <small>STEP 01</small>
+                      <strong>Student Email</strong>
+                    </div>
+                    <div
+                      className={`vc-manit-step ${
+                        stepIndex === 1 ? 'is-active' : stepIndex > 1 ? 'is-done' : ''
+                      }`}
+                    >
+                      <small>STEP 02</small>
+                      <strong>OTP / Email Link</strong>
+                    </div>
+                    <div className={`vc-manit-step ${stepIndex === 2 ? 'is-active' : ''}`}>
+                      <small>STEP 03</small>
+                      <strong>Free Seat (₹0)</strong>
+                    </div>
+                  </div>
+                )}
+
+                <section className="vc-card vc-manit-card">
+                  {verifyingLink && (
+                    <div className="vc-admin-alert is-info">
+                      Checking your direct verification link...
+                    </div>
+                  )}
+
+                  {error && (
+                    <div className="vc-admin-alert is-error" role="alert">
+                      {error}
+                    </div>
+                  )}
+
+                  {info && step !== 'done' && (
+                    <div className="vc-receipt" role="status">
+                      <strong>✓ {info}</strong>
+                    </div>
+                  )}
+
+                  {step === 'email' && (
+                    <form onSubmit={handleRequestVerification} style={{ display: 'grid', gap: 16 }}>
+                      <div>
+                        <h2>Verify Your MANIT Student ID</h2>
+                        <p className="vc-manit-hint" style={{ marginTop: 6 }}>
+                          MANIT Bhopal students register for <strong>₹0</strong> (no payment
+                          screenshot needed). Enter your scholar number to receive a{' '}
+                          <strong>6-digit OTP</strong> and a <strong>direct verification link</strong>{' '}
+                          on your official <code>@{MANIT_DOMAIN}</code> email.
+                        </p>
+                      </div>
+
+                      <div className="vc-field">
+                        <label htmlFor="vc-scholar-id">
+                          scholar_number / manit_email <b>*</b>
+                        </label>
+                        <div className="vc-manit-email-group">
+                          <input
+                            id="vc-scholar-id"
+                            type="text"
+                            autoComplete="username"
+                            placeholder="e.g. 231112001"
+                            value={scholarInput}
+                            onChange={(e) => setScholarInput(extractScholarInput(e.target.value))}
+                            required
+                          />
+                          <span className="vc-manit-domain-suffix">@{MANIT_DOMAIN}</span>
+                        </div>
+                        {previewEmail && (
+                          <div className="vc-manit-hint">
+                            Verification email will be sent to: <code>{previewEmail}</code>
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="vc-btn vc-btn-primary"
+                        disabled={busy || verifyingLink}
+                      >
+                        {busy ? 'Sending Verification Email...' : 'Send OTP & Verification Link →'}
+                      </button>
+                    </form>
+                  )}
+
+                  {step === 'otp' && (
+                    <form onSubmit={handleVerifyOtp} style={{ display: 'grid', gap: 16 }}>
+                      <div>
+                        <h2>Check Your MANIT Inbox</h2>
+                        <p className="vc-manit-hint" style={{ marginTop: 6 }}>
+                          We sent a 6-digit code and a one-click link to{' '}
+                          <code>{verifiedEmail || previewEmail}</code>. You can either enter the
+                          OTP below <strong>or</strong> click the direct link in that email.
+                        </p>
+                      </div>
+
+                      <div className="vc-field">
+                        <label htmlFor="vc-manit-otp">
+                          6_digit_otp <b>*</b>
+                        </label>
+                        <input
+                          id="vc-manit-otp"
+                          className="vc-manit-otp-input"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          autoComplete="one-time-code"
+                          placeholder="000000"
+                          value={otp}
+                          onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          required
+                        />
+                      </div>
+
+                      <button type="submit" className="vc-btn vc-btn-primary" disabled={busy}>
+                        {busy ? 'Verifying Code...' : 'Verify OTP & Continue →'}
+                      </button>
+
+                      <div className="vc-manit-actions">
+                        <button
+                          type="button"
+                          className="vc-btn vc-btn-ghost vc-btn-sm"
+                          onClick={() => {
+                            setStep('email')
+                            setError('')
+                            setInfo('')
+                          }}
+                        >
+                          ← Change Scholar Number
+                        </button>
+                        <button
+                          type="button"
+                          className="vc-btn vc-btn-ghost vc-btn-sm"
+                          disabled={busy || resendCooldown > 0}
+                          onClick={() => void handleRequestVerification()}
+                        >
+                          {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Email'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {step === 'form' && (
+                    <form onSubmit={handleCompleteRegistration} style={{ display: 'grid', gap: 16 }}>
+                      <div className="vc-receipt" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
+                        <span>
+                          <strong>✓ VERIFIED:</strong> {verifiedEmail}
+                        </span>
+                        <strong>FEE: ₹0 (FREE)</strong>
+                      </div>
+
+                      <h2>Complete Your Free Registration</h2>
+
+                      <div className="vc-form-row-2">
+                        <div className="vc-field">
+                          <label htmlFor="vc-m-name">
+                            full_name <b>*</b>
+                          </label>
+                          <input
+                            id="vc-m-name"
+                            type="text"
+                            required
+                            minLength={2}
+                            placeholder="Your full name"
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                          />
+                        </div>
+                        <div className="vc-field">
+                          <label htmlFor="vc-m-phone">
+                            phone <b>*</b>
+                          </label>
+                          <input
+                            id="vc-m-phone"
+                            type="tel"
+                            required
+                            placeholder="+91 9876543210"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                          />
+                        </div>
+                      </div>
+
+                      {event.custom_fields.map((cf) => (
+                        <div className="vc-field" key={cf.key}>
+                          <label htmlFor={`vc-m-cf-${cf.key}`}>
+                            {cf.label.toLowerCase()} {cf.required && <b>*</b>}
+                          </label>
+                          {cf.type === 'select' ? (
+                            <select
+                              id={`vc-m-cf-${cf.key}`}
+                              required={cf.required}
+                              value={String(customAnswers[cf.key] ?? '')}
+                              onChange={(e) =>
+                                setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
+                              }
+                            >
+                              <option value="">Select</option>
+                              {cf.options.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                          ) : cf.type === 'textarea' ? (
+                            <textarea
+                              id={`vc-m-cf-${cf.key}`}
+                              required={cf.required}
+                              value={String(customAnswers[cf.key] ?? '')}
+                              onChange={(e) =>
+                                setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
+                              }
+                            />
+                          ) : cf.type === 'checkbox' ? (
+                            <label
+                              style={{
+                                display: 'flex',
+                                gap: 8,
+                                alignItems: 'center',
+                                fontSize: '0.84rem',
+                                color: 'var(--vc-text)',
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                style={{ width: 'auto', height: 'auto' }}
+                                required={cf.required}
+                                checked={Boolean(customAnswers[cf.key])}
+                                onChange={(e) =>
+                                  setCustomAnswers((prev) => ({
+                                    ...prev,
+                                    [cf.key]: e.target.checked,
+                                  }))
+                                }
+                              />
+                              <span>Yes</span>
+                            </label>
+                          ) : (
+                            <input
+                              id={`vc-m-cf-${cf.key}`}
+                              type={
+                                cf.type === 'number' || cf.type === 'email' || cf.type === 'url'
+                                  ? cf.type
+                                  : 'text'
+                              }
+                              required={cf.required}
+                              value={String(customAnswers[cf.key] ?? '')}
+                              onChange={(e) =>
+                                setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
+                              }
+                            />
+                          )}
+                        </div>
+                      ))}
+
+                      <button type="submit" className="vc-btn vc-btn-primary" disabled={busy}>
+                        {busy ? 'Confirming Seat...' : 'Confirm FREE MANIT Seat →'}
+                      </button>
+                    </form>
+                  )}
+
+                  {step === 'done' && receipt && (
+                    <div style={{ display: 'grid', gap: 16 }}>
+                      <div className="vc-receipt" style={{ display: 'grid', gap: 8 }}>
+                        <strong style={{ fontSize: '0.92rem' }}>
+                          ✓ MANIT FREE REGISTRATION CONFIRMED
+                        </strong>
+                        <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7 }}>
+                          {`registration_id: ${receipt.registration_code}\nscholar_number:  ${receipt.scholar_number}\nverified_email:  ${receipt.email}\namount_paid:     ₹0 (MANIT Bhopal Student Waiver)\nstatus:          CONFIRMED\nqr_pass_token:   ${receipt.qr_token}`}
+                        </div>
+                      </div>
+                      <p className="vc-manit-hint">
+                        A confirmation email with your registration details and portal login has
+                        been sent to <code>{receipt.email}</code>. Please bring your MANIT student
+                        ID card at the venue check-in desk.
+                      </p>
+                      <div className="vc-manit-actions">
+                        <button
+                          type="button"
+                          className="vc-btn vc-btn-primary vc-btn-sm"
+                          onClick={copyRegCode}
+                        >
+                          {copiedCode ? 'Copied Registration ID ✓' : 'Copy Registration ID'}
+                        </button>
+                        <Link to="/#events" className="vc-btn vc-btn-ghost vc-btn-sm">
+                          ← Back to Events
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+                </section>
+
+                <div className="vc-manit-footer-note">
+                  From outside MANIT Bhopal?{' '}
+                  <Link to={`/events/${event.id}/register/outside`}>
+                    Go to outside college registration →
+                  </Link>
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  )
+}

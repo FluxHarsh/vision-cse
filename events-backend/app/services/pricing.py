@@ -23,13 +23,23 @@ def generate_qr_token(reg_code: str) -> str:
     return f"QR-{reg_code}-{secrets.token_hex(4).upper()}"
 
 
+def get_base_fee_inr(event: Event, registration_type: str = "individual") -> int:
+    if not event.is_paid:
+        return 0
+    if registration_type == "team" and bool(getattr(event, "team_registration_enabled", False)):
+        team_fee = int(getattr(event, "team_fee_inr", 0) or 0)
+        return team_fee if team_fee > 0 else event.fee_inr
+    return event.fee_inr
+
+
 def evaluate_coupon(
     db: Session,
     event: Event,
     raw_code: str,
+    registration_type: str = "individual",
 ) -> tuple[bool, Coupon | None, int, int, str]:
     """Server-side coupon calculation. Returns (valid, coupon, discount_inr, final_inr, message)."""
-    base = event.fee_inr if event.is_paid else 0
+    base = get_base_fee_inr(event, registration_type)
     code = raw_code.strip().upper()
     if not code:
         return False, None, 0, base, "Enter a coupon code."

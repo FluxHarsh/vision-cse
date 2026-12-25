@@ -18,7 +18,9 @@ import EventsCertificatesPage from '../features/events/pages/EventsCertificatesP
 import EventsGalleryPage from '../features/events/pages/EventsGalleryPage'
 import EventsFeedbackPage from '../features/events/pages/EventsFeedbackPage'
 import EventsEmailsPage from '../features/events/pages/EventsEmailsPage'
-import EventsSessionsPage from '../features/events/pages/EventsSessionsPage'
+import EventRegisterPage from '../features/events/pages/EventRegisterPage'
+import EventGalleryPage from '../features/events/pages/EventGalleryPage'
+import ManitRegisterPage from '../features/events/pages/ManitRegisterPage'
 import RecruitmentClosedPage from '../features/recruitment/pages/RecruitmentClosedPage'
 import RecruitmentPage from '../features/recruitment/pages/RecruitmentPage'
 import AdminLoginPage from '../features/recruitment/pages/AdminLoginPage'
@@ -49,6 +51,15 @@ export default function AppRoutes() {
           <Route path="/team" element={<TeamPage />} />
           <Route path="/admin" element={<AdminLoginPortalPage />} />
 
+          {/* Dedicated event registration pages (MANIT vs Outside Single vs Outside Team) */}
+          <Route path="/events/register" element={<EventRegisterPage />} />
+          <Route path="/events/manit" element={<ManitRegisterPage />} />
+          <Route path="/events/:eventId/register" element={<EventRegisterPage />} />
+          <Route path="/events/:eventId/register/outside" element={<EventRegisterPage forceMode="outside" />} />
+          <Route path="/events/:eventId/register/outside/team" element={<EventRegisterPage forceMode="team" />} />
+          <Route path="/events/:eventId/register/manit" element={<ManitRegisterPage />} />
+          <Route path="/events/:eventId/gallery" element={<EventGalleryPage />} />
+
           {/* Event Admin Panel (direct /admin login required; no public links) */}
           <Route path="/events/admin" element={<EventAdminLayout />}>
             <Route index element={<EventsOverviewPage />} />
@@ -63,7 +74,6 @@ export default function AppRoutes() {
             <Route path="gallery" element={<EventsGalleryPage />} />
             <Route path="feedback" element={<EventsFeedbackPage />} />
             <Route path="emails" element={<EventsEmailsPage />} />
-            <Route path="sessions" element={<EventsSessionsPage />} />
           </Route>
 
           <Route

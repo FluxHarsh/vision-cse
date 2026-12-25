@@ -9,6 +9,8 @@ const TONE_MAP: Record<string, string> = {
   upcoming: 'is-blue',
   admin: 'is-blue',
   moderator: 'is-blue',
+  manit: 'is-green',
+  outside: 'is-blue',
   closing_soon: 'is-amber',
   submitted: 'is-amber',
   under_review: 'is-amber',

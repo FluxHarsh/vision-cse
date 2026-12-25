@@ -62,15 +62,16 @@ export default function SiteHeader({
           <nav aria-label="Primary">
             <ul className="vc-nav-links">
               <li>{navLink('home', 'Home')}</li>
-              <li>{navLink('about', 'About')}</li>
+              <li>{navLink('placements', 'Placements')}</li>
               <li>{navLink('events', 'Events')}</li>
+              <li>{navLink('about', 'About')}</li>
               <li>{navLink('gallery', 'Gallery')}</li>
-              <li>{navLink('arena', 'Arena')}</li>
               <li>
                 <Link to="/team" className={pathname === '/team' ? 'is-active' : undefined}>
                   Team
                 </Link>
               </li>
+              <li>{navLink('arena', 'Arena')}</li>
               <li>{navLink('contact', 'Contact')}</li>
             </ul>
           </nav>
@@ -113,11 +114,12 @@ export default function SiteHeader({
 
       <div className={`vc-mobile-drawer ${menuOpen ? 'is-open' : ''}`} aria-label="Mobile navigation">
         {navLink('home', 'Home')}
-        {navLink('about', 'About')}
+        {navLink('placements', 'Placements')}
         {navLink('events', 'Events')}
+        {navLink('about', 'About')}
         {navLink('gallery', 'Gallery')}
-        {navLink('arena', 'Arena')}
         <Link to="/team" onClick={() => setMenuOpen(false)}>Team</Link>
+        {navLink('arena', 'Arena')}
         {navLink('contact', 'Contact')}
         <Link to="/recruitment" className="vc-btn vc-btn-primary" onClick={() => setMenuOpen(false)}>
           Recruitment →

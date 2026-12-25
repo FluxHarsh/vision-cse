@@ -2,6 +2,7 @@ export type EventsAuthRole = 'admin' | 'moderator' | 'user'
 export type StaffRealm = 'admin' | 'moderator'
 export type EventStatus = 'upcoming' | 'open' | 'closing_soon' | 'closed' | 'archived'
 export type RegMode = 'individual' | 'team'
+export type ParticipantType = 'manit' | 'outside'
 export type FieldType = 'text' | 'email' | 'number' | 'url' | 'select' | 'checkbox' | 'textarea'
 
 export interface EventIdentity {
@@ -52,6 +53,10 @@ export interface EventRecord {
   max_capacity: number
   is_paid: boolean
   fee_inr: number
+  team_registration_enabled: boolean
+  team_fee_inr: number
+  free_for_manit: boolean
+  manit_register_path: string
   registration_mode: RegMode
   max_team_size: number
   upi_id: string
@@ -79,7 +84,12 @@ export interface PublicEventCard {
   event_time: string
   is_paid: boolean
   fee_inr: number
+  team_registration_enabled: boolean
+  team_fee_inr: number
+  free_for_manit: boolean
+  manit_register_path: string
   registration_mode: RegMode
+  max_team_size: number
   status: EventStatus
   is_active: boolean
   is_archived: boolean
@@ -147,9 +157,13 @@ export interface RegistrationRecord {
   full_name: string
   email: string
   phone: string
+  participant_type: ParticipantType
+  scholar_number: string | null
+  is_manit_verified: boolean
+  email_verified_at: string | null
   registration_mode: RegMode
   team_name: string | null
-  team_members: Array<{ name?: string; email?: string }>
+  team_members: Array<{ name?: string; email?: string; phone?: string }>
   custom_answers: Record<string, string | boolean>
   coupon_code: string | null
   base_amount_inr: number
@@ -364,4 +378,48 @@ export interface AnnouncementRecord {
   emailed_count: number
   created_by_name: string
   created_at: string
+}
+
+export interface ManitVerificationRequestResponse {
+  message: string
+  email: string
+  scholar_number: string
+  expires_in_seconds: number
+  resend_after_seconds: number
+  delivery_mode: string
+}
+
+export interface ManitVerificationConfirmedResponse {
+  message: string
+  verification_token: string
+  email: string
+  scholar_number: string
+  expires_in_seconds: number
+}
+
+export interface ManitRegisterResponse {
+  message: string
+  registration_code: string
+  status: string
+  final_amount_inr: number
+  participant_type: ParticipantType
+  scholar_number: string
+  email: string
+  qr_token: string
+}
+
+export interface CouponValidateResponse {
+  valid: boolean
+  code: string | null
+  base_amount_inr: number
+  discount_amount_inr: number
+  final_amount_inr: number
+  message: string
+}
+
+export interface PublicRegisterResponse {
+  message: string
+  registration_code: string
+  status: string
+  final_amount_inr: number
 }
