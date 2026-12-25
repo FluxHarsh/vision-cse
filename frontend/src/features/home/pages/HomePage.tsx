@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { RECRUITMENT_OPEN, SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL } from '../../../config/siteConfig'
 import { eventsApiUrl, eventsRequest } from '../../events/lib/eventsApi'
+import { useEventsUserAuth } from '../../events/context/EventsUserAuthContext'
 import type { PublicEventCard, PublicEventsResponse } from '../../events/lib/eventsTypes'
 import {
   ARENA_STANDINGS,
@@ -38,16 +39,19 @@ interface DisplayEvent extends VisionEvent {
   registrationsAllowed?: boolean
 }
 
-const STATIC_CODECRUX: DisplayEvent[] = EVENTS.filter(
-  (ev) => ev.id === 'CODECRUX-2' || ev.id === 'CODECRUX-1',
+const STATIC_PAST_EVENTS: DisplayEvent[] = EVENTS.filter(
+  (ev) => ev.id === 'WEBWIZARDS-2026' || ev.id === 'CODECRUX-2' || ev.id === 'CODECRUX-1',
 ).map((ev) => ({ ...ev, source: 'static' }))
 
 const STATIC_FALLBACK: DisplayEvent[] = EVENTS.map((ev) => ({ ...ev, source: 'static' }))
 
-function isCodeCruxClassic(title: string): boolean {
+function isStaticPastDuplicate(title: string): boolean {
   const t = title.toLowerCase()
-  if (!t.includes('codecrux')) return false
-  return /\b(1\.?0|2\.?0|first\s+edition|second\s+edition)\b/.test(t) || t.trim() === 'codecrux'
+  if (t.includes('codecrux')) {
+    return /\b(1\.?0|2\.?0|first\s+edition|second\s+edition)\b/.test(t) || t.trim() === 'codecrux'
+  }
+  if (t.includes('webwizards') && t.includes('2026')) return true
+  return false
 }
 
 function mapStatusBadge(card: PublicEventCard): { label: string; cls: DisplayEvent['statusClass'] } {
@@ -109,11 +113,11 @@ function mapBackendEvent(card: PublicEventCard, isPast: boolean): DisplayEvent {
 
 export default function HomePage() {
   const navigate = useNavigate()
+  const { user: portalUser } = useEventsUserAuth()
   const [scrollPct, setScrollPct] = useState(0)
   const [scrolled, setScrolled] = useState(false)
   const [activeSection, setActiveSection] = useState('#home')
   const [galFilter, setGalFilter] = useState<'all' | 'codecrux2' | 'webwizards' | 'codecrux1'>('all')
-  const [searchQuery, setSearchQuery] = useState('')
   const [openFaq, setOpenFaq] = useState<number | null>(0)
   const [cliEntries, setCliEntries] = useState<{ cmd: string; res: string }[]>([
     { cmd: 'vision_cse --init', res: "Connected to Vision CSE shell v3.0.\nClick a pill above or type 'help' below." },
@@ -155,12 +159,12 @@ export default function HomePage() {
   const allEvents = useMemo<DisplayEvent[]>(() => {
     if (eventsFeedState === 'live' && backendEvents) {
       const liveUpcoming = backendEvents.upcoming
-        .filter((e) => !isCodeCruxClassic(e.title))
+        .filter((e) => !isStaticPastDuplicate(e.title))
         .map((e) => mapBackendEvent(e, false))
       const livePast = backendEvents.past
-        .filter((e) => !isCodeCruxClassic(e.title))
+        .filter((e) => !isStaticPastDuplicate(e.title))
         .map((e) => mapBackendEvent(e, true))
-      return [...liveUpcoming, ...STATIC_CODECRUX, ...livePast]
+      return [...liveUpcoming, ...STATIC_PAST_EVENTS, ...livePast]
     }
     return STATIC_FALLBACK
   }, [backendEvents, eventsFeedState])
@@ -221,12 +225,8 @@ export default function HomePage() {
     navigate(`/events/${encodeURIComponent(targetId)}/gallery`)
   }
 
-  const q = searchQuery.trim().toLowerCase()
-  const matchesQuery = (ev: DisplayEvent) =>
-    !q || `${ev.title} ${ev.desc} ${ev.type} ${ev.date} ${ev.tags.join(' ')}`.toLowerCase().includes(q)
-
-  const upcomingEvents = allEvents.filter((ev) => ev.kind === 'upcoming' && matchesQuery(ev))
-  const pastEvents = allEvents.filter((ev) => ev.kind === 'completed' && matchesQuery(ev))
+  const upcomingEvents = allEvents.filter((ev) => ev.kind === 'upcoming')
+  const pastEvents = allEvents.filter((ev) => ev.kind === 'completed')
 
   const placementStats = useMemo(() => {
     const fourthYear = TEAM.filter((m) => m.year === '4th Year')
@@ -259,11 +259,7 @@ export default function HomePage() {
     }
   }, [])
 
-  const filteredPhotos = GALLERY_PHOTOS.filter((p) => {
-    const matchCat = galFilter === 'all' || p.event === galFilter
-    const matchQ = !q || `${p.title} ${p.eventLabel} ${p.date}`.toLowerCase().includes(q)
-    return matchCat && matchQ
-  })
+  const filteredPhotos = GALLERY_PHOTOS.filter((p) => galFilter === 'all' || p.event === galFilter)
 
   const runCli = (raw: string) => {
     const cmd = raw.trim()
@@ -335,11 +331,6 @@ export default function HomePage() {
       <SiteHeader
         scrolled={scrolled}
         activeSection={activeSection}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onSearchSubmit={() => {
-          document.getElementById('events')?.scrollIntoView({ behavior: 'smooth' })
-        }}
       />
 
       <main>
@@ -478,9 +469,7 @@ export default function HomePage() {
             <div className="vc-events-grid">
               {upcomingEvents.length === 0 ? (
                 <div className="vc-empty">
-                  {q
-                    ? `No upcoming events matched “${searchQuery}”.`
-                    : 'No upcoming events open right now — check out our past events & photos below!'}
+                  No upcoming events open right now — check out our past events &amp; photos below!
                 </div>
               ) : upcomingEvents.map((ev) => (
                 <article className="vc-card vc-event-card" key={ev.id}>
@@ -499,14 +488,22 @@ export default function HomePage() {
                   </div>
                   <div className="vc-event-footer">
                     <span className="vc-event-venue">@ {ev.venue} · {ev.note}</span>
-                    <button
-                      className="vc-btn vc-btn-primary vc-btn-sm"
-                      type="button"
-                      disabled={ev.source === 'backend' && ev.registrationsAllowed === false}
-                      onClick={() => openRegisterModal(ev)}
-                    >
-                      {ev.source === 'backend' && ev.registrationsAllowed === false ? 'Closed' : 'Register →'}
-                    </button>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <Link
+                        to={portalUser ? '/portal' : '/login'}
+                        className="vc-btn vc-btn-ghost vc-btn-sm"
+                      >
+                        {portalUser ? 'My Events →' : 'Already Registered? Login'}
+                      </Link>
+                      <button
+                        className="vc-btn vc-btn-primary vc-btn-sm"
+                        type="button"
+                        disabled={ev.source === 'backend' && ev.registrationsAllowed === false}
+                        onClick={() => openRegisterModal(ev)}
+                      >
+                        {ev.source === 'backend' && ev.registrationsAllowed === false ? 'Closed' : 'Register →'}
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}

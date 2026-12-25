@@ -870,6 +870,8 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                 <div className="vc-manit-footer-note">
                   <Link to={`/events/${event.id}/register`}>← Change registration option</Link>
                   {' · '}
+                  <Link to="/login">Already registered? Login →</Link>
+                  {' · '}
                   <Link to="/#events">Back to Events</Link>
                 </div>
               </>

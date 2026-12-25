@@ -668,6 +668,9 @@ export default function ManitRegisterPage() {
                         >
                           {copiedCode ? 'Copied Registration ID ✓' : 'Copy Registration ID'}
                         </button>
+                        <Link to="/login" className="vc-btn vc-btn-ghost vc-btn-sm">
+                          Open Participant Portal →
+                        </Link>
                         <Link to="/#events" className="vc-btn vc-btn-ghost vc-btn-sm">
                           ← Back to Events
                         </Link>

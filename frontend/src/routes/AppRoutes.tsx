@@ -5,6 +5,10 @@ import HomePage from '../features/home/pages/HomePage'
 import TeamPage from '../features/home/pages/TeamPage'
 import AdminLoginPortalPage from '../features/admin/pages/AdminLoginPortalPage'
 import { EventsStaffAuthProvider } from '../features/events/context/EventsAuthContext'
+import { EventsUserAuthProvider } from '../features/events/context/EventsUserAuthContext'
+import UserLoginPage from '../features/events/pages/UserLoginPage'
+import ResetPasswordPage from '../features/events/pages/ResetPasswordPage'
+import UserPortalPage from '../features/events/pages/UserPortalPage'
 import EventAdminLayout from '../features/events/components/EventAdminLayout'
 import EventsOverviewPage from '../features/events/pages/EventsOverviewPage'
 import EventsManagePage from '../features/events/pages/EventsManagePage'
@@ -44,12 +48,18 @@ function ScrollManager() {
 export default function AppRoutes() {
   return (
     <EventsStaffAuthProvider>
-      <BrowserRouter>
-        <ScrollManager />
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/team" element={<TeamPage />} />
-          <Route path="/admin" element={<AdminLoginPortalPage />} />
+      <EventsUserAuthProvider>
+        <BrowserRouter>
+          <ScrollManager />
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/team" element={<TeamPage />} />
+            <Route path="/admin" element={<AdminLoginPortalPage />} />
+
+            {/* Participant Login & Portal (for registered event attendees) */}
+            <Route path="/login" element={<UserLoginPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/portal" element={<UserPortalPage />} />
 
           {/* Dedicated event registration pages (MANIT vs Outside Single vs Outside Team) */}
           <Route path="/events/register" element={<EventRegisterPage />} />
@@ -84,9 +94,10 @@ export default function AppRoutes() {
           <Route path="/recruitment/form" element={<RecruitmentPage />} />
           <Route path="/recruitment/admin/login" element={<AdminLoginPage />} />
           <Route path="/recruitment/admin" element={<AdminDashboardPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </EventsUserAuthProvider>
     </EventsStaffAuthProvider>
   )
 }

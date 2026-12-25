@@ -1,24 +1,19 @@
-import { useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { useEventsUserAuth } from '../../events/context/EventsUserAuthContext'
 
 interface SiteHeaderProps {
   scrolled?: boolean
   activeSection?: string
-  searchQuery?: string
-  onSearchChange?: (q: string) => void
-  onSearchSubmit?: (q: string) => void
 }
 
 export default function SiteHeader({
   scrolled = true,
   activeSection = '',
-  searchQuery = '',
-  onSearchChange,
-  onSearchSubmit,
 }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
-  const navigate = useNavigate()
+  const { user } = useEventsUserAuth()
   const isHome = pathname === '/'
 
   const navLink = (hash: string, label: string) => {
@@ -39,15 +34,6 @@ export default function SiteHeader({
         {label}
       </Link>
     )
-  }
-
-  const handleSearch = (e: FormEvent) => {
-    e.preventDefault()
-    if (onSearchSubmit) {
-      onSearchSubmit(searchQuery)
-    } else if (!isHome) {
-      navigate('/#events')
-    }
   }
 
   return (
@@ -77,21 +63,12 @@ export default function SiteHeader({
           </nav>
 
           <div className="vc-nav-right">
-            {onSearchChange && (
-              <form className="vc-nav-search" onSubmit={handleSearch} role="search">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <circle cx="11" cy="11" r="8" />
-                  <path d="m21 21-4.3-4.3" />
-                </svg>
-                <input
-                  type="search"
-                  placeholder="Search events..."
-                  aria-label="Search events"
-                  value={searchQuery}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                />
-              </form>
-            )}
+            <Link
+              to={user ? '/portal' : '/login'}
+              className="vc-btn vc-btn-ghost vc-btn-sm vc-nav-cta"
+            >
+              {user ? 'My Events' : 'Login'}
+            </Link>
             <Link to="/recruitment" className="vc-btn vc-btn-primary vc-btn-sm vc-nav-cta">
               Recruitment →
             </Link>
@@ -121,6 +98,13 @@ export default function SiteHeader({
         <Link to="/team" onClick={() => setMenuOpen(false)}>Team</Link>
         {navLink('arena', 'Arena')}
         {navLink('contact', 'Contact')}
+        <Link
+          to={user ? '/portal' : '/login'}
+          className="vc-btn vc-btn-ghost"
+          onClick={() => setMenuOpen(false)}
+        >
+          {user ? 'My Events →' : 'Event Login →'}
+        </Link>
         <Link to="/recruitment" className="vc-btn vc-btn-primary" onClick={() => setMenuOpen(false)}>
           Recruitment →
         </Link>
