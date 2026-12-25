@@ -1,6 +1,7 @@
 import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./lib/logger.js";
+import { prisma } from "./lib/prisma.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -24,7 +25,7 @@ let shuttingDown = false;
 /**
  * Graceful shutdown: stop accepting new connections, let in-flight requests finish,
  * then exit. If that takes too long we exit anyway so a deploy never hangs.
- * Later tasks add their own cleanup here (close the DB pool in Task 2, Redis/queue in Task 9).
+ * Cleanup: close the database pool (Task 2). Redis/queue are added in Task 9.
  */
 function shutdown(reason: string, exitCode: number): void {
   if (shuttingDown) return; // ignore repeated signals (e.g. pressing Ctrl+C twice)
@@ -38,8 +39,13 @@ function shutdown(reason: string, exitCode: number): void {
   forceExit.unref(); // this timer alone must not keep the process alive
 
   server.close(() => {
-    logger.info("shutdown complete");
-    process.exit(exitCode);
+    prisma
+      .$disconnect()
+      .catch((err: unknown) => logger.error({ err }, "error closing database pool"))
+      .finally(() => {
+        logger.info("shutdown complete");
+        process.exit(exitCode);
+      });
   });
   server.closeIdleConnections(); // drop idle keep-alive sockets so close() can finish
 }

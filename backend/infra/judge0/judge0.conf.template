@@ -1,0 +1,57 @@
+# Judge0 configuration for Arena. setup.sh turns this template into judge0.conf (git-ignored, contains secrets).
+# Only settings we deliberately choose are listed. Everything else keeps Judge0's documented default.
+# Memory is in KILOBYTES, times are in SECONDS.
+# NOTE: comments must stay on their OWN lines. Docker's env_file handling of "VALUE # comment" differs between versions.
+
+# ---- Privacy ----
+JUDGE0_TELEMETRY_ENABLE=false
+
+# ---- API surface: switch off everything we do not use ----
+# No blocking "wait=true" requests (they would tie up Rails threads).
+ENABLE_WAIT_RESULT=false
+# Students cannot pass compiler flags or command-line arguments.
+ENABLE_COMPILER_OPTIONS=false
+ENABLE_COMMAND_LINE_ARGUMENTS=false
+ENABLE_ADDITIONAL_FILES=false
+ENABLE_SUBMISSION_DELETE=false
+# We judge one test case per submission and send them in batches (default batch size is 20).
+ENABLE_BATCHED_SUBMISSIONS=true
+MAX_SUBMISSION_BATCH_SIZE=20
+# Judge0 PUTs each finished result to our webhook.
+ENABLE_CALLBACKS=true
+CALLBACKS_MAX_TRIES=3
+CALLBACKS_TIMEOUT=5
+
+# ---- Authentication: every request needs this header ----
+AUTHN_HEADER=X-Auth-Token
+AUTHN_TOKEN=@AUTHN_TOKEN@
+
+# ---- Queue and workers ----
+# When the queue is full new submissions are rejected with HTTP 503. 100 is Judge0's default (the PoC measures the effect).
+MAX_QUEUE_SIZE=100
+# Parallel workers = CPU cores minus 1. MORE workers than cores slow every run and cause false Time Limit Exceeded verdicts.
+COUNT=@COUNT@
+
+# ---- Network: submitted programs have NO network and clients cannot switch it on ----
+ENABLE_NETWORK=false
+ALLOW_ENABLE_NETWORK=false
+
+# ---- Limits: the CEILINGS a submission may ask for ----
+# Our problem editor allows up to 15 s CPU and 1024 MB, so Judge0 must accept at least that.
+MAX_CPU_TIME_LIMIT=15
+MAX_WALL_TIME_LIMIT=20
+# 1048576 KB = 1024 MB. Judge0's default ceiling is only 512 MB.
+MAX_MEMORY_LIMIT=1048576
+# 262144 KB = 256 MB, for deep recursion. The default stack for a run stays at Judge0's 64 MB.
+MAX_STACK_LIMIT=262144
+# 65536 KB = 64 MB: ceiling for the largest file a program may write, i.e. its output. The default per run stays 1 MB.
+MAX_MAX_FILE_SIZE=65536
+
+# ---- Internal services (hostnames come from docker-compose) ----
+REDIS_HOST=redis
+REDIS_PASSWORD=@REDIS_PASSWORD@
+POSTGRES_HOST=db
+POSTGRES_DB=judge0
+POSTGRES_USER=judge0
+POSTGRES_PASSWORD=@POSTGRES_PASSWORD@
+SECRET_KEY_BASE=@SECRET_KEY_BASE@
