@@ -3,10 +3,10 @@ import io
 import json
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -17,14 +17,39 @@ from app.core.database import get_db
 from app.core.security import hash_password
 from app.models.auth import User
 from app.models.event import Event
-from app.models.registration import PaymentSubmission, Registration
-from app.schemas.registration import PublicStatusLookupResponse, RegistrationOut
+from app.models.registration import ManitEmailVerification, PaymentSubmission, Registration
+from app.schemas.registration import (
+    ManitRegisterRequest,
+    ManitRegisterResponse,
+    ManitVerificationConfirmedResponse,
+    ManitVerificationRequest,
+    ManitVerificationRequestResponse,
+    ManitVerifyLinkRequest,
+    ManitVerifyOtpRequest,
+    PublicStatusLookupResponse,
+    RegistrationOut,
+)
 from app.services.mailer import send_email
+from app.services.manit_verification import (
+    MAX_OTP_ATTEMPTS,
+    OTP_EXPIRE_MINUTES,
+    PROOF_EXPIRE_MINUTES,
+    RESEND_COOLDOWN_SECONDS,
+    as_utc,
+    check_and_record_verification_throttle,
+    generate_opaque_token,
+    generate_otp_code,
+    hash_opaque_token,
+    hash_otp,
+    normalize_and_validate_manit_identity,
+    verify_otp_hash,
+)
 from app.services.pricing import (
     evaluate_coupon,
     generate_qr_token,
     generate_registration_code,
     generate_temp_password,
+    get_base_fee_inr,
 )
 
 # PRIVATE payment screenshot folder — NEVER mounted publicly
@@ -66,6 +91,10 @@ def _to_reg_out(db: Session, r: Registration) -> RegistrationOut:
         full_name=r.full_name,
         email=r.email,
         phone=r.phone,
+        participant_type=getattr(r, "participant_type", "outside") or "outside",
+        scholar_number=getattr(r, "scholar_number", None),
+        is_manit_verified=bool(getattr(r, "is_manit_verified", False)),
+        email_verified_at=getattr(r, "email_verified_at", None),
         registration_mode=r.registration_mode,
         team_name=r.team_name,
         team_members=list(r.team_members or []),
@@ -84,26 +113,7 @@ def _to_reg_out(db: Session, r: Registration) -> RegistrationOut:
     )
 
 
-# ==================== PUBLIC REGISTRATION & STATUS RESUBMIT ====================
-public_reg_router = APIRouter(prefix="/api/v1/public", tags=["Public Registration"])
-
-
-@public_reg_router.post("/events/{event_id}/register", status_code=status.HTTP_201_CREATED)
-def public_register_for_event(
-    event_id: str,
-    full_name: str = Form(...),
-    email: str = Form(...),
-    phone: str = Form(""),
-    team_name: str = Form(""),
-    team_members_json: str = Form("[]"),
-    custom_answers_json: str = Form("{}"),
-    coupon_code: str = Form(""),
-    screenshot: UploadFile | None = File(default=None),
-    db: Session = Depends(get_db),
-):
-    event = db.scalar(select(Event).where(Event.id == event_id, Event.is_published.is_(True)))
-    if not event:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
+def _ensure_event_open_for_registration(db: Session, event: Event) -> None:
     if not event.registrations_enabled or event.is_archived or event.status == "closed":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Registrations are closed for this event.")
 
@@ -135,6 +145,128 @@ def public_register_for_event(
     if event.max_capacity > 0 and active_count >= event.max_capacity:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Event capacity has been reached.")
 
+
+def _validate_required_custom_fields(event: Event, custom_answers: dict) -> None:
+    for field in event.custom_fields or []:
+        if field.get("required") and not custom_answers.get(field.get("key")):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Required field missing: {field.get('label')}",
+            )
+
+
+def _validate_and_normalize_outside_team(
+    event: Event,
+    registration_type: str,
+    leader_email: str,
+    team_name: str,
+    team_members: list,
+) -> tuple[str, str | None, list[dict]]:
+    """Validate single vs outside-only team registration and require ALL member details for team passes."""
+    reg_type = (registration_type or "individual").strip().lower()
+    if reg_type not in ("individual", "team"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid registration type.")
+
+    if reg_type == "individual":
+        non_empty = [
+            m for m in team_members
+            if isinstance(m, dict) and (str(m.get("name", "")).strip() or str(m.get("email", "")).strip() or str(m.get("phone", "")).strip())
+        ]
+        if non_empty:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Individual registration cannot include extra team members. Choose Team Registration instead.",
+            )
+        return "individual", None, []
+
+    # Team registration (outside only)
+    if not bool(getattr(event, "team_registration_enabled", False)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Team registration is not enabled for this event.",
+        )
+
+    clean_team_name = team_name.strip()
+    if len(clean_team_name) < 2:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please enter your team name.")
+
+    required_size = max(2, int(event.max_team_size))
+    required_extra = required_size - 1
+    if len(team_members) != required_extra:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Team of {required_size} requires details for all {required_size} members (leader + {required_extra} teammate(s)).",
+        )
+
+    seen_emails = {leader_email.strip().lower()}
+    normalized: list[dict] = []
+    for idx, raw in enumerate(team_members, start=2):
+        if not isinstance(raw, dict):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Member {idx} details are invalid.")
+        m_name = str(raw.get("name") or raw.get("full_name") or "").strip()
+        m_email = str(raw.get("email") or "").strip().lower()
+        m_phone = str(raw.get("phone") or "").strip()
+        if len(m_name) < 2:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Member {idx} full name is required.")
+        if "@" not in m_email or "." not in m_email.split("@")[-1]:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Member {idx} valid email is required.")
+        if len(re.sub(r"\D", "", m_phone)) < 7:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Member {idx} valid phone number is required.")
+        if m_email in seen_emails:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Duplicate email in team: {m_email}.")
+        seen_emails.add(m_email)
+        normalized.append({"name": m_name, "email": m_email, "phone": m_phone})
+
+    return "team", clean_team_name, normalized
+
+
+def _get_or_create_participant_user(db: Session, full_name: str, normalized_email: str) -> tuple[User, str | None]:
+    user_acc = db.scalar(select(User).where(User.email == normalized_email))
+    temp_pw = None
+    if not user_acc:
+        temp_pw = generate_temp_password()
+        user_acc = User(
+            full_name=full_name.strip(),
+            email=normalized_email,
+            password_hash=hash_password(temp_pw),
+            is_active=True,
+            must_change_password=True,
+        )
+        db.add(user_acc)
+        db.flush()
+    return user_acc, temp_pw
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if forwarded:
+        return forwarded[:64]
+    return (request.client.host if request.client else "unknown")[:64]
+
+
+# ==================== PUBLIC REGISTRATION & STATUS RESUBMIT ====================
+public_reg_router = APIRouter(prefix="/api/v1/public", tags=["Public Registration"])
+
+
+@public_reg_router.post("/events/{event_id}/register", status_code=status.HTTP_201_CREATED)
+def public_register_for_event(
+    event_id: str,
+    full_name: str = Form(...),
+    email: str = Form(...),
+    phone: str = Form(""),
+    registration_type: str = Form("individual"),
+    team_name: str = Form(""),
+    team_members_json: str = Form("[]"),
+    custom_answers_json: str = Form("{}"),
+    coupon_code: str = Form(""),
+    screenshot: UploadFile | None = File(default=None),
+    db: Session = Depends(get_db),
+):
+    event = db.scalar(select(Event).where(Event.id == event_id, Event.is_published.is_(True)))
+    if not event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
+    _ensure_event_open_for_registration(db, event)
+
     normalized_email = email.strip().lower()
     if "@" not in normalized_email or len(full_name.strip()) < 2:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Valid full name and email are required.")
@@ -151,22 +283,22 @@ def public_register_for_event(
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid JSON payload.") from exc
 
-    # Enforce required custom fields
-    for field in event.custom_fields or []:
-        if field.get("required") and not custom_answers.get(field.get("key")):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Required field missing: {field.get('label')}",
-            )
+    # Enforce required custom fields and single vs outside-only team rules
+    _validate_required_custom_fields(event, custom_answers)
+    if not isinstance(team_members, list):
+        team_members = []
+    effective_mode, clean_team_name, clean_team_members = _validate_and_normalize_outside_team(
+        event, registration_type, normalized_email, team_name, team_members
+    )
 
-    # Server-side pricing + coupon validation
-    base_amt = event.fee_inr if event.is_paid else 0
+    # Server-side pricing (Single fee vs Team fee) + coupon validation
+    base_amt = get_base_fee_inr(event, effective_mode)
     discount_amt = 0
     final_amt = base_amt
     applied_coupon = None
 
     if coupon_code.strip():
-        valid, coupon, disc, final_val, msg = evaluate_coupon(db, event, coupon_code)
+        valid, coupon, disc, final_val, msg = evaluate_coupon(db, event, coupon_code, effective_mode)
         if not valid or not coupon:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
         applied_coupon = coupon
@@ -189,19 +321,7 @@ def public_register_for_event(
         applied_coupon.used_count += 1
 
     if confirm_immediately:
-        user_acc = db.scalar(select(User).where(User.email == normalized_email))
-        temp_pw = None
-        if not user_acc:
-            temp_pw = generate_temp_password()
-            user_acc = User(
-                full_name=full_name.strip(),
-                email=normalized_email,
-                password_hash=hash_password(temp_pw),
-                is_active=True,
-                must_change_password=True,
-            )
-            db.add(user_acc)
-            db.flush()
+        user_acc, temp_pw = _get_or_create_participant_user(db, full_name, normalized_email)
         user_id = user_acc.id
 
     reg = Registration(
@@ -211,9 +331,13 @@ def public_register_for_event(
         full_name=full_name.strip(),
         email=normalized_email,
         phone=phone.strip(),
-        registration_mode=event.registration_mode,
-        team_name=team_name.strip() or None,
-        team_members=team_members if isinstance(team_members, list) else [],
+        participant_type="outside",
+        scholar_number=None,
+        is_manit_verified=False,
+        email_verified_at=None,
+        registration_mode=effective_mode,
+        team_name=clean_team_name,
+        team_members=clean_team_members,
         custom_answers=custom_answers if isinstance(custom_answers, dict) else {},
         coupon_id=applied_coupon.id if applied_coupon else None,
         coupon_code=applied_coupon.code if applied_coupon else None,
@@ -282,6 +406,402 @@ def public_register_for_event(
         "status": reg.status,
         "final_amount_inr": reg.final_amount_inr,
     }
+
+
+# ==================== MANIT FREE REGISTRATION (@stu.manit.ac.in OTP + MAGIC LINK) ====================
+@public_reg_router.post(
+    "/events/{event_id}/manit/request-verification",
+    response_model=ManitVerificationRequestResponse,
+)
+def manit_request_verification(
+    event_id: str,
+    body: ManitVerificationRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    event = db.scalar(select(Event).where(Event.id == event_id, Event.is_published.is_(True)))
+    if not event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
+    if not bool(getattr(event, "free_for_manit", True)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Free MANIT student registration is not enabled for this event.",
+        )
+    _ensure_event_open_for_registration(db, event)
+
+    scholar_no, normalized_email = normalize_and_validate_manit_identity(
+        raw_email=body.email,
+        raw_scholar_number=body.scholar_number,
+    )
+
+    existing = db.scalar(
+        select(Registration).where(
+            Registration.event_id == event.id,
+            (Registration.email == normalized_email) | (Registration.scholar_number == scholar_no),
+        )
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Scholar number {scholar_no} ({normalized_email}) is already registered for this event ({existing.registration_code}).",
+        )
+
+    now = datetime.now(timezone.utc)
+    # Enforce per-challenge resend cooldown
+    latest_ch = db.scalar(
+        select(ManitEmailVerification)
+        .where(
+            ManitEmailVerification.event_id == event.id,
+            ManitEmailVerification.email == normalized_email,
+            ManitEmailVerification.consumed_at.is_(None),
+        )
+        .order_by(ManitEmailVerification.created_at.desc())
+        .limit(1)
+    )
+    if latest_ch is not None:
+        elapsed = (now - as_utc(latest_ch.created_at)).total_seconds()
+        if elapsed < RESEND_COOLDOWN_SECONDS:
+            wait_sec = max(1, int(RESEND_COOLDOWN_SECONDS - elapsed))
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Please wait {wait_sec}s before requesting another verification email.",
+            )
+
+    ip_addr = _client_ip(request)
+    check_and_record_verification_throttle(f"manit:{ip_addr}:{normalized_email}")
+
+    # Invalidate any prior unconsumed verification challenges for this event + email
+    prior_rows = db.scalars(
+        select(ManitEmailVerification).where(
+            ManitEmailVerification.event_id == event.id,
+            ManitEmailVerification.email == normalized_email,
+            ManitEmailVerification.consumed_at.is_(None),
+        )
+    ).all()
+    for row in prior_rows:
+        row.consumed_at = now
+
+    challenge_id = str(uuid.uuid4())
+    otp_code = generate_otp_code()
+    raw_link_token = generate_opaque_token()
+
+    challenge = ManitEmailVerification(
+        id=challenge_id,
+        event_id=event.id,
+        scholar_number=scholar_no,
+        email=normalized_email,
+        otp_hash=hash_otp(challenge_id, otp_code),
+        link_token_hash=hash_opaque_token(raw_link_token),
+        proof_token_hash=None,
+        attempts=0,
+        max_attempts=MAX_OTP_ATTEMPTS,
+        expires_at=now + timedelta(minutes=OTP_EXPIRE_MINUTES),
+        verified_at=None,
+        proof_expires_at=None,
+        consumed_at=None,
+        ip_address=ip_addr,
+        created_at=now,
+    )
+    db.add(challenge)
+    db.commit()
+
+    verify_url = f"{settings.frontend_base_url.rstrip('/')}/events/{event.id}/register/manit?token={raw_link_token}"
+    email_body = (
+        f"Hi MANIT Student,\n\n"
+        f"You requested free MANIT registration verification for {event.title}.\n\n"
+        f"Scholar Number: {scholar_no}\n"
+        f"Verification Code: {otp_code}\n\n"
+        f"Enter the 6-digit code above on the registration page, OR click the direct verification link below (valid for {OTP_EXPIRE_MINUTES} minutes):\n\n"
+        f"{verify_url}\n\n"
+        f"If you did not request this, you can safely ignore this email."
+    )
+    mode = send_email(
+        db,
+        recipient_email=normalized_email,
+        subject=f"Verify MANIT Email — {event.title}",
+        body_text=email_body,
+        email_type="manit_email_verification",
+        event_id=event.id,
+        contains_secret=True,
+        action_url=verify_url,
+        action_label="Verify MANIT Email & Continue",
+    )
+
+    return ManitVerificationRequestResponse(
+        message=f"Verification code and direct link sent to {normalized_email}.",
+        email=normalized_email,
+        scholar_number=scholar_no,
+        expires_in_seconds=OTP_EXPIRE_MINUTES * 60,
+        resend_after_seconds=RESEND_COOLDOWN_SECONDS,
+        delivery_mode=mode,
+    )
+
+
+def _issue_proof_token(db: Session, challenge: ManitEmailVerification, now: datetime) -> str:
+    raw_proof = generate_opaque_token()
+    if challenge.verified_at is None:
+        challenge.verified_at = now
+    challenge.proof_token_hash = hash_opaque_token(raw_proof)
+    challenge.proof_expires_at = now + timedelta(minutes=PROOF_EXPIRE_MINUTES)
+    db.commit()
+    return raw_proof
+
+
+@public_reg_router.post(
+    "/events/{event_id}/manit/verify-otp",
+    response_model=ManitVerificationConfirmedResponse,
+)
+def manit_verify_otp(
+    event_id: str,
+    body: ManitVerifyOtpRequest,
+    db: Session = Depends(get_db),
+):
+    event = db.scalar(select(Event).where(Event.id == event_id, Event.is_published.is_(True)))
+    if not event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
+    if not bool(getattr(event, "free_for_manit", True)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Free MANIT student registration is not enabled for this event.",
+        )
+
+    scholar_no, normalized_email = normalize_and_validate_manit_identity(
+        raw_email=body.email,
+        raw_scholar_number=body.scholar_number,
+    )
+
+    now = datetime.now(timezone.utc)
+    challenge = db.scalar(
+        select(ManitEmailVerification)
+        .where(
+            ManitEmailVerification.event_id == event.id,
+            ManitEmailVerification.email == normalized_email,
+            ManitEmailVerification.consumed_at.is_(None),
+        )
+        .order_by(ManitEmailVerification.created_at.desc())
+        .limit(1)
+    )
+    if not challenge:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No active verification request found. Please request a new code.",
+        )
+    if as_utc(challenge.expires_at) <= now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Verification code has expired. Please request a new code.",
+        )
+    if challenge.attempts >= challenge.max_attempts:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many incorrect OTP attempts. Please request a new verification email.",
+        )
+
+    if not verify_otp_hash(challenge.id, body.otp, challenge.otp_hash):
+        challenge.attempts += 1
+        remaining = max(0, challenge.max_attempts - challenge.attempts)
+        db.commit()
+        if remaining == 0:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many incorrect OTP attempts. Please request a new verification email.",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid verification code. {remaining} attempt(s) remaining.",
+        )
+
+    proof_token = _issue_proof_token(db, challenge, now)
+    return ManitVerificationConfirmedResponse(
+        message="MANIT student email verified! Complete the form below for free registration.",
+        verification_token=proof_token,
+        email=challenge.email,
+        scholar_number=challenge.scholar_number or scholar_no,
+        expires_in_seconds=PROOF_EXPIRE_MINUTES * 60,
+    )
+
+
+@public_reg_router.post(
+    "/events/{event_id}/manit/verify-link",
+    response_model=ManitVerificationConfirmedResponse,
+)
+def manit_verify_link(
+    event_id: str,
+    body: ManitVerifyLinkRequest,
+    db: Session = Depends(get_db),
+):
+    event = db.scalar(select(Event).where(Event.id == event_id, Event.is_published.is_(True)))
+    if not event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
+    if not bool(getattr(event, "free_for_manit", True)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Free MANIT student registration is not enabled for this event.",
+        )
+
+    now = datetime.now(timezone.utc)
+    token_hash = hash_opaque_token(body.token)
+    challenge = db.scalar(
+        select(ManitEmailVerification).where(
+            ManitEmailVerification.event_id == event.id,
+            ManitEmailVerification.link_token_hash == token_hash,
+        )
+    )
+    if not challenge or challenge.consumed_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or already-used verification link. Please request a new email.",
+        )
+
+    # Allow refresh/re-open if already verified and proof window is still active
+    link_expired = as_utc(challenge.expires_at) <= now
+    proof_still_valid = challenge.proof_expires_at is not None and as_utc(challenge.proof_expires_at) > now
+    if link_expired and not proof_still_valid:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This verification link has expired. Please request a new verification email.",
+        )
+
+    proof_token = _issue_proof_token(db, challenge, now)
+    return ManitVerificationConfirmedResponse(
+        message="MANIT student email verified via direct link! Complete the form below for free registration.",
+        verification_token=proof_token,
+        email=challenge.email,
+        scholar_number=challenge.scholar_number,
+        expires_in_seconds=PROOF_EXPIRE_MINUTES * 60,
+    )
+
+
+@public_reg_router.post(
+    "/events/{event_id}/manit/register",
+    response_model=ManitRegisterResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def manit_complete_registration(
+    event_id: str,
+    body: ManitRegisterRequest,
+    db: Session = Depends(get_db),
+):
+    event = db.scalar(select(Event).where(Event.id == event_id, Event.is_published.is_(True)))
+    if not event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
+    if not bool(getattr(event, "free_for_manit", True)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Free MANIT student registration is not enabled for this event.",
+        )
+    _ensure_event_open_for_registration(db, event)
+
+    now = datetime.now(timezone.utc)
+    proof_hash = hash_opaque_token(body.verification_token)
+    challenge = db.scalar(
+        select(ManitEmailVerification).where(
+            ManitEmailVerification.event_id == event.id,
+            ManitEmailVerification.proof_token_hash == proof_hash,
+        )
+    )
+    if (
+        not challenge
+        or challenge.verified_at is None
+        or challenge.consumed_at is not None
+        or challenge.proof_expires_at is None
+        or as_utc(challenge.proof_expires_at) <= now
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email verification has expired or was already used. Please verify your @stu.manit.ac.in email again.",
+        )
+
+    full_name = body.full_name.strip()
+    if len(full_name) < 2:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please enter your full name.")
+
+    existing = db.scalar(
+        select(Registration).where(
+            Registration.event_id == event.id,
+            (Registration.email == challenge.email) | (Registration.scholar_number == challenge.scholar_number),
+        )
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Scholar number {challenge.scholar_number} is already registered for this event ({existing.registration_code}).",
+        )
+
+    # Team registration is strictly for outside college students only
+    if body.team_name.strip() or (isinstance(body.team_members, list) and len(body.team_members) > 0):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Team registration is available for outside college students only. MANIT students register individually.",
+        )
+
+    custom_answers = body.custom_answers if isinstance(body.custom_answers, dict) else {}
+    _validate_required_custom_fields(event, custom_answers)
+
+    base_amt = event.fee_inr if event.is_paid else 0
+    reg_code = generate_registration_code()
+    qr_token = generate_qr_token(reg_code)
+    user_acc, temp_pw = _get_or_create_participant_user(db, full_name, challenge.email)
+
+    reg = Registration(
+        registration_code=reg_code,
+        event_id=event.id,
+        user_id=user_acc.id,
+        full_name=full_name,
+        email=challenge.email,
+        phone=body.phone.strip(),
+        participant_type="manit",
+        scholar_number=challenge.scholar_number,
+        is_manit_verified=True,
+        email_verified_at=as_utc(challenge.verified_at),
+        registration_mode="individual",
+        team_name=None,
+        team_members=[],
+        custom_answers=custom_answers,
+        coupon_id=None,
+        coupon_code=None,
+        base_amount_inr=base_amt,
+        discount_amount_inr=base_amt,
+        final_amount_inr=0,
+        status="confirmed",
+        qr_token=qr_token,
+        confirmed_at=now,
+    )
+    challenge.consumed_at = now
+    db.add(reg)
+    db.commit()
+    db.refresh(reg)
+
+    confirm_body = (
+        f"Hi {reg.full_name},\n\n"
+        f"Your FREE MANIT student registration for {event.title} is confirmed!\n"
+        f"Registration ID: {reg.registration_code}\n"
+        f"Scholar Number: {reg.scholar_number}\n"
+        f"Login Email: {reg.email}\n"
+        + (f"Password: {temp_pw}\n\n" if temp_pw else "Use your existing account password to log in.\n\n")
+        + f"Amount Paid: ₹0 (MANIT Bhopal Student Waiver)\n"
+        + f"Sign in at {settings.frontend_base_url.rstrip('/')}/login to access your QR pass and event resources."
+    )
+    send_email(
+        db,
+        recipient_email=reg.email,
+        subject=f"MANIT Registration Confirmed — {event.title}",
+        body_text=confirm_body,
+        email_type="manit_registration_confirmed",
+        event_id=event.id,
+        contains_secret=bool(temp_pw),
+    )
+
+    return ManitRegisterResponse(
+        message="MANIT free registration confirmed!",
+        registration_code=reg.registration_code,
+        status=reg.status,
+        final_amount_inr=0,
+        participant_type="manit",
+        scholar_number=challenge.scholar_number,
+        email=reg.email,
+        qr_token=reg.qr_token,
+    )
 
 
 @public_reg_router.get("/registrations/status", response_model=PublicStatusLookupResponse)
@@ -370,6 +890,7 @@ staff_reg_router = APIRouter(prefix="/api/v1/staff/registrations", tags=["Staff 
 def staff_list_registrations(
     event_id: str | None = Query(default=None),
     reg_status: str | None = Query(default=None, alias="status"),
+    participant_type: str | None = Query(default=None),
     search: str | None = Query(default=None),
     _staff: AuthenticatedPrincipal = Depends(require_staff),
     db: Session = Depends(get_db),
@@ -379,29 +900,45 @@ def staff_list_registrations(
         stmt = stmt.where(Registration.event_id == event_id)
     if reg_status and reg_status != "all":
         stmt = stmt.where(Registration.status == reg_status)
+    if participant_type and participant_type in ("manit", "outside"):
+        stmt = stmt.where(Registration.participant_type == participant_type)
     rows = db.scalars(stmt).all()
     if search and search.strip():
         q = search.strip().lower()
-        rows = [r for r in rows if q in r.full_name.lower() or q in r.email.lower() or q in r.registration_code.lower()]
+        rows = [
+            r for r in rows
+            if q in r.full_name.lower()
+            or q in r.email.lower()
+            or q in r.registration_code.lower()
+            or (r.scholar_number and q in r.scholar_number.lower())
+        ]
     return [_to_reg_out(db, r) for r in rows]
 
 
 @staff_reg_router.get("/export")
 def staff_export_registrations_csv(
     event_id: str | None = Query(default=None),
+    participant_type: str | None = Query(default=None),
     _staff: AuthenticatedPrincipal = Depends(require_staff),
     db: Session = Depends(get_db),
 ):
     stmt = select(Registration).order_by(Registration.created_at.desc())
     if event_id:
         stmt = stmt.where(Registration.event_id == event_id)
+    if participant_type and participant_type in ("manit", "outside"):
+        stmt = stmt.where(Registration.participant_type == participant_type)
     rows = db.scalars(stmt).all()
 
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["Reg Code", "Name", "Email", "Phone", "Mode", "Team", "Coupon", "Base INR", "Discount INR", "Final INR", "Status", "Created At"])
+    writer.writerow(["Reg Code", "Name", "Email", "Phone", "Type", "Scholar No", "MANIT Verified", "Mode", "Team", "Team Members", "Coupon", "Base INR", "Discount INR", "Final INR", "Status", "Created At"])
     for r in rows:
-        writer.writerow([r.registration_code, r.full_name, r.email, r.phone, r.registration_mode, r.team_name or "", r.coupon_code or "", r.base_amount_inr, r.discount_amount_inr, r.final_amount_inr, r.status, r.created_at.isoformat()])
+        members_str = "; ".join(
+            f"{m.get('name', '')} <{m.get('email', '')}> ({m.get('phone', '')})".strip()
+            for m in (r.team_members or [])
+            if isinstance(m, dict)
+        )
+        writer.writerow([r.registration_code, r.full_name, r.email, r.phone, r.participant_type, r.scholar_number or "", "Yes" if r.is_manit_verified else "No", r.registration_mode, r.team_name or "", members_str, r.coupon_code or "", r.base_amount_inr, r.discount_amount_inr, r.final_amount_inr, r.status, r.created_at.isoformat()])
     buf.seek(0)
     return StreamingResponse(
         iter([buf.getvalue()]),

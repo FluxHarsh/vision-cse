@@ -13,7 +13,6 @@ import {
   IconMail,
   IconMenu,
   IconQr,
-  IconShield,
   IconStar,
   IconTag,
   IconUsers,
@@ -53,7 +52,6 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/events/admin/gallery', label: 'Gallery', icon: <IconImage />, group: 'Content' },
   { to: '/events/admin/feedback', label: 'Feedback', icon: <IconStar />, group: 'Content' },
   { to: '/events/admin/emails', label: 'Emails & Alerts', icon: <IconMail />, group: 'System' },
-  { to: '/events/admin/sessions', label: 'Sessions', icon: <IconShield />, adminOnly: true, group: 'System' },
 ]
 
 export default function EventAdminLayout() {

@@ -27,12 +27,14 @@ export interface GalleryPhoto {
 export interface TeamMember {
   initials: string
   name: string
-  role: string
-  group: 'LEADS' | 'TECHNICAL' | 'DESIGN & OPS'
+  year: '4th Year' | '3rd Year'
   batch: string
-  bio: string
-  github: string
-  linkedin: string
+  role?: string
+  placement?: string
+  intern?: string
+  achievements?: string
+  /** Optional photo path (e.g. "/photos/team/aryan-saxena.jpg") — falls back to initials until added */
+  photo?: string
 }
 
 export const EVENTS: VisionEvent[] = [
@@ -50,6 +52,21 @@ export const EVENTS: VisionEvent[] = [
     desc: 'Workshop to master the fundamentals of Web Development, covering HTML, CSS, JavaScript, and backend basics to build responsive websites and enhance real-world development skills.',
     tags: ['HTML & CSS', 'JavaScript', 'Backend Basics', 'Hands-On'],
     note: 'Previous edition powered by Coding Thinkers',
+  },
+  {
+    id: 'WEBWIZARDS-2026',
+    galleryKey: 'webwizards',
+    title: 'WebWizards — 2-Day Web Development Workshop',
+    kind: 'completed',
+    type: 'WORKSHOP · COMPLETED',
+    status: 'COMPLETED · FEB 21–22',
+    statusClass: 'status-soon',
+    date: '21–22 February, 2026',
+    time: '2-Day Workshop',
+    venue: 'Auditorium, MANIT Bhopal',
+    desc: 'Two-day hands-on Web Development workshop covering HTML, CSS, JavaScript, and backend fundamentals to build responsive real-world web applications.',
+    tags: ['HTML & CSS', 'JavaScript', 'Backend Basics', 'Hands-On'],
+    note: 'Click below to view event photos & highlights',
   },
   {
     id: 'CODECRUX-2',
@@ -71,9 +88,9 @@ export const EVENTS: VisionEvent[] = [
     galleryKey: 'codecrux1',
     title: 'CodeCrux — First Edition',
     kind: 'completed',
-    type: 'ARCHIVE · 2025',
-    status: 'ARCHIVED',
-    statusClass: 'status-fast',
+    type: 'WORKSHOP · COMPLETED',
+    status: 'COMPLETED · OCT 11–12',
+    statusClass: 'status-soon',
     date: '11–12 October, 2025',
     time: '2-Day Edition',
     venue: 'Auditorium, MANIT Bhopal',
@@ -95,16 +112,48 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   { id: 'p8', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Algorithm Walkthrough & Q&A', src: '' },
 ]
 
-/* Placeholder roster — replace with your active tenure members */
+/* Active Vision CSE roster — ordered strictly: 4th Year (Batch '27) then 3rd Year (Batch '28).
+   Member photos are stored in frontend/public/photos/team/. */
 export const TEAM: TeamMember[] = [
-  { initials: 'AS', name: 'Aarav Sharma', role: 'President', group: 'LEADS', batch: "CSE '26", bio: 'Leading society strategy, CodeCrux 2.0, WebWizards, and MANIT technical initiatives.', github: 'https://github.com/', linkedin: 'https://linkedin.com/' },
-  { initials: 'IP', name: 'Ishita Patel', role: 'Vice President', group: 'LEADS', batch: "CSE '26", bio: 'Coordinating partnerships, sponsorships, and workshop operations.', github: 'https://github.com/', linkedin: 'https://linkedin.com/' },
-  { initials: 'RV', name: 'Rohan Verma', role: 'Technical Lead', group: 'TECHNICAL', batch: "CSE '26", bio: 'Driving CP & DSA curriculum, CodeCrux problem setting, and Arena contests.', github: 'https://github.com/', linkedin: 'https://linkedin.com/' },
-  { initials: 'AK', name: 'Ananya Kulkarni', role: 'Web & Arena Lead', group: 'TECHNICAL', batch: "MDS '26", bio: 'Architecting WebWizards workshops and the Vision Arena contest platform.', github: 'https://github.com/', linkedin: 'https://linkedin.com/' },
-  { initials: 'KS', name: 'Kabir Singh', role: 'Systems & Backend Lead', group: 'TECHNICAL', batch: "CSE '27", bio: 'Maintains recruitment, events, and backend infrastructure.', github: 'https://github.com/', linkedin: 'https://linkedin.com/' },
-  { initials: 'MR', name: 'Meera Rao', role: 'Design Head', group: 'DESIGN & OPS', batch: "CSE '27", bio: 'Owns brand identity, event posters, UI/UX systems, and motion reels.', github: 'https://github.com/', linkedin: 'https://linkedin.com/' },
-  { initials: 'DG', name: 'Dev Gupta', role: 'Sponsorship Lead', group: 'DESIGN & OPS', batch: "MDS '27", bio: 'Connects developer communities, startups, and sponsors with Vision CSE.', github: 'https://github.com/', linkedin: 'https://linkedin.com/' },
-  { initials: 'ST', name: 'Sneha Tiwari', role: 'PR & Content Lead', group: 'DESIGN & OPS', batch: "CSE '27", bio: 'Leads communications, campus outreach, and event storytelling.', github: 'https://github.com/', linkedin: 'https://linkedin.com/' },
+  // ==================== 4TH YEAR · BATCH OF 2027 ====================
+  { initials: 'AS', name: 'Aryan Saxena', year: '4th Year', batch: "CSE '27", placement: 'Pocket FM', intern: 'Pocket FM', photo: '/photos/team/aryan-saxena.webp' },
+  { initials: 'SP', name: 'Shreyas Patil', year: '4th Year', batch: "CSE '27", placement: 'Qualcomm', intern: 'Microsoft', photo: '/photos/team/shreyas-patil.webp' },
+  { initials: 'PS', name: 'Prakhar Sharma', year: '4th Year', batch: "CSE '27", placement: 'HSBC', intern: 'HSBC', photo: '/photos/team/prakhar-sharma.webp' },
+  { initials: 'GS', name: 'Gaurav Shukla', year: '4th Year', batch: "CSE '27", placement: 'Amazon', photo: '/photos/team/gaurav-shukla.webp' },
+  { initials: 'DP', name: 'Dhruv Singh Parihar', year: '4th Year', batch: "CSE '27", placement: 'Texas Instruments', intern: 'Amazon', photo: '/photos/team/dhruv-singh-parihar.webp' },
+  { initials: 'JP', name: 'Jatin Patidar', year: '4th Year', batch: "CSE '27", placement: 'PayPal', intern: 'PayPal', photo: '/photos/team/jatin-patidar.webp' },
+  { initials: 'SJ', name: 'Shravan Joshi', year: '4th Year', batch: "CSE '27", placement: 'Visa Inc.', intern: 'Visa Inc.', photo: '/photos/team/shravan-joshi.webp' },
+  { initials: 'KV', name: 'Krishna Verma', year: '4th Year', batch: "CSE '27", placement: 'Visa Inc.', intern: 'Visa Inc.', photo: '/photos/team/krishna-verma.webp' },
+  { initials: 'MA', name: 'Muskan Agrawal', year: '4th Year', batch: "CSE '27", placement: 'Myntra', photo: '/photos/team/muskan-agrawal.webp' },
+  { initials: 'NN', name: 'Nistha Nayak', year: '4th Year', batch: "CSE '27", placement: 'Pocket FM', photo: '/photos/team/nistha-nayak.webp' },
+  { initials: 'AT', name: 'Ansh Tripathi', year: '4th Year', batch: "CSE '27", placement: 'HSBC', intern: 'Goldman Sachs', photo: '/photos/team/ansh-tripathi.webp' },
+  { initials: 'DS', name: 'Disha Singla', year: '4th Year', batch: "CSE '27", role: 'Technical Executive', placement: 'Mastercard', intern: 'Mastercard', photo: '/photos/team/disha-singla.webp' },
+  { initials: 'SV', name: 'Satyam Vatsal', year: '4th Year', batch: "CSE '27", placement: 'HSBC', intern: 'HSBC', photo: '/photos/team/satyam-vatsal.webp' },
+  { initials: 'AK', name: 'Aakrisht Singh', year: '4th Year', batch: "CSE '27", placement: 'IndusInd Bank', intern: 'Texas Instruments', photo: '/photos/team/aakrisht-singh.webp' },
+  { initials: 'AD', name: 'Aditya Dube', year: '4th Year', batch: "CSE '27", placement: 'IndusInd Bank', photo: '/photos/team/aditya-dube.webp' },
+  { initials: 'AP', name: 'Aditya Patel', year: '4th Year', batch: "CSE '27", placement: 'Accenture', photo: '/photos/team/aditya-patel.webp' },
+  { initials: 'HN', name: 'Hashmat Nizami', year: '4th Year', batch: "CSE '27", placement: 'Toshiba', intern: 'Toshiba', photo: '/photos/team/hashmat-nizami.webp' },
+  { initials: 'TG', name: 'Tarun Gupta', year: '4th Year', batch: "MDS '27", placement: 'Amazon', intern: 'Amazon', photo: '/photos/team/tarun-gupta.webp' },
+
+  // ==================== 3RD YEAR · BATCH OF 2028 ====================
+  { initials: 'MS', name: 'Mohit Kumar Sahu', year: '3rd Year', batch: "CSE '28", role: 'Co-Coordinator (Admin)', achievements: 'Highest SGPA (9.82) in 4th Sem CSE · Codeforces 1310 · LeetCode 1794', photo: '/photos/team/mohit-kumar-sahu.webp' },
+  { initials: 'AM', name: 'Amol Sharma', year: '3rd Year', batch: "CSE '28", role: 'Co-Coordinator (Event)', photo: '/photos/team/amol-sharma.webp' },
+  { initials: 'SG', name: 'Suyash Gupta', year: '3rd Year', batch: "CSE '28", role: 'Treasurer', photo: '/photos/team/suyash-gupta.webp' },
+  { initials: 'KG', name: 'Krishna Gupta', year: '3rd Year', batch: "CSE '28", role: 'Technical Head', intern: 'Schrödinger', photo: '/photos/team/krishna-gupta.webp' },
+  { initials: 'AP', name: 'Aditya Patil', year: '3rd Year', batch: "CSE '28", role: 'Sponsorship Head', photo: '/photos/team/aditya-patil.webp' },
+  { initials: 'MK', name: 'Mustafa Koser', year: '3rd Year', batch: "CSE '28", role: 'Senior Executive', intern: 'Schrödinger', photo: '/photos/team/mustafa-koser.webp' },
+  { initials: 'AS', name: 'Agrima Soni', year: '3rd Year', batch: "CSE '28", role: 'Technical Head', intern: 'Visa (Upcoming)', photo: '/photos/team/agrima-soni.webp' },
+  { initials: 'MG', name: 'Mohammad Gagan', year: '3rd Year', batch: "MDS '28", role: 'Technical Executive', intern: 'Barclays', achievements: 'Built & deployed ML projects (recommendation systems, computer vision, medical imaging) and mentored ML enthusiasts', photo: '/photos/team/mohammad-gagan.webp' },
+  { initials: 'VR', name: 'Vangala Varshith Reddy', year: '3rd Year', batch: "CSE '28", role: 'Content Head', intern: 'Qualcomm', photo: '/photos/team/vangala-varshith-reddy.webp' },
+  { initials: 'AM', name: 'Aarti Misra', year: '3rd Year', batch: "CSE '28", role: 'Senior Executive', intern: 'Qualcomm', photo: '/photos/team/aarti-misra.webp' },
+  { initials: 'MC', name: 'Mahima Chouksey', year: '3rd Year', batch: "CSE '28", role: 'Sponsorship Head', intern: 'HSBC (Upcoming)', photo: '/photos/team/mahima-chouksey.webp' },
+  { initials: 'SN', name: 'Sankalp Gupta', year: '3rd Year', batch: "CSE '28", role: 'Content Head', achievements: "ICPC'26 Regionalist · Codeforces Specialist (1508) · LeetCode Knight (2012) · CodeChef 3★ · CGPA 9.68", photo: '/photos/team/sankalp-gupta.webp' },
+  { initials: 'KV', name: 'Karthik V', year: '3rd Year', batch: "CSE '28", role: 'Promotion Head', achievements: "9.81 CGPA (Highest in 3rd Year) · ICPC'25 Regionalist · Codeforces 1419 · JPMC Hackathon Finalist · 10 SGPA (3rd Sem)", photo: '/photos/team/karthik-v.webp' },
+  { initials: 'TA', name: 'Tanishq Agrawal', year: '3rd Year', batch: "CSE '28", role: 'Event Head', achievements: "ICPC'26 Regionalist · CodeChef 3★ · Codeforces Specialist", photo: '/photos/team/tanishq-agrawal.webp' },
+  { initials: 'DB', name: 'Divyansh Bhuria', year: '3rd Year', batch: "MDS '28", role: 'Senior Executive', achievements: 'LeetCode Max Rating 2095', photo: '/photos/team/divyansh-bhuria.webp' },
+  { initials: 'AM', name: 'Ashish Mishra', year: '3rd Year', batch: "CSE '28", role: 'Promotional Head', achievements: 'CIIS Hackathon Finalist', photo: '/photos/team/ashish-mishra.webp' },
+  { initials: 'SD', name: 'Swapni Dubey', year: '3rd Year', batch: "CSE '28", role: 'Design Head', photo: '/photos/team/swapni-dubey.webp' },
+  { initials: 'AS', name: 'Ankush Shrivastav', year: '3rd Year', batch: "CSE '28", role: 'Social Media Head', photo: '/photos/team/ankush-shrivastav.webp' },
 ]
 
 export const VERTICALS = [
@@ -130,21 +179,23 @@ export const VERTICALS = [
 
 export const FAQS = [
   { q: 'What are Vision CSE’s main annual events?', a: 'Our two flagship yearly events at Auditorium, MANIT Bhopal are CodeCrux (CP & DSA workshop — CodeCrux 2.0 held 10–11 Oct) and WebWizards (Web Development workshop — upcoming on 30–31 Jan).' },
+  { q: 'Do you conduct coding contests for MANIT students?', a: 'Yes — going forward, Vision CSE hosts regular coding contests and AI/technical challenges for MANIT Bhopal students to sharpen DSA, logical thinking, and internship/placement readiness.' },
+  { q: 'How do I get guidance and mentorship on WhatsApp?', a: 'Our WhatsApp guidance community is exclusively for MANIT Bhopal students. For privacy, the invite link is not displayed publicly — it is shared internally through campus groups and society coordinators.' },
   { q: 'How can I see photos from CodeCrux 2.0?', a: "Click 'View Gallery →' directly on the CodeCrux 2.0 event card, or browse the dedicated Photo Gallery section on this page." },
   { q: 'Has Vision CSE recruitment started?', a: 'No — recruitment has not started yet. Visit the Recruitment page to review our verticals, selection flow, and sign up for alerts when forms open.' },
-  { q: 'What is Vision Arena?', a: 'Vision Arena is our upcoming platform built for MANIT Bhopal students to host timed coding contests and MCQ assessments with live leaderboards.' },
-  { q: 'Where can I see the Vision CSE team?', a: "Click 'Team' in the navigation bar to open the dedicated Core Team page (/team)." },
+  { q: 'What is Vision Arena?', a: 'Vision Arena is our platform built for MANIT Bhopal students to host timed coding contests and MCQ assessments with live leaderboards.' },
 ]
 
-export const STACK = ['C++', 'PYTHON', 'HTML5', 'CSS3', 'JAVASCRIPT', 'REACT', 'NODE.JS', 'FASTAPI', 'POSTGRESQL', 'SUPABASE', 'GIT', 'LINUX', 'DSA', 'CODEFORCES', 'LEETCODE']
+export const STACK = ['C++', 'PYTHON', 'DSA', 'AI / ML', 'HTML5', 'CSS3', 'JAVASCRIPT', 'REACT', 'NODE.JS', 'FASTAPI', 'POSTGRESQL', 'SYSTEM DESIGN', 'GIT', 'CODEFORCES', 'LEETCODE']
 
 export const CLI_RESPONSES: Record<string, string> = {
-  whoami: 'guest@vision-cse — MANIT Bhopal',
+  whoami: 'guest@vision-cse — CSE Dept., MANIT Bhopal',
   'ls verticals/': 'technical/   technical+sponsorship/   technical+graphic-designer/',
-  'events --next': 'UPCOMING: WebWizards (30–31 Jan 2027) @ Auditorium, MANIT\nRECENT  : CodeCrux 2.0 (10–11 Oct 2026) — Gallery available\nPLANNED : Vision Arena Contests for MANIT students',
-  contact: 'email    : contact@visionmanit.com\nlocation : Dept. of CSE, MANIT Bhopal\nroutes   : /team · /recruitment (not started yet)',
-  help: 'Commands: whoami | ls verticals/ | events --next | contact | sudo make it happen | clear',
-  'sudo make it happen': '[ OK ] permission granted. See you at WebWizards on Jan 30–31.',
+  'events --next': 'UPCOMING: WebWizards (30–31 Jan 2027) @ Auditorium, MANIT\nRECENT  : CodeCrux 2.0 (10–11 Oct 2026) — Gallery available\nONGOING : Contests for MANIT students + WhatsApp Guidance',
+  guidance: 'whatsapp : Active peer & senior mentorship for MANIT students\naccess   : Invite link is shared internally on campus (not posted publicly)',
+  contact: 'email    : manit.visioncse@gmail.com\nlocation : Dept. of CSE, MANIT Bhopal\nsupport  : WhatsApp Guidance Community + /team + /recruitment',
+  help: 'Commands: whoami | ls verticals/ | events --next | guidance | contact | sudo make it happen | clear',
+  'sudo make it happen': '[ OK ] permission granted. See you at the next contest & WebWizards!',
 }
 
 export const ARENA_STANDINGS = [

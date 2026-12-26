@@ -1,0 +1,203 @@
+/* Creative Stats & Placements showcase (strictly scoped under .vc-site) */
+
+.vc-pl-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.vc-pl-kpi {
+  position: relative;
+  border: 1px solid var(--vc-line);
+  border-radius: var(--vc-radius-lg);
+  background: linear-gradient(160deg, #0d150f 0%, #070b08 100%);
+  padding: 24px 22px;
+  display: grid;
+  gap: 6px;
+  overflow: hidden;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.vc-pl-kpi:hover {
+  border-color: var(--vc-accent-line);
+  transform: translateY(-2px);
+}
+
+.vc-pl-kpi strong {
+  font-family: var(--vc-font-display);
+  font-size: clamp(2rem, 3.6vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--vc-text-pure);
+}
+
+.vc-pl-kpi strong span {
+  color: var(--vc-accent);
+  font-size: 0.72em;
+}
+
+.vc-pl-kpi b {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--vc-text);
+}
+
+.vc-pl-kpi small {
+  font-family: var(--vc-font-mono);
+  font-size: 0.68rem;
+  color: var(--vc-muted);
+  letter-spacing: 0.04em;
+}
+
+/* Company offers strip */
+.vc-pl-companies {
+  border: 1px solid var(--vc-line);
+  border-radius: var(--vc-radius-lg);
+  background: var(--vc-surface);
+  padding: 22px;
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.vc-pl-companies-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.vc-pl-companies-head span {
+  font-family: var(--vc-font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--vc-accent);
+}
+
+.vc-pl-company-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vc-pl-company {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  font-family: var(--vc-font-display);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--vc-text-pure);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.vc-pl-company:hover {
+  border-color: var(--vc-accent-line);
+  background: rgba(24, 242, 118, 0.07);
+}
+
+.vc-pl-count {
+  font-family: var(--vc-font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--vc-accent-dim);
+  border: 1px solid var(--vc-accent-line);
+  color: var(--vc-accent);
+}
+
+/* 3 creative highlight cards */
+.vc-pl-spotlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.vc-pl-spot {
+  padding: 22px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.vc-pl-spot small {
+  font-family: var(--vc-font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--vc-accent);
+}
+
+.vc-pl-spot h3 {
+  margin: 0;
+  font-family: var(--vc-font-display);
+  font-size: 1.06rem;
+  color: var(--vc-text-pure);
+}
+
+.vc-pl-spot p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.62;
+  color: var(--vc-muted);
+}
+
+/* Past event cards compact strip above gallery photos */
+.vc-past-events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-bottom: 30px;
+}
+
+@media (max-width: 960px) {
+  .vc-pl-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vc-pl-spotlights {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .vc-pl-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .vc-pl-kpi {
+    padding: 18px 14px;
+    border-radius: 16px;
+  }
+  .vc-pl-kpi strong {
+    font-size: clamp(1.55rem, 7vw, 2.05rem);
+  }
+  .vc-pl-kpi b {
+    font-size: 0.8rem;
+  }
+  .vc-pl-kpi small {
+    font-size: 0.62rem;
+    word-break: break-word;
+  }
+  .vc-pl-companies {
+    padding: 18px 14px;
+  }
+  .vc-pl-company {
+    padding: 7px 12px;
+    font-size: 0.78rem;
+  }
+  .vc-pl-spot {
+    padding: 18px 16px;
+  }
+  .vc-past-events-grid {
+    grid-template-columns: 1fr;
+  }
+}

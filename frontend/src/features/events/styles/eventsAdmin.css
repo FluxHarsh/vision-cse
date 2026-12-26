@@ -283,50 +283,131 @@
 }
 .vc-ea-kpi-sub { font-size: 0.74rem; color: var(--ea-muted); }
 
-/* Buttons (dark text on solid emerald, restrained glow) */
+@property --ea-btn-sweep {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+/* Classic racing-stroke border sweep (matches stroke-dasharray 150/480 -> -480 over 1s ease-in-out) */
+@keyframes eaBtnStrokeRace {
+  0% {
+    --ea-btn-sweep: -90deg;
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    --ea-btn-sweep: 270deg;
+    opacity: 0;
+  }
+}
+
+/* Buttons — unified crisp pill with Vision CSE emerald racing-border hover */
 .vc-ea-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .vc-ea-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 9px;
-  border: 1px solid var(--ea-line-strong);
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 220, 106, 0.45);
   background: rgba(255, 255, 255, 0.04);
-  color: var(--ea-text);
+  color: #f8fbf8;
   font-family: var(--ea-font-display);
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  box-shadow: none;
+  transition: transform 0.25s ease, background 0.8s ease-in-out, border-color 0.8s ease-in-out, color 0.4s ease-in-out;
 }
-.vc-ea-btn:hover:not(:disabled) { border-color: var(--ea-accent-line); background: rgba(255, 255, 255, 0.07); color: var(--ea-pure); }
+.vc-ea-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  padding: 2.5px;
+  --ea-btn-sweep: -90deg;
+  background: conic-gradient(
+    from var(--ea-btn-sweep),
+    transparent 0deg,
+    transparent 225deg,
+    #14dc6a 285deg,
+    #7cffb2 325deg,
+    #eafff2 348deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 6px rgba(24, 242, 118, 0.9)) drop-shadow(0 0 12px rgba(20, 220, 106, 0.55));
+  pointer-events: none;
+  opacity: 0;
+}
+.vc-ea-btn:hover:not(:disabled)::after {
+  animation: eaBtnStrokeRace 1s ease-in-out forwards;
+}
+.vc-ea-btn:hover:not(:disabled) {
+  border-color: rgba(20, 220, 106, 0.55);
+  background: rgba(20, 220, 106, 0.08);
+  color: #f8fbf8;
+  transform: translateY(-1px);
+  box-shadow: none;
+}
 .vc-ea-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .vc-ea-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
 
 .vc-ea a.vc-ea-btn-primary,
+.vc-ea button.vc-ea-btn-primary,
 .vc-ea-btn-primary {
   background: #14dc6a;
   border-color: #14dc6a;
-  color: #03150a;
+  color: #03150a !important;
+  box-shadow: none;
 }
 .vc-ea a.vc-ea-btn-primary:hover:not(:disabled),
+.vc-ea button.vc-ea-btn-primary:hover:not(:disabled),
 .vc-ea-btn-primary:hover:not(:disabled) {
-  background: #1be876;
-  border-color: #1be876;
-  color: #021108;
+  background: #1de876;
+  border-color: #14dc6a;
+  color: #021108 !important;
+  transform: translateY(-1px);
+  box-shadow: none;
 }
 .vc-ea a.vc-ea-btn-danger,
+.vc-ea button.vc-ea-btn-danger,
 .vc-ea-btn-danger {
   background: var(--ea-err-bg);
   border-color: var(--ea-err-line);
-  color: #ff9c9c;
+  color: #ff9c9c !important;
+  box-shadow: none;
 }
-.vc-ea-btn-danger:hover:not(:disabled) { background: rgba(255, 92, 92, 0.18); color: #ffc5c5; }
-.vc-ea-btn-sm { height: 30px; padding: 0 10px; font-size: 0.74rem; border-radius: 7px; }
+.vc-ea-btn-danger::after {
+  background: conic-gradient(
+    from var(--ea-btn-sweep),
+    transparent 0deg,
+    transparent 225deg,
+    #ef4444 285deg,
+    #fca5a5 325deg,
+    #fff1f2 348deg,
+    transparent 360deg
+  );
+  filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.9)) drop-shadow(0 0 12px rgba(239, 68, 68, 0.5));
+}
+.vc-ea-btn-danger:hover:not(:disabled) {
+  background: rgba(255, 92, 92, 0.18);
+  border-color: #f87171;
+  color: #ffc5c5 !important;
+  transform: translateY(-1px);
+  box-shadow: none;
+}
+.vc-ea-btn-sm { height: 32px; padding: 0 14px; font-size: 0.74rem; border-radius: 999px; }
 
 /* Pills / Badges */
 .vc-ea-pill {
@@ -569,21 +650,29 @@
 }
 .vc-ea[data-theme='light'] .vc-ea-btn {
   background: #ffffff;
+  color: #0f172a;
 }
 .vc-ea[data-theme='light'] .vc-ea-btn:hover:not(:disabled) {
-  background: #f1f5f9;
+  background: #ecfdf5;
+  border-color: #059669;
+  color: #0f172a;
+  box-shadow: none;
 }
 .vc-ea[data-theme='light'] a.vc-ea-btn-primary,
+.vc-ea[data-theme='light'] button.vc-ea-btn-primary,
 .vc-ea[data-theme='light'] .vc-ea-btn-primary {
-  background: #059669;
-  border-color: #059669;
-  color: #ffffff;
+  background: #14dc6a;
+  border-color: #14dc6a;
+  color: #03150a !important;
+  box-shadow: none;
 }
 .vc-ea[data-theme='light'] a.vc-ea-btn-primary:hover:not(:disabled),
+.vc-ea[data-theme='light'] button.vc-ea-btn-primary:hover:not(:disabled),
 .vc-ea[data-theme='light'] .vc-ea-btn-primary:hover:not(:disabled) {
-  background: #047857;
-  border-color: #047857;
-  color: #ffffff;
+  background: #1de876;
+  border-color: #14dc6a;
+  color: #021108 !important;
+  box-shadow: none;
 }
 .vc-ea[data-theme='light'] a.vc-ea-btn-danger,
 .vc-ea[data-theme='light'] .vc-ea-btn-danger {

@@ -29,6 +29,7 @@ class Event(Base):
             name="ck_events_reg_mode",
         ),
         CheckConstraint("fee_inr >= 0", name="ck_events_fee_nonneg"),
+        CheckConstraint("team_fee_inr >= 0", name="ck_events_team_fee_nonneg"),
         CheckConstraint("max_capacity >= 0", name="ck_events_capacity_nonneg"),
     )
 
@@ -47,6 +48,9 @@ class Event(Base):
     max_capacity: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
     is_paid: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     fee_inr: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    team_registration_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    team_fee_inr: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    free_for_manit: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     registration_mode: Mapped[str] = mapped_column(String(20), default="individual", nullable=False)
     max_team_size: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
 
