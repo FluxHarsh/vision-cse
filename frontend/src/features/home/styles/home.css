@@ -811,6 +811,13 @@
 /* =========================================================================
    STARTUP LOADING PANEL (Blurred live website backdrop + smooth fade out)
    ========================================================================= */
+.vc-site > :not(.vc-intro) {
+  transition: filter 0.52s ease;
+}
+body.vc-intro-active .vc-site > :not(.vc-intro) {
+  filter: blur(18px);
+}
+
 .vc-intro {
   position: fixed;
   inset: 0;
@@ -818,9 +825,9 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  background: rgba(3, 5, 3, 0.54);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(3, 5, 3, 0.72);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
   opacity: 1;
   transition: opacity 0.52s ease, backdrop-filter 0.52s ease, -webkit-backdrop-filter 0.52s ease;
 }
