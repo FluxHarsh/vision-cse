@@ -561,22 +561,65 @@
 }
 
 @media (max-width: 640px) {
-  .vc-manit-wrap {
-    padding: calc(var(--vc-nav-h, 74px) + 20px) 14px 56px;
+  .vc-manit-wrap,
+  .vc-gallery-page-wrap {
+    padding: calc(var(--vc-nav-h, 64px) + 18px) 14px 56px;
   }
   .vc-manit-hero-body,
   .vc-manit-card {
-    padding: 20px 18px;
+    padding: 20px 16px;
+  }
+  .vc-manit-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .vc-manit-steps,
-  .vc-reg-choice-grid {
+  .vc-reg-choice-grid,
+  .vc-gallery-page-grid {
     grid-template-columns: 1fr;
   }
+  .vc-reg-slider-btn {
+    padding: 10px 8px;
+    font-size: 0.76rem;
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .vc-reg-coupon-row {
+    flex-direction: column;
+  }
+  .vc-reg-coupon-row .vc-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .vc-reg-upi-box {
+    flex-direction: column;
+    text-align: center;
+    align-items: center;
+  }
+  .vc-reg-upi-qr {
+    width: 172px;
+    height: 172px;
+  }
   .vc-manit-domain-suffix {
-    font-size: 0.7rem;
-    padding: 0 10px;
+    font-size: 0.68rem;
+    padding: 0 9px;
+  }
+  .vc-manit-otp-input {
+    font-size: 1.25rem !important;
+    letter-spacing: 0.3em;
   }
   .vc-manit-team-row {
     grid-template-columns: 1fr;
+  }
+  .vc-manit-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .vc-manit-actions .vc-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .vc-reg-choice-card .vc-btn {
+    width: 100%;
+    justify-content: center;
   }
 }
