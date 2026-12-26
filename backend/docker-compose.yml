@@ -42,9 +42,9 @@ services:
       retries: 10
 
   # S3-compatible object storage for test-case files, LOCAL DEVELOPMENT AND TESTS ONLY.
-  # Production uses Cloudflare R2 (same API, different endpoint and keys in .env).
+  # Production uses Oracle Cloud Object Storage (Always Free, S3-compatible API).
   minio:
-    image: minio/minio
+    image: pgsty/minio:latest
     container_name: arena-minio
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
@@ -63,7 +63,7 @@ services:
 
   # One-shot helper: creates the two buckets, then exits. Safe to run again.
   minio-init:
-    image: minio/mc
+    image: pgsty/mc:latest
     depends_on:
       minio:
         condition: service_healthy

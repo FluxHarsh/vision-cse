@@ -240,9 +240,13 @@ describe("test-case upload flow (presigned URLs, then confirm)", () => {
     const id = await createProblem();
     const urls = await api().post(`${BASE}/${id}/test-cases/upload-urls`, { cases: [{ kind: "HIDDEN", inputSizeBytes: 3, outputSizeBytes: 3 }] });
     const testCase = urls.body.cases[0];
-    // Real R2/MinIO would refuse this upload (the size is part of the signature). The mock server here
-    // does not check signatures, so this proves that confirm is a second, independent line of defence.
-    await uploadToUrl(testCase.input.url, "abcdef");
+    // Real MinIO/Oracle Object Storage enforces the signed Content-Length on presigned PUT,
+    // so uploading 6 bytes via the 3-byte URL is rejected. Here we upload 6 bytes directly
+    // with the admin S3 client to prove `confirm` is a second, independent line of defence.
+    const row = await prisma.problemTestCase.findUniqueOrThrow({ where: { id: testCase.id } });
+    const { PutObjectCommand } = await import("@aws-sdk/client-s3");
+    const { TEST_S3, testS3Client } = await import("../../test/testStorage.js");
+    await testS3Client().send(new PutObjectCommand({ Bucket: TEST_S3.bucket, Key: row.inputKey, Body: "abcdef" }));
     await uploadToUrl(testCase.output.url, "xyz");
     const confirm = await api().post(`${BASE}/${id}/test-cases/confirm`, { testCaseIds: [testCase.id] });
     expect(confirm.body.results[0]).toMatchObject({ result: "FAILED", reason: expect.stringContaining("6 bytes but 3 were declared") });
