@@ -59,8 +59,21 @@ describe("loadEnv", () => {
       S3_BUCKET: "arena-testdata",
       S3_ACCESS_KEY_ID: "key",
       S3_SECRET_ACCESS_KEY: "secret",
+      REDIS_URL: "redis://localhost:6380",
+      JUDGE0_URL: "http://10.0.1.5:2358",
+      JUDGE0_WEBHOOK_SECRET: "a-very-long-random-webhook-secret",
     });
     expect(env.CORS_ORIGINS).toEqual(["https://arena.example.com"]);
+    expect(() =>
+      loadEnv({
+        NODE_ENV: "production",
+        CORS_ORIGINS: "https://arena.example.com",
+        GOOGLE_CLIENT_ID: "abc.apps.googleusercontent.com",
+        S3_BUCKET: "arena-testdata",
+        S3_ACCESS_KEY_ID: "key",
+        S3_SECRET_ACCESS_KEY: "secret",
+      }),
+    ).toThrow(/REDIS_URL.*required/);
   });
 
   it("has storage defaults and validates storage settings", () => {
