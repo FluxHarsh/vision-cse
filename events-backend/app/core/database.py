@@ -57,6 +57,7 @@ def ensure_schema_migrations(target_engine=None) -> None:
             ("free_for_manit", f"BOOLEAN NOT NULL DEFAULT {bool_true}"),
             ("team_registration_enabled", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
             ("team_fee_inr", "INTEGER NOT NULL DEFAULT 0"),
+            ("feedback_enabled", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
         ],
         "registrations": [
             ("participant_type", "VARCHAR(16) NOT NULL DEFAULT 'outside'"),

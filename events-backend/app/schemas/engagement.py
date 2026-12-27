@@ -18,6 +18,8 @@ class FeedbackEligibilityOut(BaseModel):
     event_title: str
     already_submitted: bool
     can_submit: bool
+    feedback_open: bool = False
+    blocked_reason: str = ""
 
 
 class FeedbackItemOut(BaseModel):

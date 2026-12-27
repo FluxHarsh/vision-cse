@@ -10,6 +10,12 @@ from sqlalchemy.orm import Session
 from app.auth.dependencies import AuthenticatedPrincipal, require_admin
 from app.core.database import get_db
 from app.models.event import Event
+from app.services.event_lifecycle import (
+    get_effective_status,
+    get_registration_gate,
+    is_event_completed,
+    is_event_started,
+)
 from app.schemas.event import (
     CustomFieldSchema,
     EventCreateRequest,
@@ -32,6 +38,9 @@ def _media_url(filename: str | None) -> str | None:
 
 
 def _to_event_out(e: Event) -> EventOut:
+    completed = is_event_completed(e)
+    started = is_event_started(e)
+    reg_open, reg_msg = get_registration_gate(e)
     return EventOut(
         id=e.id,
         title=e.title,
@@ -56,19 +65,27 @@ def _to_event_out(e: Event) -> EventOut:
         upi_qr_url=_media_url(e.upi_qr_filename),
         coordinators=list(e.coordinators or []),
         custom_fields=[CustomFieldSchema.model_validate(f) for f in (e.custom_fields or [])],
-        status=e.status,
-        is_active=e.is_active,
+        status=get_effective_status(e),
+        is_active=e.is_active and not completed,
         is_published=e.is_published,
-        is_archived=e.is_archived,
-        registrations_enabled=e.registrations_enabled,
+        is_archived=completed,
+        registrations_enabled=e.registrations_enabled and not completed,
         allow_cancellation=e.allow_cancellation,
         allow_payment_resubmit=e.allow_payment_resubmit,
+        feedback_enabled=bool(getattr(e, "feedback_enabled", False)),
+        is_completed=completed,
+        is_started=started,
+        is_reg_open=reg_open,
+        reg_status_message=reg_msg,
         created_at=e.created_at,
         updated_at=e.updated_at,
     )
 
 
 def _to_public_card(e: Event) -> PublicEventCardOut:
+    completed = is_event_completed(e)
+    started = is_event_started(e)
+    reg_open, reg_msg = get_registration_gate(e)
     return PublicEventCardOut(
         id=e.id,
         title=e.title,
@@ -85,9 +102,16 @@ def _to_public_card(e: Event) -> PublicEventCardOut:
         manit_register_path=f"/events/{e.id}/register/manit",
         registration_mode=e.registration_mode,
         max_team_size=e.max_team_size,
-        status=e.status,
-        is_active=e.is_active,
-        is_archived=e.is_archived,
+        status=get_effective_status(e),
+        is_active=e.is_active and not completed,
+        is_archived=completed,
+        reg_open_at=e.reg_open_at,
+        reg_close_at=e.reg_close_at,
+        feedback_enabled=bool(getattr(e, "feedback_enabled", False)),
+        is_completed=completed,
+        is_started=started,
+        is_reg_open=reg_open,
+        reg_status_message=reg_msg,
     )
 
 
@@ -131,25 +155,19 @@ def list_public_events(db: Session = Depends(get_db)):
     rows = db.scalars(
         select(Event).where(Event.is_published.is_(True)).order_by(Event.is_active.desc(), Event.created_at.desc())
     ).all()
-    upcoming = [_to_public_card(e) for e in rows if not e.is_archived]
-    past = [_to_public_card(e) for e in rows if e.is_archived]
+    upcoming = [_to_public_card(e) for e in rows if not is_event_completed(e)]
+    past = [_to_public_card(e) for e in rows if is_event_completed(e)]
     return PublicEventsResponse(upcoming=upcoming, past=past)
 
 
 @public_router.get("/events/active", response_model=EventOut)
 def get_public_active_event(db: Session = Depends(get_db)):
-    event = db.scalar(
+    rows = db.scalars(
         select(Event)
-        .where(Event.is_published.is_(True), Event.is_active.is_(True), Event.is_archived.is_(False))
-        .limit(1)
-    )
-    if not event:
-        event = db.scalar(
-            select(Event)
-            .where(Event.is_published.is_(True), Event.is_archived.is_(False))
-            .order_by(Event.created_at.desc())
-            .limit(1)
-        )
+        .where(Event.is_published.is_(True), Event.is_archived.is_(False))
+        .order_by(Event.is_active.desc(), Event.created_at.desc())
+    ).all()
+    event = next((e for e in rows if not is_event_completed(e)), None)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No active event found.")
     return _to_event_out(event)
@@ -228,6 +246,7 @@ def admin_create_event(
         registrations_enabled=False if is_archived else body.registrations_enabled,
         allow_cancellation=body.allow_cancellation,
         allow_payment_resubmit=body.allow_payment_resubmit,
+        feedback_enabled=body.feedback_enabled,
         created_by=admin.id,
     )
     db.add(event)

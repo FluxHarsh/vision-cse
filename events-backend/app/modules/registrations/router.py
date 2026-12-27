@@ -29,6 +29,7 @@ from app.schemas.registration import (
     PublicStatusLookupResponse,
     RegistrationOut,
 )
+from app.services.event_lifecycle import get_registration_gate
 from app.services.mailer import send_email
 from app.services.manit_verification import (
     MAX_OTP_ATTEMPTS,
@@ -114,26 +115,9 @@ def _to_reg_out(db: Session, r: Registration) -> RegistrationOut:
 
 
 def _ensure_event_open_for_registration(db: Session, event: Event) -> None:
-    if not event.registrations_enabled or event.is_archived or event.status == "closed":
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Registrations are closed for this event.")
-
-    # Auto-close if past reg_close_at (supports YYYY-MM-DD or ISO datetime strings)
-    if event.reg_close_at and event.reg_close_at.strip():
-        raw_close = event.reg_close_at.strip()
-        try:
-            if len(raw_close) == 10:
-                close_dt = datetime.fromisoformat(f"{raw_close}T23:59:59+00:00")
-            else:
-                close_dt = datetime.fromisoformat(raw_close.replace("Z", "+00:00"))
-                if close_dt.tzinfo is None:
-                    close_dt = close_dt.replace(tzinfo=timezone.utc)
-            if datetime.now(timezone.utc) > close_dt:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Registration deadline has passed for this event.",
-                )
-        except ValueError:
-            pass  # ignore non-ISO display strings
+    reg_open, reg_msg = get_registration_gate(event)
+    if not reg_open:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=reg_msg)
 
     # Capacity check
     active_count = db.scalar(

@@ -70,6 +70,11 @@ export interface EventRecord {
   registrations_enabled: boolean
   allow_cancellation: boolean
   allow_payment_resubmit: boolean
+  feedback_enabled?: boolean
+  is_completed?: boolean
+  is_started?: boolean
+  is_reg_open?: boolean
+  reg_status_message?: string
   created_at: string
   updated_at: string
 }
@@ -93,6 +98,13 @@ export interface PublicEventCard {
   status: EventStatus
   is_active: boolean
   is_archived: boolean
+  reg_open_at?: string
+  reg_close_at?: string
+  feedback_enabled?: boolean
+  is_completed?: boolean
+  is_started?: boolean
+  is_reg_open?: boolean
+  reg_status_message?: string
 }
 
 export interface PublicEventsResponse {

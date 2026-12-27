@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.models.attendance import AttendanceRecord
 from app.models.event import Event
 from app.models.registration import Registration
+from app.services.event_lifecycle import is_event_started
 from app.schemas.attendance import (
     AttendanceActionResponse,
     AttendanceEntryOut,
@@ -50,6 +51,13 @@ def _mark_attendance(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"{reg.full_name} ({reg.registration_code}) is not confirmed (status: {reg.status}).",
+        )
+
+    ev = db.scalar(select(Event).where(Event.id == reg.event_id))
+    if ev and not is_event_started(ev):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Attendance opens on {ev.event_date}. Cannot mark attendance before the event starts.",
         )
 
     existing = db.scalar(

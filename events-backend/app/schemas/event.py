@@ -44,6 +44,7 @@ class EventCreateRequest(BaseModel):
     registrations_enabled: bool = True
     allow_cancellation: bool = True
     allow_payment_resubmit: bool = True
+    feedback_enabled: bool = False
 
     @model_validator(mode="after")
     def _normalize_payment_and_team(self):
@@ -91,6 +92,7 @@ class EventUpdateRequest(BaseModel):
     registrations_enabled: bool | None = None
     allow_cancellation: bool | None = None
     allow_payment_resubmit: bool | None = None
+    feedback_enabled: bool | None = None
 
 
 class EventOut(BaseModel):
@@ -124,6 +126,11 @@ class EventOut(BaseModel):
     registrations_enabled: bool
     allow_cancellation: bool
     allow_payment_resubmit: bool
+    feedback_enabled: bool = False
+    is_completed: bool = False
+    is_started: bool = True
+    is_reg_open: bool = True
+    reg_status_message: str = ""
     created_at: datetime
     updated_at: datetime
 
@@ -147,6 +154,13 @@ class PublicEventCardOut(BaseModel):
     status: str
     is_active: bool
     is_archived: bool
+    reg_open_at: str = ""
+    reg_close_at: str = ""
+    feedback_enabled: bool = False
+    is_completed: bool = False
+    is_started: bool = True
+    is_reg_open: bool = True
+    reg_status_message: str = ""
 
 
 class PublicEventsResponse(BaseModel):

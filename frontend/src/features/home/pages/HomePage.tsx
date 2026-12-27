@@ -62,12 +62,13 @@ function mapStatusBadge(card: PublicEventCard): { label: string; cls: DisplayEve
       return { label: 'CLOSED', cls: 'status-soon' }
     case 'archived':
     default:
-      return { label: 'ARCHIVED', cls: 'status-fast' }
+      return { label: 'COMPLETED', cls: 'status-soon' }
   }
 }
 
 function mapBackendEvent(card: PublicEventCard, isPast: boolean): DisplayEvent {
   const badge = mapStatusBadge(card)
+  const regAllowed = !isPast && card.status !== 'closed' && card.is_reg_open !== false
   const tags: string[] = [
     card.is_paid ? `₹${card.fee_inr}` : 'Free',
     card.team_registration_enabled ? `Team of ${Math.max(2, card.max_team_size || 3)}` : 'Individual',
@@ -81,19 +82,21 @@ function mapBackendEvent(card: PublicEventCard, isPast: boolean): DisplayEvent {
     galleryKey: 'codecrux2',
     title: card.title,
     kind: isPast ? 'completed' : 'upcoming',
-    type: isPast ? 'PAST EVENT' : card.status.replace('_', ' ').toUpperCase(),
-    status: badge.label,
+    type: isPast ? 'COMPLETED EVENT' : card.status.replace('_', ' ').toUpperCase(),
+    status: !regAllowed && card.reg_status_message && !isPast ? card.reg_status_message.toUpperCase().replace(/\.$/, '') : badge.label,
     statusClass: badge.cls,
     date: card.event_date || 'Date TBA',
     time: card.event_time || 'Time TBA',
     venue: card.venue || 'MANIT Bhopal',
     desc: card.summary || 'Official Vision CSE event — open details to register or view highlights.',
     tags,
-    note: card.is_paid
-      ? card.team_registration_enabled
-        ? `Single: ₹${card.fee_inr} · Team(${Math.max(2, card.max_team_size || 3)}): ₹${card.team_fee_inr > 0 ? card.team_fee_inr : card.fee_inr}`
-        : `Fee: ₹${card.fee_inr}`
-      : 'Free entry',
+    note: !regAllowed && card.reg_status_message && !isPast
+      ? card.reg_status_message
+      : card.is_paid
+        ? card.team_registration_enabled
+          ? `Single: ₹${card.fee_inr} · Team(${Math.max(2, card.max_team_size || 3)}): ₹${card.team_fee_inr > 0 ? card.team_fee_inr : card.fee_inr}`
+          : `Fee: ₹${card.fee_inr}`
+        : 'Free entry',
     bannerUrl: card.banner_url ? eventsApiUrl(card.banner_url) : null,
     isPaid: card.is_paid,
     feeInr: card.fee_inr,
@@ -103,7 +106,7 @@ function mapBackendEvent(card: PublicEventCard, isPast: boolean): DisplayEvent {
     freeForManit: card.free_for_manit,
     manitRegisterPath: card.manit_register_path || `/events/${card.id}/register/manit`,
     registrationMode: card.registration_mode,
-    registrationsAllowed: !isPast && card.status !== 'closed',
+    registrationsAllowed: regAllowed,
   }
 }
 

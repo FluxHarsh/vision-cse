@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.models.engagement import FeedbackResponse, FeedbackSubmissionLock
 from app.models.event import Event
 from app.models.registration import Registration
+from app.services.event_lifecycle import is_feedback_open
 from app.schemas.engagement import (
     FeedbackAnalyticsOut,
     FeedbackEligibilityOut,
@@ -63,13 +64,20 @@ def user_feedback_eligibility(
     for r in regs:
         ev = db.scalar(select(Event).where(Event.id == r.event_id))
         already = (r.event_id, r.id) in locked_keys
+        open_now = is_feedback_open(ev) if ev else False
+        blocked_reason = ""
+        if not already and not open_now:
+            when = f" after {ev.event_date}" if (ev and ev.event_date) else " after the event ends"
+            blocked_reason = f"Feedback opens{when} (or once enabled by organizers)."
         out.append(
             FeedbackEligibilityOut(
                 registration_id=r.id,
                 event_id=r.event_id,
                 event_title=ev.title if ev else "Event",
                 already_submitted=already,
-                can_submit=not already,
+                can_submit=(not already) and open_now,
+                feedback_open=open_now,
+                blocked_reason=blocked_reason,
             )
         )
     return out
@@ -91,6 +99,13 @@ def user_submit_feedback(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Registration not found.")
     if reg.status != "confirmed":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only confirmed participants can submit feedback.")
+
+    ev = db.scalar(select(Event).where(Event.id == reg.event_id))
+    if not ev or not is_feedback_open(ev):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Feedback opens after the event ends (or once enabled by organizers).",
+        )
 
     existing_lock = db.scalar(
         select(FeedbackSubmissionLock).where(

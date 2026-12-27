@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS events (
     registrations_enabled  BOOLEAN NOT NULL DEFAULT TRUE,
     allow_cancellation     BOOLEAN NOT NULL DEFAULT TRUE,
     allow_payment_resubmit BOOLEAN NOT NULL DEFAULT TRUE,
+    feedback_enabled       BOOLEAN NOT NULL DEFAULT FALSE,
     created_by             VARCHAR(36),
     created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -177,6 +178,7 @@ CREATE INDEX IF NOT EXISTS ix_registrations_scholar_number ON registrations (sch
 ALTER TABLE events ADD COLUMN IF NOT EXISTS free_for_manit BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS team_registration_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS team_fee_inr INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS feedback_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS participant_type VARCHAR(16) NOT NULL DEFAULT 'outside';
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS scholar_number VARCHAR(32);
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS is_manit_verified BOOLEAN NOT NULL DEFAULT FALSE;

@@ -58,7 +58,7 @@ def test_feedback_anonymous_duplicate_block_and_analytics(client):
     tc, Session = client
 
     tc.post("/api/v1/admin/auth/login", json={"email": "admin1@visioncse.in", "password": "AdminOne@2026"})
-    ev = tc.post("/api/v1/admin/events", json={"title": "Feedback Event", "is_paid": False, "is_active": True, "status": "open"}).json()
+    ev = tc.post("/api/v1/admin/events", json={"title": "Feedback Event", "is_paid": False, "is_active": True, "status": "open", "feedback_enabled": True}).json()
     ev_id = ev["id"]
     tc.post("/api/v1/admin/auth/logout")
 

@@ -24,7 +24,7 @@ export default function EventsFeedbackPage() {
   })
   const [fetching, setFetching] = useState(true)
 
-  const loadAll = useCallback(async (eid = eventId) => {
+  const loadAll = useCallback(async (eid: string) => {
     try {
       const qs = eid ? `?event_id=${encodeURIComponent(eid)}` : ''
       const [stats, pubEvs] = await Promise.all([
@@ -38,13 +38,30 @@ export default function EventsFeedbackPage() {
     } finally {
       setFetching(false)
     }
-  }, [activeRealm, eventId, notify])
+  }, [activeRealm, notify])
 
   useEffect(() => {
-    loadAll('')
+    void loadAll('')
   }, [loadAll])
 
   const total = analytics.total_responses
+  const selectedEv = eventId ? events.find((ev) => ev.id === eventId) ?? null : null
+
+  const toggleFeedback = async () => {
+    if (!selectedEv) return
+    try {
+      const next = !selectedEv.feedback_enabled
+      await eventsRequest(
+        `/api/v1/admin/events/${selectedEv.id}`,
+        { method: 'PATCH', body: JSON.stringify({ feedback_enabled: next }) },
+        'admin',
+      )
+      notify(next ? 'Feedback opened for participants.' : 'Feedback locked until event ends.', 'ok')
+      await loadAll(selectedEv.id)
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to update feedback toggle', 'err')
+    }
+  }
 
   return (
     <>
@@ -59,6 +76,15 @@ export default function EventsFeedbackPage() {
               <option value="">All Events</option>
               {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.title}</option>)}
             </select>
+          )}
+          {isAdmin && selectedEv && (
+            selectedEv.is_completed ? (
+              <span className="vc-ea-pill is-green">Feedback Open (Completed)</span>
+            ) : (
+              <button type="button" className={`vc-ea-btn vc-ea-btn-sm ${selectedEv.feedback_enabled ? '' : 'vc-ea-btn-primary'}`} onClick={toggleFeedback}>
+                {selectedEv.feedback_enabled ? 'Close Feedback' : 'Open Feedback Now'}
+              </button>
+            )
           )}
           {isAdmin && (
             <a href={eventsApiUrl(`/api/v1/staff/feedback/export${eventId ? `?event_id=${encodeURIComponent(eventId)}` : ''}`)} className="vc-ea-btn vc-ea-btn-sm">

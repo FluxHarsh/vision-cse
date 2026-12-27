@@ -67,6 +67,7 @@ class Event(Base):
     registrations_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     allow_cancellation: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     allow_payment_resubmit: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    feedback_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)

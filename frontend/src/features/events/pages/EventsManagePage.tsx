@@ -35,6 +35,7 @@ interface FormState {
   registrations_enabled: boolean
   allow_cancellation: boolean
   allow_payment_resubmit: boolean
+  feedback_enabled: boolean
 }
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -150,6 +151,7 @@ const EMPTY_FORM: FormState = {
   registrations_enabled: true,
   allow_cancellation: true,
   allow_payment_resubmit: true,
+  feedback_enabled: false,
 }
 
 function toForm(e: EventRecord): FormState {
@@ -182,6 +184,7 @@ function toForm(e: EventRecord): FormState {
     registrations_enabled: e.registrations_enabled,
     allow_cancellation: e.allow_cancellation,
     allow_payment_resubmit: e.allow_payment_resubmit,
+    feedback_enabled: Boolean(e.feedback_enabled),
   }
 }
 
@@ -304,6 +307,7 @@ export default function EventsManagePage() {
         registrations_enabled: form.registrations_enabled,
         allow_cancellation: form.allow_cancellation,
         allow_payment_resubmit: form.allow_payment_resubmit,
+        feedback_enabled: form.feedback_enabled,
       }
 
       let saved: EventRecord
@@ -549,6 +553,7 @@ export default function EventsManagePage() {
               <label className="vc-ea-check"><input type="checkbox" checked={form.registrations_enabled} onChange={(e) => setForm({ ...form, registrations_enabled: e.target.checked })} /> Registrations Enabled</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.allow_cancellation} onChange={(e) => setForm({ ...form, allow_cancellation: e.target.checked })} /> Allow Cancellation</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.allow_payment_resubmit} onChange={(e) => setForm({ ...form, allow_payment_resubmit: e.target.checked })} /> Allow Screenshot Resubmit</label>
+              <label className="vc-ea-check"><input type="checkbox" checked={form.feedback_enabled} onChange={(e) => setForm({ ...form, feedback_enabled: e.target.checked })} /> Open Feedback Form Now (auto-opens after event ends)</label>
             </div>
           </div>
 
@@ -648,6 +653,7 @@ export default function EventsManagePage() {
                       <div className="vc-ea-row">
                         <StatusPill status={ev.status} />
                         {ev.is_active && <span className="vc-ea-pill is-blue">Active</span>}
+                        {ev.feedback_enabled && <span className="vc-ea-pill is-green">Feedback Open</span>}
                         {!ev.is_published && <span className="vc-ea-pill">Hidden</span>}
                       </div>
                     </td>
@@ -691,7 +697,28 @@ export default function EventsManagePage() {
                           <button type="button" className="vc-ea-btn vc-ea-btn-sm vc-ea-btn-primary" onClick={() => doAction(`/api/v1/admin/events/${ev.id}/activate`, 'POST', 'Event activated.')}>Activate</button>
                         )}
                         {!ev.is_archived && (
-                          <button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={() => doAction(`/api/v1/admin/events/${ev.id}/archive`, 'POST', 'Event archived.')}>Archive</button>
+                          <button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={() => doAction(`/api/v1/admin/events/${ev.id}/archive`, 'POST', 'Event marked completed.')}>Mark Completed</button>
+                        )}
+                        {!ev.is_completed && (
+                          <button
+                            type="button"
+                            className="vc-ea-btn vc-ea-btn-sm"
+                            onClick={async () => {
+                              try {
+                                await eventsRequest(
+                                  `/api/v1/admin/events/${ev.id}`,
+                                  { method: 'PATCH', body: JSON.stringify({ feedback_enabled: !ev.feedback_enabled }) },
+                                  'admin',
+                                )
+                                notify(!ev.feedback_enabled ? 'Feedback opened for participants.' : 'Feedback locked to post-event.', 'ok')
+                                await loadEvents()
+                              } catch (err) {
+                                notify(err instanceof Error ? err.message : 'Failed to toggle feedback', 'err')
+                              }
+                            }}
+                          >
+                            {ev.feedback_enabled ? 'Close Feedback' : 'Open Feedback'}
+                          </button>
                         )}
                         <button
                           type="button"

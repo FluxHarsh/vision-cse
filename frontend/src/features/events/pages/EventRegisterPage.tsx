@@ -89,7 +89,12 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
   }, [eventId])
 
   const isClosed =
-    !event || !event.registrations_enabled || event.is_archived || event.status === 'closed'
+    !event ||
+    !event.registrations_enabled ||
+    event.is_archived ||
+    event.is_completed === true ||
+    event.is_reg_open === false ||
+    event.status === 'closed'
   const teamEnabled = Boolean(event?.team_registration_enabled)
   const isTeamMode = Boolean(teamEnabled && selectedType === 'team')
   const teamUnavailable = Boolean(forceMode === 'team' && event && !teamEnabled)
@@ -349,8 +354,9 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
 
             {isClosed ? (
               <div className="vc-card vc-manit-card">
-                <h2>Registrations Closed</h2>
+                <h2>{event?.is_completed ? 'Event Completed' : event?.reg_status_message ? 'Registrations Not Open' : 'Registrations Closed'}</h2>
                 <div className="vc-admin-alert is-error">
+                  {event?.reg_status_message || 'Registrations are currently closed for this event.'}
                   Registrations are currently closed for {event.title}.
                 </div>
                 <div>
