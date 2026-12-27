@@ -42,7 +42,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/events/admin', label: 'Overview', icon: <IconGrid />, end: true, group: 'Workspace' },
   { to: '/events/admin/events', label: 'Events', icon: <IconCalendar />, adminOnly: true, group: 'Workspace' },
-  { to: '/events/admin/teams', label: 'Teams & Tasks', icon: <IconUsers />, adminOnly: true, group: 'Workspace' },
+  { to: '/events/admin/teams', label: 'Teams & Tasks', icon: <IconUsers />, group: 'Workspace' },
   { to: '/events/admin/coupons', label: 'Coupons', icon: <IconTag />, adminOnly: true, group: 'Workspace' },
   { to: '/events/admin/registrations', label: 'Registrations', icon: <IconClipboard />, group: 'Operations' },
   { to: '/events/admin/payments', label: 'Payments', icon: <IconCard />, group: 'Operations' },
@@ -146,7 +146,7 @@ export default function EventAdminLayout() {
                       onClick={() => setDrawerOpen(false)}
                     >
                       {item.icon}
-                      <span>{item.label}</span>
+                      <span>{!isAdmin && item.to === '/events/admin/teams' ? 'My Teams & Tasks' : item.label}</span>
                     </NavLink>
                   ))}
               </div>
