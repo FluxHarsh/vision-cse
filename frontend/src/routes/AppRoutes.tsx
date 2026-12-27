@@ -29,6 +29,7 @@ import RecruitmentClosedPage from '../features/recruitment/pages/RecruitmentClos
 import RecruitmentPage from '../features/recruitment/pages/RecruitmentPage'
 import AdminLoginPage from '../features/recruitment/pages/AdminLoginPage'
 import AdminDashboardPage from '../features/recruitment/pages/AdminDashboardPage'
+import ArenaRoutes from '../features/arena/ArenaRoutes'
 
 function ScrollManager() {
   const { pathname, hash } = useLocation()
@@ -46,12 +47,23 @@ function ScrollManager() {
 }
 
 export default function AppRoutes() {
+  // Option A subdomain routing: on arena.visioncse.in (or arena.localhost), mount Arena at /.
+  const isArenaHost =
+    typeof window !== 'undefined' && window.location.hostname.startsWith('arena.')
+
   return (
     <EventsStaffAuthProvider>
       <EventsUserAuthProvider>
         <BrowserRouter>
           <ScrollManager />
           <Routes>
+            {isArenaHost ? (
+              <>
+                <Route path="/arena/*" element={<ArenaRoutes />} />
+                <Route path="/*" element={<ArenaRoutes />} />
+              </>
+            ) : (
+              <>
             <Route path="/" element={<HomePage />} />
             <Route path="/team" element={<TeamPage />} />
             <Route path="/admin" element={<AdminLoginPortalPage />} />
@@ -94,7 +106,11 @@ export default function AppRoutes() {
           <Route path="/recruitment/form" element={<RecruitmentPage />} />
           <Route path="/recruitment/admin/login" element={<AdminLoginPage />} />
           <Route path="/recruitment/admin" element={<AdminDashboardPage />} />
+            {/* Vision Arena (coding contests, workspace, leaderboard & /arena/admin) */}
+            <Route path="/arena/*" element={<ArenaRoutes />} />
             <Route path="*" element={<Navigate to="/" replace />} />
+              </>
+            )}
           </Routes>
         </BrowserRouter>
       </EventsUserAuthProvider>
