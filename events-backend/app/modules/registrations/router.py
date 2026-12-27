@@ -146,8 +146,27 @@ def _ensure_event_open_for_registration(db: Session, event: Event) -> None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Event capacity has been reached.")
 
 
-def _validate_required_custom_fields(event: Event, custom_answers: dict) -> None:
+_BUILTIN_CUSTOM_KEYS = {
+    "name", "full_name", "fullname", "your_name", "student_name", "participant_name",
+    "email", "email_id", "email_address", "mail", "mail_id",
+    "phone", "phone_no", "phone_number", "mobile", "mobile_no", "mobile_number",
+    "contact", "contact_no", "contact_number",
+}
+_MANIT_BUILTIN_KEYS = {"scholar_no", "scholar_number", "scholar_id"}
+
+
+def _norm_cf_key(raw: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", (raw or "").lower()).strip("_")
+
+
+def _validate_required_custom_fields(event: Event, custom_answers: dict, *, is_manit: bool = False) -> None:
     for field in event.custom_fields or []:
+        k = _norm_cf_key(field.get("key", ""))
+        lbl = _norm_cf_key(field.get("label", ""))
+        if k in _BUILTIN_CUSTOM_KEYS or lbl in _BUILTIN_CUSTOM_KEYS:
+            continue
+        if is_manit and (k in _MANIT_BUILTIN_KEYS or lbl in _MANIT_BUILTIN_KEYS):
+            continue
         if field.get("required") and not custom_answers.get(field.get("key")):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -736,7 +755,7 @@ def manit_complete_registration(
         )
 
     custom_answers = body.custom_answers if isinstance(body.custom_answers, dict) else {}
-    _validate_required_custom_fields(event, custom_answers)
+    _validate_required_custom_fields(event, custom_answers, is_manit=True)
 
     base_amt = event.fee_inr if event.is_paid else 0
     reg_code = generate_registration_code()

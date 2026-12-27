@@ -5,6 +5,7 @@ import SiteHeader from '../../home/components/SiteHeader'
 import '../../home/styles/home.css'
 import '../styles/manitRegister.css'
 import { eventsApiUrl, eventsRequest } from '../lib/eventsApi'
+import { isDuplicateBuiltInField } from '../lib/customFields'
 import type {
   EventRecord,
   ManitRegisterResponse,
@@ -567,7 +568,9 @@ export default function ManitRegisterPage() {
                         </div>
                       </div>
 
-                      {event.custom_fields.map((cf) => (
+                      {event.custom_fields
+                        .filter((cf) => !isDuplicateBuiltInField(cf, { isManit: true }))
+                        .map((cf) => (
                         <div className="vc-field" key={cf.key}>
                           <label htmlFor={`vc-m-cf-${cf.key}`}>
                             {cf.label.toLowerCase()} {cf.required && <b>*</b>}

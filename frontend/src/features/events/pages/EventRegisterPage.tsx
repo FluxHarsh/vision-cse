@@ -5,6 +5,7 @@ import SiteHeader from '../../home/components/SiteHeader'
 import '../../home/styles/home.css'
 import '../styles/manitRegister.css'
 import { eventsApiUrl, eventsRequest, eventsUploadForm } from '../lib/eventsApi'
+import { isDuplicateBuiltInField } from '../lib/customFields'
 import type {
   CouponValidateResponse,
   EventRecord,
@@ -666,7 +667,9 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                       </>
                     )}
 
-                    {event.custom_fields.map((cf) => (
+                    {event.custom_fields
+                      .filter((cf) => !isDuplicateBuiltInField(cf))
+                      .map((cf) => (
                       <div className="vc-field" key={cf.key}>
                         <label htmlFor={`vc-out-cf-${cf.key}`}>
                           {cf.label.toLowerCase()} {cf.required && <b>*</b>}

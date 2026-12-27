@@ -5,6 +5,7 @@ import { useEventsToast } from '../components/EventAdminLayout'
 import { useEventsStaffAuth } from '../context/EventsAuthContext'
 import { eventsApiUrl, eventsRequest, eventsUploadFile } from '../lib/eventsApi'
 import type { CustomField, EventRecord, EventStatus, FieldType, RegMode } from '../lib/eventsTypes'
+import { isDuplicateBuiltInField, normalizeFieldKey } from '../lib/customFields'
 
 interface FormState {
   title: string
@@ -244,7 +245,11 @@ export default function EventsManagePage() {
   const addCustomField = () => {
     const label = cfLabel.trim()
     if (!label) return
-    const key = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `field_${Date.now()}`
+    const key = normalizeFieldKey(label) || `field_${Date.now()}`
+    if (isDuplicateBuiltInField({ key, label }, { isManit: form.free_for_manit })) {
+      notify(`"${label}" is already collected automatically (Name, Email, Phone${form.free_for_manit ? ', MANIT Scholar No.' : ''}). Add only extra fields.`, 'warn')
+      return
+    }
     if (form.custom_fields.some((f) => f.key === key)) {
       notify(`Field "${key}" already exists.`, 'warn')
       return
@@ -549,6 +554,9 @@ export default function EventsManagePage() {
 
           <div className="vc-ea-card">
             <h2 className="vc-ea-card-title">Custom Registration Fields ({form.custom_fields.length})</h2>
+            <p className="vc-ea-small vc-ea-muted" style={{ margin: 0 }}>
+              <strong>Name</strong>, <strong>Email</strong>, <strong>Phone</strong>{form.free_for_manit ? ' (and MANIT Scholar No.)' : ''} are already asked automatically — only add extra questions here (e.g., Branch, Year, T-Shirt Size).
+            </p>
             {form.custom_fields.length > 0 && (
               <div className="vc-ea-table-wrap">
                 <table>
