@@ -932,6 +932,10 @@ body.vc-intro-active .vc-site > :not(.vc-intro) {
 /* =========================================================================
    UNIFIED /admin LOGIN PAGE (no links/buttons placed elsewhere on the site)
    ========================================================================= */
+.vc-admin-shell .vc-btn::after {
+  display: none;
+}
+
 .vc-admin-shell {
   min-height: 100vh;
   display: grid;
