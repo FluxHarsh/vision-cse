@@ -921,16 +921,29 @@ def staff_list_registrations(
 @staff_reg_router.get("/export")
 def staff_export_registrations_csv(
     event_id: str | None = Query(default=None),
+    reg_status: str | None = Query(default=None, alias="status"),
     participant_type: str | None = Query(default=None),
+    search: str | None = Query(default=None),
     _staff: AuthenticatedPrincipal = Depends(require_staff),
     db: Session = Depends(get_db),
 ):
     stmt = select(Registration).order_by(Registration.created_at.desc())
     if event_id:
         stmt = stmt.where(Registration.event_id == event_id)
+    if reg_status and reg_status != "all":
+        stmt = stmt.where(Registration.status == reg_status)
     if participant_type and participant_type in ("manit", "outside"):
         stmt = stmt.where(Registration.participant_type == participant_type)
     rows = db.scalars(stmt).all()
+    if search and search.strip():
+        q = search.strip().lower()
+        rows = [
+            r for r in rows
+            if q in r.full_name.lower()
+            or q in r.email.lower()
+            or q in r.registration_code.lower()
+            or (r.scholar_number and q in r.scholar_number.lower())
+        ]
 
     buf = io.StringIO()
     writer = csv.writer(buf)

@@ -55,8 +55,8 @@ export default function RecruitmentClosedPage() {
             </article>
             <article className="vc-card vc-step-card">
               <span className="num">02 // TEST</span>
-              <h3>Task / Assessment</h3>
-              <p>A focused coding, MCQ (via Arena), design, or outreach challenge.</p>
+              <h3>Online Assessment</h3>
+              <p>Online assessment focused on coding and MCQs of logical reasoning, programming, basic WebD, and AI/ML.</p>
             </article>
             <article className="vc-card vc-step-card">
               <span className="num">03 // INTERVIEW</span>
@@ -64,7 +64,12 @@ export default function RecruitmentClosedPage() {
               <p>One-on-one chat on fundamentals, projects, and curiosity.</p>
             </article>
             <article className="vc-card vc-step-card">
-              <span className="num">04 // ONBOARD</span>
+              <span className="num">04 // INTERVIEW</span>
+              <h3>HR Interviews</h3>
+              <p>One-on-one conversation focused on communication, teamwork, commitment, and culture fit.</p>
+            </article>
+            <article className="vc-card vc-step-card">
+              <span className="num">05 // ONBOARD</span>
               <h3>Join Squad</h3>
               <p>Collaborate on CodeCrux, WebWizards, Arena, and campus initiatives.</p>
             </article>

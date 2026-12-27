@@ -37,7 +37,7 @@ export default function EventsResourcesPage() {
   const [notifyConfirmed, setNotifyConfirmed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
-  const loadAll = useCallback(async (cat = catFilter) => {
+  const loadAll = useCallback(async (cat: string) => {
     try {
       const url = `/api/v1/staff/resources${cat !== 'all' ? `?category=${encodeURIComponent(cat)}` : ''}`
       const [resList, pubEvs] = await Promise.all([
@@ -47,13 +47,13 @@ export default function EventsResourcesPage() {
       setResources(resList)
       const combined = [...pubEvs.upcoming, ...pubEvs.past]
       setEvents(combined)
-      if (!eventId && combined.length > 0) setEventId((combined.find((e) => e.is_active) ?? combined[0]).id)
+      setEventId((prev) => prev || (combined.length > 0 ? (combined.find((e) => e.is_active) ?? combined[0]).id : ''))
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to load resources', 'err')
     } finally {
       setFetching(false)
     }
-  }, [activeRealm, catFilter, eventId, notify])
+  }, [activeRealm, notify])
 
   useEffect(() => {
     loadAll('all')
@@ -97,7 +97,7 @@ export default function EventsResourcesPage() {
       setFile(null)
       setNotifyConfirmed(false)
       notify('Resource saved.', 'ok')
-      await loadAll()
+      await loadAll(catFilter)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Save failed', 'err')
     } finally {
@@ -110,7 +110,7 @@ export default function EventsResourcesPage() {
     try {
       await eventsRequest(`/api/v1/staff/resources/${r.id}`, { method: 'DELETE' }, activeRealm)
       notify('Resource deleted.', 'warn')
-      await loadAll()
+      await loadAll(catFilter)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Delete failed', 'err')
     }

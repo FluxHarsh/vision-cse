@@ -751,7 +751,7 @@
 .vc-notify-form { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; width: min(100%, 480px); margin-top: 6px; }
 .vc-notify-form input { flex: 1 1 240px; height: 46px; padding: 0 18px; border: 1px solid var(--vc-line-strong); border-radius: var(--vc-radius-pill); background: #050805; color: var(--vc-text-pure); outline: none; font-size: 0.86rem; }
 .vc-notify-form input:focus { border-color: var(--vc-accent); }
-.vc-pipeline-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.vc-pipeline-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
 .vc-step-card { padding: 26px 22px; display: grid; gap: 10px; }
 .vc-step-card .num { font-family: var(--vc-font-mono); font-size: 0.72rem; color: var(--vc-accent); font-weight: 600; letter-spacing: 0.1em; }
 .vc-step-card h3 { margin: 0; font-family: var(--vc-font-display); font-size: 1.08rem; color: var(--vc-text-pure); }
@@ -1100,7 +1100,7 @@ body.vc-intro-active .vc-site > :not(.vc-intro) {
 }
 
 
-@media (max-width: 1180px) { .vc-nav-search { display: none; } }
+@media (max-width: 1180px) { .vc-nav-search { display: none; } .vc-pipeline-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 960px) {
   .vc-nav-links, .vc-social-rail { display: none; }
   .vc-menu-toggle { display: inline-flex; }

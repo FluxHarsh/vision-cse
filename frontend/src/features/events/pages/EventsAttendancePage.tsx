@@ -33,7 +33,7 @@ export default function EventsAttendancePage() {
   const intervalRef = useRef<number | null>(null)
   const lastScannedRef = useRef<string>('')
 
-  const loadAttendance = useCallback(async (f = filter, q = search) => {
+  const loadAttendance = useCallback(async (f: 'all' | 'present' | 'absent', q: string) => {
     try {
       const params = new URLSearchParams({ filter: f })
       if (q.trim()) params.set('search', q.trim())
@@ -44,7 +44,7 @@ export default function EventsAttendancePage() {
     } finally {
       setFetching(false)
     }
-  }, [activeRealm, filter, notify, search])
+  }, [activeRealm, notify])
 
   const stopCamera = useCallback(() => {
     if (intervalRef.current) {
@@ -76,7 +76,7 @@ export default function EventsAttendancePage() {
       setScanResult({ ok: true, text: res.message })
       notify(res.message, 'ok')
       setQrInput('')
-      await loadAttendance()
+      await loadAttendance(filter, search)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Scan failed.'
       setScanResult({ ok: false, text: msg })
@@ -133,7 +133,7 @@ export default function EventsAttendancePage() {
       )
       setScanResult({ ok: true, text: res.message })
       notify(res.message, 'ok')
-      await loadAttendance()
+      await loadAttendance(filter, search)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Manual mark failed', 'err')
     }
@@ -143,7 +143,7 @@ export default function EventsAttendancePage() {
     try {
       await eventsRequest(`/api/v1/staff/attendance/${entry.registration_id}`, { method: 'DELETE' }, activeRealm)
       notify(`Unmarked ${entry.full_name}.`, 'warn')
-      await loadAttendance()
+      await loadAttendance(filter, search)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Unmark failed', 'err')
     }

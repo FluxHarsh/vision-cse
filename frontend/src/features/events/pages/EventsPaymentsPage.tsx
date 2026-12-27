@@ -27,7 +27,7 @@ export default function EventsPaymentsPage() {
   const [rejectReason, setRejectReason] = useState('')
   const [acting, setActing] = useState(false)
 
-  const loadPayments = useCallback(async (st = filter) => {
+  const loadPayments = useCallback(async (st: 'submitted' | 'approved' | 'rejected' | 'all') => {
     try {
       const res = await eventsRequest<PaymentSummaryResponse>(`/api/v1/staff/payments?status=${st}`, {}, activeRealm)
       setSummary(res)
@@ -36,7 +36,7 @@ export default function EventsPaymentsPage() {
     } finally {
       setFetching(false)
     }
-  }, [activeRealm, filter, notify])
+  }, [activeRealm, notify])
 
   useEffect(() => {
     loadPayments('submitted')
@@ -63,7 +63,7 @@ export default function EventsPaymentsPage() {
       )
       notify(`${res.message} (${res.email_delivery_mode})`, 'ok')
       setReviewing(null)
-      await loadPayments()
+      await loadPayments(filter)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Approve failed', 'err')
     } finally {
@@ -86,7 +86,7 @@ export default function EventsPaymentsPage() {
       )
       notify(res.message, 'warn')
       setReviewing(null)
-      await loadPayments()
+      await loadPayments(filter)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Reject failed', 'err')
     } finally {

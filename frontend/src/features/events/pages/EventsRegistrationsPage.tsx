@@ -20,7 +20,7 @@ export default function EventsRegistrationsPage() {
   const [typeFilter, setTypeFilter] = useState('all')
   const [selected, setSelected] = useState<RegistrationRecord | null>(null)
 
-  const loadRows = useCallback(async (q = search, st = statusFilter, pt = typeFilter) => {
+  const loadRows = useCallback(async (q: string, st: string, pt: string) => {
     try {
       const params = new URLSearchParams()
       if (st !== 'all') params.set('status', st)
@@ -37,10 +37,10 @@ export default function EventsRegistrationsPage() {
     } finally {
       setFetching(false)
     }
-  }, [activeRealm, notify, search, statusFilter, typeFilter])
+  }, [activeRealm, notify])
 
   useEffect(() => {
-    loadRows('', 'all', 'all')
+    void loadRows('', 'all', 'all')
   }, [loadRows])
 
   const handleCancel = async (reg: RegistrationRecord) => {
@@ -49,11 +49,17 @@ export default function EventsRegistrationsPage() {
       await eventsRequest(`/api/v1/staff/registrations/${reg.id}/cancel`, { method: 'POST' }, 'admin')
       notify('Registration cancelled.', 'warn')
       setSelected(null)
-      await loadRows()
+      await loadRows(search, statusFilter, typeFilter)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Cancel failed', 'err')
     }
   }
+
+  const exportParams = new URLSearchParams()
+  if (statusFilter !== 'all') exportParams.set('status', statusFilter)
+  if (typeFilter !== 'all') exportParams.set('participant_type', typeFilter)
+  if (search.trim()) exportParams.set('search', search.trim())
+  const exportQs = exportParams.toString()
 
   return (
     <>
@@ -63,9 +69,7 @@ export default function EventsRegistrationsPage() {
           <p className="vc-ea-sub">Search, filter, inspect custom answers, and export participant CSV.</p>
         </div>
         <a
-          href={eventsApiUrl(
-            `/api/v1/staff/registrations/export${typeFilter !== 'all' ? `?participant_type=${typeFilter}` : ''}`,
-          )}
+          href={eventsApiUrl(`/api/v1/staff/registrations/export${exportQs ? `?${exportQs}` : ''}`)}
           className="vc-ea-btn vc-ea-btn-sm"
         >
           <IconDownload size={13} /> Export CSV
