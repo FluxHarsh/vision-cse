@@ -31,7 +31,11 @@ export interface TeamMember {
   batch: string
   role?: string
   placement?: string
+  /** Full-time CTC / package (e.g. "24 LPA"). Displayed on Team page when provided. */
+  placementPackage?: string
   intern?: string
+  /** Monthly internship stipend (e.g. "₹1.25L / mo"). Displayed on Team page when provided. */
+  internStipend?: string
   achievements?: string
   /** Optional photo path (e.g. "/photos/team/aryan-saxena.jpg") — falls back to initials until added */
   photo?: string
@@ -116,37 +120,37 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
    Member photos are stored in frontend/public/photos/team/. */
 export const TEAM: TeamMember[] = [
   // ==================== 4TH YEAR · BATCH OF 2027 ====================
-  { initials: 'AS', name: 'Aryan Saxena', year: '4th Year', batch: "CSE '27", placement: 'Pocket FM', intern: 'Pocket FM', photo: '/photos/team/aryan-saxena.webp' },
-  { initials: 'SP', name: 'Shreyas Patil', year: '4th Year', batch: "CSE '27", placement: 'Qualcomm', intern: 'Microsoft', photo: '/photos/team/shreyas-patil.webp' },
-  { initials: 'PS', name: 'Prakhar Sharma', year: '4th Year', batch: "CSE '27", placement: 'HSBC', intern: 'HSBC', photo: '/photos/team/prakhar-sharma.webp' },
-  { initials: 'GS', name: 'Gaurav Shukla', year: '4th Year', batch: "CSE '27", placement: 'Amazon', photo: '/photos/team/gaurav-shukla.webp' },
-  { initials: 'DP', name: 'Dhruv Singh Parihar', year: '4th Year', batch: "CSE '27", placement: 'Texas Instruments', intern: 'Amazon', photo: '/photos/team/dhruv-singh-parihar.webp' },
-  { initials: 'JP', name: 'Jatin Patidar', year: '4th Year', batch: "CSE '27", placement: 'PayPal', intern: 'PayPal', photo: '/photos/team/jatin-patidar.webp' },
-  { initials: 'SJ', name: 'Shravan Joshi', year: '4th Year', batch: "CSE '27", placement: 'Visa Inc.', intern: 'Visa Inc.', photo: '/photos/team/shravan-joshi.webp' },
-  { initials: 'KV', name: 'Krishna Verma', year: '4th Year', batch: "CSE '27", placement: 'Visa Inc.', intern: 'Visa Inc.', photo: '/photos/team/krishna-verma.webp' },
-  { initials: 'MA', name: 'Muskan Agrawal', year: '4th Year', batch: "CSE '27", placement: 'Myntra', photo: '/photos/team/muskan-agrawal.webp' },
-  { initials: 'NN', name: 'Nistha Nayak', year: '4th Year', batch: "CSE '27", placement: 'Pocket FM', photo: '/photos/team/nistha-nayak.webp' },
-  { initials: 'AT', name: 'Ansh Tripathi', year: '4th Year', batch: "CSE '27", placement: 'HSBC', intern: 'Goldman Sachs', photo: '/photos/team/ansh-tripathi.webp' },
-  { initials: 'DS', name: 'Disha Singla', year: '4th Year', batch: "CSE '27", role: 'Technical Executive', placement: 'Mastercard', intern: 'Mastercard', photo: '/photos/team/disha-singla.webp' },
-  { initials: 'SV', name: 'Satyam Vatsal', year: '4th Year', batch: "CSE '27", placement: 'HSBC', intern: 'HSBC', photo: '/photos/team/satyam-vatsal.webp' },
-  { initials: 'AK', name: 'Aakrisht Singh', year: '4th Year', batch: "CSE '27", placement: 'IndusInd Bank', intern: 'Texas Instruments', photo: '/photos/team/aakrisht-singh.webp' },
-  { initials: 'AD', name: 'Aditya Dube', year: '4th Year', batch: "CSE '27", placement: 'IndusInd Bank', photo: '/photos/team/aditya-dube.webp' },
-  { initials: 'AP', name: 'Aditya Patel', year: '4th Year', batch: "CSE '27", placement: 'Accenture', photo: '/photos/team/aditya-patel.webp' },
-  { initials: 'HN', name: 'Hashmat Nizami', year: '4th Year', batch: "CSE '27", placement: 'Toshiba', intern: 'Toshiba', photo: '/photos/team/hashmat-nizami.webp' },
-  { initials: 'TG', name: 'Tarun Gupta', year: '4th Year', batch: "MDS '27", placement: 'Amazon', intern: 'Amazon', photo: '/photos/team/tarun-gupta.webp' },
+  { initials: 'AS', name: 'Aryan Saxena', year: '4th Year', batch: "CSE '27", placement: 'Pocket FM', placementPackage: '25 LPA', intern: 'Pocket FM', internStipend: '₹75K / mo', photo: '/photos/team/aryan-saxena.webp' },
+  { initials: 'SP', name: 'Shreyas Patil', year: '4th Year', batch: "CSE '27", placement: 'Qualcomm', placementPackage: '34 LPA', intern: 'Microsoft', internStipend: '₹1.25L / mo', photo: '/photos/team/shreyas-patil.webp' },
+  { initials: 'PS', name: 'Prakhar Sharma', year: '4th Year', batch: "CSE '27", placement: 'HSBC', placementPackage: '16 LPA', intern: 'HSBC', internStipend: '₹50K / mo', photo: '/photos/team/prakhar-sharma.webp' },
+  { initials: 'GS', name: 'Gaurav Shukla', year: '4th Year', batch: "CSE '27", placement: 'Amazon', placementPackage: '50 LPA', photo: '/photos/team/gaurav-shukla.webp' },
+  { initials: 'DP', name: 'Dhruv Singh Parihar', year: '4th Year', batch: "CSE '27", placement: 'Texas Instruments', placementPackage: '46.7 LPA', intern: 'Amazon', internStipend: '₹1.45L / mo', photo: '/photos/team/dhruv-singh-parihar.webp' },
+  { initials: 'JP', name: 'Jatin Patidar', year: '4th Year', batch: "CSE '27", placement: 'PayPal', placementPackage: '44 LPA', intern: 'PayPal', internStipend: '₹1L / mo', photo: '/photos/team/jatin-patidar.webp' },
+  { initials: 'SJ', name: 'Shravan Joshi', year: '4th Year', batch: "CSE '27", placement: 'Visa Inc.', placementPackage: '35 LPA', intern: 'Visa Inc.', internStipend: '₹90K / mo', photo: '/photos/team/shravan-joshi.webp' },
+  { initials: 'KV', name: 'Krishna Verma', year: '4th Year', batch: "CSE '27", placement: 'Visa Inc.', placementPackage: '35 LPA', intern: 'Visa Inc.', internStipend: '₹90K / mo', photo: '/photos/team/krishna-verma.webp' },
+  { initials: 'MA', name: 'Muskan Agrawal', year: '4th Year', batch: "CSE '27", placement: 'Myntra', placementPackage: '30 LPA', photo: '/photos/team/muskan-agrawal.webp' },
+  { initials: 'NN', name: 'Nistha Nayak', year: '4th Year', batch: "CSE '27", placement: 'Pocket FM', placementPackage: '25 LPA', photo: '/photos/team/nistha-nayak.webp' },
+  { initials: 'AT', name: 'Ansh Tripathi', year: '4th Year', batch: "CSE '27", placement: 'HSBC', placementPackage: '16 LPA', intern: 'Goldman Sachs', internStipend: '₹1.64L / mo', photo: '/photos/team/ansh-tripathi.webp' },
+  { initials: 'DS', name: 'Disha Singla', year: '4th Year', batch: "CSE '27", role: 'Technical Executive', placement: 'Mastercard', placementPackage: '16 LPA', intern: 'Mastercard', internStipend: '₹40K / mo', photo: '/photos/team/disha-singla.webp' },
+  { initials: 'SV', name: 'Satyam Vatsal', year: '4th Year', batch: "CSE '27", placement: 'HSBC', placementPackage: '15 LPA', intern: 'HSBC', internStipend: '₹50K / mo', photo: '/photos/team/satyam-vatsal.webp' },
+  { initials: 'AK', name: 'Aakrisht Singh', year: '4th Year', batch: "CSE '27", placement: 'IndusInd Bank', placementPackage: '14 LPA', intern: 'Texas Instruments', internStipend: '₹75K / mo', photo: '/photos/team/aakrisht-singh.webp' },
+  { initials: 'AD', name: 'Aditya Dube', year: '4th Year', batch: "CSE '27", placement: 'IndusInd Bank', placementPackage: '14 LPA', photo: '/photos/team/aditya-dube.webp' },
+  { initials: 'AP', name: 'Aditya Patel', year: '4th Year', batch: "CSE '27", placement: 'Accenture', placementPackage: '13.6 LPA', photo: '/photos/team/aditya-patel.webp' },
+  { initials: 'HN', name: 'Hashmat Nizami', year: '4th Year', batch: "CSE '27", placement: 'Toshiba', placementPackage: '13 LPA', intern: 'Toshiba', internStipend: '₹45K / mo', photo: '/photos/team/hashmat-nizami.webp' },
+  { initials: 'TG', name: 'Tarun Gupta', year: '4th Year', batch: "MDS '27", placement: 'Amazon', placementPackage: '50 LPA', intern: 'Amazon', internStipend: '₹1.3L / mo', photo: '/photos/team/tarun-gupta.webp' },
 
   // ==================== 3RD YEAR · BATCH OF 2028 ====================
   { initials: 'MS', name: 'Mohit Kumar Sahu', year: '3rd Year', batch: "CSE '28", role: 'Co-Coordinator (Admin)', achievements: 'Highest SGPA (9.82) in 4th Sem CSE · Codeforces 1310 · LeetCode 1794', photo: '/photos/team/mohit-kumar-sahu.webp' },
   { initials: 'AM', name: 'Amol Sharma', year: '3rd Year', batch: "CSE '28", role: 'Co-Coordinator (Event)', photo: '/photos/team/amol-sharma.webp' },
   { initials: 'SG', name: 'Suyash Gupta', year: '3rd Year', batch: "CSE '28", role: 'Treasurer', photo: '/photos/team/suyash-gupta.webp' },
-  { initials: 'KG', name: 'Krishna Gupta', year: '3rd Year', batch: "CSE '28", role: 'Technical Head', intern: 'Schrödinger', photo: '/photos/team/krishna-gupta.webp' },
+  { initials: 'KG', name: 'Krishna Gupta', year: '3rd Year', batch: "CSE '28", role: 'Technical Head', intern: 'Schrödinger', internStipend: '₹1.5L / mo', photo: '/photos/team/krishna-gupta.webp' },
   { initials: 'AP', name: 'Aditya Patil', year: '3rd Year', batch: "CSE '28", role: 'Sponsorship Head', photo: '/photos/team/aditya-patil.webp' },
-  { initials: 'MK', name: 'Mustafa Koser', year: '3rd Year', batch: "CSE '28", role: 'Senior Executive', intern: 'Schrödinger', photo: '/photos/team/mustafa-koser.webp' },
-  { initials: 'AS', name: 'Agrima Soni', year: '3rd Year', batch: "CSE '28", role: 'Technical Head', intern: 'Visa (Upcoming)', photo: '/photos/team/agrima-soni.webp' },
-  { initials: 'MG', name: 'Mohammad Gagan', year: '3rd Year', batch: "MDS '28", role: 'Technical Executive', intern: 'Barclays', achievements: 'Built & deployed ML projects (recommendation systems, computer vision, medical imaging) and mentored ML enthusiasts', photo: '/photos/team/mohammad-gagan.webp' },
-  { initials: 'VR', name: 'Vangala Varshith Reddy', year: '3rd Year', batch: "CSE '28", role: 'Content Head', intern: 'Qualcomm', photo: '/photos/team/vangala-varshith-reddy.webp' },
-  { initials: 'AM', name: 'Aarti Misra', year: '3rd Year', batch: "CSE '28", role: 'Senior Executive', intern: 'Qualcomm', photo: '/photos/team/aarti-misra.webp' },
-  { initials: 'MC', name: 'Mahima Chouksey', year: '3rd Year', batch: "CSE '28", role: 'Sponsorship Head', intern: 'HSBC (Upcoming)', photo: '/photos/team/mahima-chouksey.webp' },
+  { initials: 'MK', name: 'Mustafa Koser', year: '3rd Year', batch: "CSE '28", role: 'Senior Executive', intern: 'Schrödinger', internStipend: '₹1.5L / mo', photo: '/photos/team/mustafa-koser.webp' },
+  { initials: 'AS', name: 'Agrima Soni', year: '3rd Year', batch: "CSE '28", role: 'Technical Head', intern: 'Visa', internStipend: '₹90K / mo', photo: '/photos/team/agrima-soni.webp' },
+  { initials: 'MG', name: 'Mohammad Gagan', year: '3rd Year', batch: "MDS '28", role: 'Technical Executive', intern: 'Barclays', internStipend: '₹75K / mo', achievements: 'Built & deployed ML projects (recommendation systems, computer vision, medical imaging) and mentored ML enthusiasts', photo: '/photos/team/mohammad-gagan.webp' },
+  { initials: 'VR', name: 'Vangala Varshith Reddy', year: '3rd Year', batch: "CSE '28", role: 'Content Head', intern: 'Qualcomm', internStipend: '₹60K / mo', photo: '/photos/team/vangala-varshith-reddy.webp' },
+  { initials: 'AM', name: 'Aarti Misra', year: '3rd Year', batch: "CSE '28", role: 'Senior Executive', intern: 'Qualcomm', internStipend: '₹60K / mo', photo: '/photos/team/aarti-misra.webp' },
+  { initials: 'MC', name: 'Mahima Chouksey', year: '3rd Year', batch: "CSE '28", role: 'Sponsorship Head', intern: 'HSBC', internStipend: '₹50K / mo', photo: '/photos/team/mahima-chouksey.webp' },
   { initials: 'SN', name: 'Sankalp Gupta', year: '3rd Year', batch: "CSE '28", role: 'Content Head', achievements: "ICPC'26 Regionalist · Codeforces Specialist (1508) · LeetCode Knight (2012) · CodeChef 3★ · CGPA 9.68", photo: '/photos/team/sankalp-gupta.webp' },
   { initials: 'KV', name: 'Karthik V', year: '3rd Year', batch: "CSE '28", role: 'Promotion Head', achievements: "9.81 CGPA (Highest in 3rd Year) · ICPC'25 Regionalist · Codeforces 1419 · JPMC Hackathon Finalist · 10 SGPA (3rd Sem)", photo: '/photos/team/karthik-v.webp' },
   { initials: 'TA', name: 'Tanishq Agrawal', year: '3rd Year', batch: "CSE '28", role: 'Event Head', achievements: "ICPC'26 Regionalist · CodeChef 3★ · Codeforces Specialist", photo: '/photos/team/tanishq-agrawal.webp' },
@@ -181,7 +185,7 @@ export const FAQS = [
   { q: 'What are Vision CSE’s main annual events?', a: 'Our two flagship yearly events at Auditorium, MANIT Bhopal are CodeCrux (CP & DSA workshop — CodeCrux 2.0 held 10–11 Oct) and WebWizards (Web Development workshop — upcoming on 30–31 Jan).' },
   { q: 'Do you conduct coding contests for MANIT students?', a: 'Yes — going forward, Vision CSE hosts regular coding contests and AI/technical challenges for MANIT Bhopal students to sharpen DSA, logical thinking, and internship/placement readiness.' },
   { q: 'How do I get guidance and mentorship on WhatsApp?', a: 'Our WhatsApp guidance community is exclusively for MANIT Bhopal students. For privacy, the invite link is not displayed publicly — it is shared internally through campus groups and society coordinators.' },
-  { q: 'How can I see photos from CodeCrux 2.0?', a: "Click 'View Gallery →' directly on the CodeCrux 2.0 event card, or browse the dedicated Photo Gallery section on this page." },
+  { q: 'How can I see photos from CodeCrux 2.0?', a: "Open the dedicated Gallery page from the top menu to browse all past editions, or click 'View Event Gallery →' directly on the CodeCrux 2.0 card." },
   { q: 'Has Vision CSE recruitment started?', a: 'No — recruitment has not started yet. Visit the Recruitment page to review our verticals, selection flow, and sign up for alerts when forms open.' },
   { q: 'What is Vision Arena?', a: 'Vision Arena is our platform built for MANIT Bhopal students to host timed coding contests and MCQ assessments with live leaderboards.' },
 ]

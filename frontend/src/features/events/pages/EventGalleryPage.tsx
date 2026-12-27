@@ -173,8 +173,8 @@ export default function EventGalleryPage() {
 
       <main className="vc-gallery-page-wrap">
         <div className="vc-manit-actions">
-          <Link to="/#events" className="vc-btn vc-btn-ghost vc-btn-sm">
-            ← Back to Events
+          <Link to="/gallery" className="vc-btn vc-btn-ghost vc-btn-sm">
+            ← Back to Gallery
           </Link>
         </div>
 

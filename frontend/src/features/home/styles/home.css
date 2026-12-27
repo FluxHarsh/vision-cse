@@ -596,6 +596,17 @@
 .vc-about-card { padding: 32px; display: flex; flex-direction: column; gap: 16px; }
 .vc-about-card h3 { margin: 0; font-family: var(--vc-font-display); font-size: 1.4rem; color: var(--vc-text-pure); }
 .vc-about-card p { margin: 0; color: var(--vc-muted); font-size: 0.9rem; line-height: 1.72; }
+.vc-about-pillars { display: grid; gap: 10px; }
+.vc-about-pillar {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--vc-line);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.02);
+}
+.vc-about-pillar strong { font-family: var(--vc-font-display); font-size: 0.9rem; color: var(--vc-text-pure); }
+.vc-about-pillar span { font-size: 0.81rem; line-height: 1.55; color: var(--vc-muted); }
 .vc-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 10px; }
 .vc-chip { padding: 6px 12px; border: 1px solid var(--vc-line); border-radius: var(--vc-radius-pill); background: rgba(255,255,255,0.03); font-family: var(--vc-font-mono); font-size: 0.7rem; color: var(--vc-muted); }
 
@@ -694,7 +705,7 @@
 .vc-lb-row .badge-s { padding: 2px 8px; border-radius: 99px; background: var(--vc-accent-dim); color: var(--vc-accent); font-size: 0.66rem; }
 
 /* Portal cards */
-.vc-portal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.vc-portal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .vc-portal-card { padding: 32px; display: flex; flex-direction: column; gap: 14px; }
 .vc-portal-card h3 { margin: 0; font-family: var(--vc-font-display); font-size: 1.5rem; color: var(--vc-text-pure); }
 .vc-portal-card p { margin: 0; font-size: 0.88rem; color: var(--vc-muted); line-height: 1.65; }

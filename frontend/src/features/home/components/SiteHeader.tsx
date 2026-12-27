@@ -49,7 +49,11 @@ export default function SiteHeader({
               <li>{navLink('placements', 'Placements')}</li>
               <li>{navLink('events', 'Events')}</li>
               <li>{navLink('about', 'About')}</li>
-              <li>{navLink('gallery', 'Gallery')}</li>
+              <li>
+                <Link to="/gallery" className={pathname === '/gallery' ? 'is-active' : undefined}>
+                  Gallery
+                </Link>
+              </li>
               <li>
                 <Link to="/team" className={pathname === '/team' ? 'is-active' : undefined}>
                   Team
@@ -86,7 +90,7 @@ export default function SiteHeader({
         {navLink('placements', 'Placements')}
         {navLink('events', 'Events')}
         {navLink('about', 'About')}
-        {navLink('gallery', 'Gallery')}
+        <Link to="/gallery" onClick={() => setMenuOpen(false)}>Gallery</Link>
         <Link to="/team" onClick={() => setMenuOpen(false)}>Team</Link>
         {navLink('arena', 'Arena')}
         {navLink('contact', 'Contact')}
