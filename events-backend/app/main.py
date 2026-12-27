@@ -40,6 +40,7 @@ from app.modules.coupons.router import admin_coupons_router, public_coupons_rout
 from app.modules.emails.router import (
     admin_emails_router,
     public_announcements_router,
+    public_contact_router,
     staff_emails_router,
     user_announcements_router,
 )
@@ -97,6 +98,7 @@ def health_check():
 
 
 app.include_router(public_events_router)
+app.include_router(public_contact_router)
 app.include_router(public_announcements_router)
 app.include_router(public_gallery_router)
 app.include_router(public_resources_router)

@@ -1,4 +1,3 @@
-import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL } from '../../../config/siteConfig'
 import { VERTICALS } from '../../home/data/siteData'
@@ -11,16 +10,6 @@ import '../../home/styles/home.css'
  * to switch `/recruitment` straight to the live Supabase `RecruitmentPage`.
  */
 export default function RecruitmentClosedPage() {
-  const [email, setEmail] = useState('')
-  const [receipt, setReceipt] = useState<string | null>(null)
-
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!email.trim()) return
-    setReceipt(`Recruitment alerts aren't active yet for ${email.trim()}. Follow Vision CSE on LinkedIn or Instagram, or email ${SITE_EMAIL} for updates.`)
-    setEmail('')
-  }
-
   return (
     <div className="vc-site">
       <SiteHeader scrolled />
@@ -40,18 +29,6 @@ export default function RecruitmentClosedPage() {
               <a href={SITE_INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--vc-accent)' }}>Instagram</a>
               {' '}for announcements.
             </p>
-            <form className="vc-notify-form" onSubmit={onSubmit}>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="student@manit.ac.in"
-                aria-label="Email for recruitment alert"
-              />
-              <button className="vc-btn vc-btn-primary" type="submit">Notify Me →</button>
-            </form>
-            {receipt && <div className="vc-receipt" role="status">{receipt}</div>}
           </section>
 
           <h2 className="vc-title" style={{ fontSize: '1.55rem', marginBottom: 20 }}>
