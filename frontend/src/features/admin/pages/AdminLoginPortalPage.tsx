@@ -17,22 +17,28 @@ export default function AdminLoginPortalPage() {
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [dualSession, setDualSession] = useState(false)
   const navigate = useNavigate()
   const { identity, checked, checkSession, loginStaff } = useEventsStaffAuth()
 
   useEffect(() => {
     let active = true
     const verifyExistingSession = async () => {
-      const me = checked ? identity : await checkSession()
-      if (active && me) {
+      const [eventsMe, recSession] = await Promise.all([
+        checked ? Promise.resolve(identity) : checkSession(),
+        supabase ? supabase.auth.getSession().then((r) => r.data.session).catch(() => null) : Promise.resolve(null),
+      ])
+      if (!active) return
+      if (eventsMe && recSession) {
+        setDualSession(true)
+        return
+      }
+      if (eventsMe) {
         navigate('/events/admin', { replace: true })
         return
       }
-      if (active && supabase) {
-        const { data } = await supabase.auth.getSession()
-        if (active && data.session) {
-          navigate('/recruitment/admin', { replace: true })
-        }
+      if (recSession) {
+        navigate('/recruitment/admin', { replace: true })
       }
     }
     void verifyExistingSession()
@@ -96,10 +102,32 @@ export default function AdminLoginPortalPage() {
         </div>
 
         <div className="vc-admin-intro">
-          <h1>Admin Sign In</h1>
-          <p>Authorized access only. Select your portal type to continue.</p>
+          <h1>{dualSession ? 'Choose Admin Portal' : 'Admin Sign In'}</h1>
+          <p>
+            {dualSession
+              ? 'You are already signed in to both portals. Pick where to go:'
+              : 'Authorized access only. Select your portal type to continue.'}
+          </p>
         </div>
 
+        {dualSession ? (
+          <div style={{ display: 'grid', gap: 12 }}>
+            <button
+              className="vc-btn vc-btn-primary vc-admin-submit"
+              type="button"
+              onClick={() => navigate('/events/admin')}
+            >
+              Open Event Admin →
+            </button>
+            <button
+              className="vc-btn vc-btn-ghost vc-admin-submit"
+              type="button"
+              onClick={() => navigate('/recruitment/admin')}
+            >
+              Open Recruitment Admin →
+            </button>
+          </div>
+        ) : (
         <form className="vc-admin-form" onSubmit={handleSubmit}>
           <div className="vc-field">
             <label htmlFor="admin-email">email <b>*</b></label>
@@ -162,6 +190,7 @@ export default function AdminLoginPortalPage() {
             {submitting ? 'Signing in...' : 'Sign In →'}
           </button>
         </form>
+        )}
       </div>
     </div>
   )
