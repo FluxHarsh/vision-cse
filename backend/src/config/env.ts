@@ -73,6 +73,38 @@ const envSchema = z
     TESTCASE_MAX_FILE_BYTES: z.coerce.number().int().min(1024).max(1_073_741_824).default(10 * 1024 * 1024),
     TESTCASE_MAX_PER_PROBLEM: z.coerce.number().int().min(1).max(1000).default(100),
     TESTCASE_MAX_TOTAL_BYTES: z.coerce.number().int().min(1024).max(2_000_000_000).default(200 * 1024 * 1024),
+
+    // --- Redis (Tasks 9 & 10: BullMQ queue, leaderboard, cache) ---
+    REDIS_URL: z
+      .string()
+      .refine((value) => /^rediss?:\/\//.test(value), {
+        message: "must be a Redis connection string starting with redis:// or rediss://",
+      })
+      .optional(),
+
+    // --- Judge0 (Tasks 8 & 9) ---
+    JUDGE0_URL: z.url().optional(),
+    JUDGE0_AUTH_TOKEN: z.string().min(1).optional(),
+    JUDGE0_AUTH_HEADER: z.string().min(1).default("X-Auth-Token"),
+    JUDGE0_BATCH_SIZE: z.coerce.number().int().min(1).max(20).default(20),
+    JUDGE0_CALLBACK_BASE_URL: z.url().optional(),
+    JUDGE0_WEBHOOK_SECRET: z.string().min(16).optional(),
+    JUDGE0_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
+
+    // --- Submission pipeline & reliability (Tasks 8 & 9) ---
+    SUBMISSION_MAX_SOURCE_BYTES: z.coerce.number().int().min(1024).max(512 * 1024).default(64 * 1024),
+    SUBMISSION_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(10),
+    QUEUE_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(4),
+    RECONCILER_INTERVAL_MS: z.coerce.number().int().min(5000).max(600_000).default(60_000),
+    RECONCILER_STUCK_AFTER_MS: z.coerce.number().int().min(10_000).max(3_600_000).default(120_000),
+    WORKERS_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+
+    // --- Anti-cheat & monitoring (Tasks 15 & 16) ---
+    INTEGRITY_EVENT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(30),
+    METRICS_TOKEN: z.string().min(16).optional(),
   })
   .superRefine((value, ctx) => {
     // In production we refuse to guess.
@@ -84,7 +116,15 @@ const envSchema = z
           message: "is required when NODE_ENV=production",
         });
       }
-      for (const name of ["GOOGLE_CLIENT_ID", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) {
+      for (const name of [
+        "GOOGLE_CLIENT_ID",
+        "S3_BUCKET",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY",
+        "REDIS_URL",
+        "JUDGE0_URL",
+        "JUDGE0_WEBHOOK_SECRET",
+      ] as const) {
         if (!value[name]) {
           ctx.addIssue({ code: "custom", path: [name], message: "is required when NODE_ENV=production" });
         }
