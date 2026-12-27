@@ -15,6 +15,21 @@ class CustomFieldSchema(BaseModel):
     options: list[str] = Field(default_factory=list)
 
 
+class RegistrationTierIn(BaseModel):
+    key: str | None = Field(default=None, max_length=40)
+    label: str = Field(default="", max_length=80)
+    team_size: int = Field(ge=1, le=20)
+    fee_inr: int = Field(default=0, ge=0, le=1000000)
+
+
+class RegistrationTierOut(BaseModel):
+    key: str
+    label: str
+    team_size: int
+    fee_inr: int
+    qr_url: str | None = None
+
+
 class EventCreateRequest(BaseModel):
     title: str = Field(min_length=2, max_length=200)
     summary: str = Field(default="", max_length=400)
@@ -33,6 +48,7 @@ class EventCreateRequest(BaseModel):
     free_for_manit: bool = True
     registration_mode: RegMode = "individual"
     max_team_size: int = Field(default=1, ge=1, le=20)
+    registration_tiers: list[RegistrationTierIn] = Field(default_factory=list)
 
     upi_id: str = Field(default="", max_length=120)
     coordinators: list[str] = Field(default_factory=list)
@@ -80,6 +96,7 @@ class EventUpdateRequest(BaseModel):
     free_for_manit: bool | None = None
     registration_mode: RegMode | None = None
     max_team_size: int | None = Field(default=None, ge=1, le=20)
+    registration_tiers: list[RegistrationTierIn] | None = None
 
     upi_id: str | None = Field(default=None, max_length=120)
     coordinators: list[str] | None = None
@@ -115,6 +132,7 @@ class EventOut(BaseModel):
     manit_register_path: str = ""
     registration_mode: str
     max_team_size: int
+    registration_tiers: list[RegistrationTierOut] = Field(default_factory=list)
     upi_id: str
     upi_qr_url: str | None
     coordinators: list[str]
@@ -151,6 +169,7 @@ class PublicEventCardOut(BaseModel):
     manit_register_path: str = ""
     registration_mode: str
     max_team_size: int = 1
+    registration_tiers: list[RegistrationTierOut] = Field(default_factory=list)
     status: str
     is_active: bool
     is_archived: bool

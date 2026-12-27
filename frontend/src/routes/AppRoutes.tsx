@@ -14,6 +14,7 @@ import RegistrationStatusPage from '../features/events/pages/RegistrationStatusP
 import EventAdminLayout from '../features/events/components/EventAdminLayout'
 import EventsOverviewPage from '../features/events/pages/EventsOverviewPage'
 import EventsManagePage from '../features/events/pages/EventsManagePage'
+import EventsStaffPage from '../features/events/pages/EventsStaffPage'
 import EventsTeamsPage from '../features/events/pages/EventsTeamsPage'
 import EventsCouponsPage from '../features/events/pages/EventsCouponsPage'
 import EventsRegistrationsPage from '../features/events/pages/EventsRegistrationsPage'
@@ -90,6 +91,7 @@ export default function AppRoutes() {
           <Route path="/events/admin" element={<EventAdminLayout />}>
             <Route index element={<EventsOverviewPage />} />
             <Route path="events" element={<EventsManagePage />} />
+            <Route path="staff" element={<EventsStaffPage />} />
             <Route path="teams" element={<EventsTeamsPage />} />
             <Route path="coupons" element={<EventsCouponsPage />} />
             <Route path="registrations" element={<EventsRegistrationsPage />} />

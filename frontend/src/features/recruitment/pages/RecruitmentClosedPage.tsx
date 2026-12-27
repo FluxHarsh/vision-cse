@@ -71,7 +71,7 @@ export default function RecruitmentClosedPage() {
             <article className="vc-card vc-step-card">
               <span className="num">05 // ONBOARD</span>
               <h3>Join Squad</h3>
-              <p>Collaborate on CodeCrux, WebWizards, Arena, and campus initiatives.</p>
+              <p>Collaborate on CodeCrux, WebVision, Arena, and campus initiatives.</p>
             </article>
           </div>
         </div>

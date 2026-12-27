@@ -1,4 +1,4 @@
-export type EventsAuthRole = 'admin' | 'moderator' | 'user'
+export type EventsAuthRole = 'superadmin' | 'admin' | 'moderator' | 'user'
 export type StaffRealm = 'admin' | 'moderator'
 export type EventStatus = 'upcoming' | 'open' | 'closing_soon' | 'closed' | 'archived'
 export type RegMode = 'individual' | 'team'
@@ -39,6 +39,24 @@ export interface CustomField {
   options: string[]
 }
 
+export interface RegistrationTier {
+  key: string
+  label: string
+  team_size: number
+  fee_inr: number
+  qr_url: string | null
+}
+
+export interface StaffMemberRecord {
+  id: string
+  full_name: string
+  email: string
+  role: 'superadmin' | 'admin' | 'moderator'
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
 export interface EventRecord {
   id: string
   title: string
@@ -59,6 +77,7 @@ export interface EventRecord {
   manit_register_path: string
   registration_mode: RegMode
   max_team_size: number
+  registration_tiers?: RegistrationTier[]
   upi_id: string
   upi_qr_url: string | null
   coordinators: string[]
@@ -95,6 +114,7 @@ export interface PublicEventCard {
   manit_register_path: string
   registration_mode: RegMode
   max_team_size: number
+  registration_tiers?: RegistrationTier[]
   status: EventStatus
   is_active: boolean
   is_archived: boolean
@@ -156,6 +176,10 @@ export interface CouponRecord {
   valid_from: string
   valid_until: string
   rule_note: string
+  tier_key?: string | null
+  tier_label?: string
+  qr_url?: string | null
+  tier_qr_urls?: Record<string, string>
   is_active: boolean
   created_at: string
 }
@@ -174,6 +198,8 @@ export interface RegistrationRecord {
   is_manit_verified: boolean
   email_verified_at: string | null
   registration_mode: RegMode
+  tier_key?: string | null
+  team_size?: number
   team_name: string | null
   team_members: Array<{ name?: string; email?: string; phone?: string }>
   custom_answers: Record<string, string | boolean>
@@ -424,9 +450,11 @@ export interface ManitRegisterResponse {
 export interface CouponValidateResponse {
   valid: boolean
   code: string | null
+  tier_key?: string | null
   base_amount_inr: number
   discount_amount_inr: number
   final_amount_inr: number
+  qr_url?: string | null
   message: string
 }
 

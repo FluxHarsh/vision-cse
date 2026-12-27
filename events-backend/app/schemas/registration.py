@@ -15,6 +15,7 @@ class CouponCreateRequest(BaseModel):
     valid_from: str = Field(default="", max_length=40)
     valid_until: str = Field(default="", max_length=40)
     rule_note: str = Field(default="", max_length=255)
+    tier_key: str | None = Field(default=None, max_length=40)
     is_active: bool = True
 
 
@@ -25,6 +26,7 @@ class CouponUpdateRequest(BaseModel):
     valid_from: str | None = Field(default=None, max_length=40)
     valid_until: str | None = Field(default=None, max_length=40)
     rule_note: str | None = Field(default=None, max_length=255)
+    tier_key: str | None = Field(default=None, max_length=40)
     is_active: bool | None = None
 
 
@@ -43,6 +45,10 @@ class CouponOut(BaseModel):
     valid_from: str
     valid_until: str
     rule_note: str
+    tier_key: str | None = None
+    tier_label: str = "All Tiers"
+    qr_url: str | None = None
+    tier_qr_urls: dict[str, str] = Field(default_factory=dict)
     is_active: bool
     created_at: datetime
 
@@ -51,14 +57,17 @@ class CouponValidateRequest(BaseModel):
     event_id: str
     code: str
     registration_type: Literal["individual", "team"] = "individual"
+    tier_key: str | None = None
 
 
 class CouponValidateResponse(BaseModel):
     valid: bool
     code: str | None = None
+    tier_key: str | None = None
     base_amount_inr: int
     discount_amount_inr: int
     final_amount_inr: int
+    qr_url: str | None = None
     message: str
 
 
@@ -113,6 +122,8 @@ class RegistrationOut(BaseModel):
     is_manit_verified: bool = False
     email_verified_at: datetime | None = None
     registration_mode: str
+    tier_key: str | None = None
+    team_size: int = 1
     team_name: str | None
     team_members: list[dict]
     custom_answers: dict
@@ -142,6 +153,8 @@ class PublicStatusLookupResponse(BaseModel):
     latest_payment_status: str | None = None
     latest_rejection_reason: str = ""
     latest_attempt: int = 0
+    upi_id: str = ""
+    upi_qr_url: str | None = None
 
 
 # ==================== MANIT FREE REGISTRATION VERIFICATION ====================

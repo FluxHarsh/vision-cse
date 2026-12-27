@@ -56,6 +56,7 @@ from app.modules.resources.router import (
     user_resources_router,
 )
 from app.modules.teams.router import admin_teams_router, moderator_teams_router
+from app.modules.staff.router import superadmin_staff_router
 
 
 @asynccontextmanager
@@ -109,6 +110,7 @@ app.include_router(admin_events_router)
 app.include_router(admin_coupons_router)
 app.include_router(admin_teams_router)
 app.include_router(moderator_teams_router)
+app.include_router(superadmin_staff_router)
 app.include_router(staff_reg_router)
 app.include_router(staff_payments_router)
 app.include_router(staff_attendance_router)

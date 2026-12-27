@@ -25,7 +25,7 @@ function isStaticPastDuplicate(title: string): boolean {
   if (t.includes('codecrux')) {
     return /\b(1\.?0|2\.?0|first\s+edition|second\s+edition)\b/.test(t) || t.trim() === 'codecrux'
   }
-  if (t.includes('webwizards') && t.includes('2026')) return true
+  if ((t.includes('webwizards') || t.includes('webvision')) && t.includes('2026')) return true
   return false
 }
 
@@ -56,7 +56,7 @@ function mapPastBackendEvent(card: PublicEventCard): PastDisplayEvent {
 const FILTER_OPTIONS: ReadonlyArray<readonly [GalleryFilter, string]> = [
   ['all', 'All Photos'],
   ['codecrux2', 'CodeCrux 2.0'],
-  ['webwizards', 'WebWizards'],
+  ['webwizards', 'WebVision'],
   ['codecrux1', 'CodeCrux 1.0'],
 ]
 
@@ -150,7 +150,7 @@ export default function GalleryPage() {
                 Moments From <span className="accent">Vision CSE.</span>
               </h1>
               <p className="vc-sub">
-                Explore highlights, event archives, and photo galleries from CodeCrux 2.0, WebWizards, and past campus editions.
+                Explore highlights, event archives, and photo galleries from CodeCrux 2.0, WebVision, and past campus editions.
               </p>
             </div>
             <Link to="/" className="vc-btn vc-btn-ghost">← Back to Home</Link>

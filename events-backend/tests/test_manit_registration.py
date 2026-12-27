@@ -420,15 +420,19 @@ def test_outside_only_team_pricing_and_full_member_details(env):
     assert ev["team_fee_inr"] == 1099
     assert ev["max_team_size"] == 3
 
-    # Create 10% coupon to verify single vs team fee calculation
-    assert tc.post("/api/v1/admin/coupons", json={
-        "event_id": ev["id"],
-        "code": "SAVE10",
-        "discount_type": "percentage",
-        "discount_value": 10,
-        "max_discount_inr": 500,
-        "usage_limit": 20,
-    }).status_code == 201
+    # Create 10% coupon (with QR image) to verify single vs team fee calculation
+    assert tc.post(
+        "/api/v1/admin/coupons/with-qr",
+        data={
+            "event_id": ev["id"],
+            "code": "SAVE10",
+            "discount_type": "percentage",
+            "discount_value": 10,
+            "max_discount_inr": 500,
+            "usage_limit": 20,
+        },
+        files={"qr_file": ("save10_qr.png", png_bytes, "image/png")},
+    ).status_code == 201
     tc.post("/api/v1/admin/auth/logout")
 
     # Public card exposes exact single + team pricing

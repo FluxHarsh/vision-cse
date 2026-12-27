@@ -46,7 +46,7 @@ function isStaticPastDuplicate(title: string): boolean {
   if (t.includes('codecrux')) {
     return /\b(1\.?0|2\.?0|first\s+edition|second\s+edition)\b/.test(t) || t.trim() === 'codecrux'
   }
-  if (t.includes('webwizards') && t.includes('2026')) return true
+  if ((t.includes('webwizards') || t.includes('webvision')) && t.includes('2026')) return true
   return false
 }
 
@@ -687,7 +687,7 @@ export default function HomePage() {
               <article className="vc-card vc-portal-card" id="gallery">
                 <span className="vc-pill-open">● ARCHIVE &amp; PHOTOS</span>
                 <h3>Past Events &amp; Gallery</h3>
-                <p>Browse CodeCrux 2.0, WebWizards, CodeCrux 1.0, and event photo highlights on a dedicated full-screen gallery page.</p>
+                <p>Browse CodeCrux 2.0, WebVision, CodeCrux 1.0, and event photo highlights on a dedicated full-screen gallery page.</p>
                 <Link to="/gallery" className="vc-btn vc-btn-ghost">Open Gallery Page →</Link>
               </article>
               <article className="vc-card vc-portal-card">

@@ -18,14 +18,14 @@ class StaffUser(Base):
 
     __tablename__ = "staff_users"
     __table_args__ = (
-        CheckConstraint("role IN ('admin', 'moderator')", name="ck_staff_users_role"),
+        CheckConstraint("role IN ('superadmin', 'admin', 'moderator')", name="ck_staff_users_role"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
-    role: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # 'admin' | 'moderator'
+    role: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # 'superadmin' | 'admin' | 'moderator'
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now, nullable=False)

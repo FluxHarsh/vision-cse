@@ -56,6 +56,7 @@ class Event(Base):
 
     upi_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     upi_qr_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    registration_tiers: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
     coordinators: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     custom_fields: Mapped[list] = mapped_column(JSON, default=list, nullable=False)

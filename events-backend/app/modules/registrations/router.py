@@ -17,7 +17,7 @@ from app.core.database import get_db
 from app.core.security import hash_password
 from app.models.auth import User
 from app.models.event import Event
-from app.models.registration import ManitEmailVerification, PaymentSubmission, Registration
+from app.models.registration import Coupon, ManitEmailVerification, PaymentSubmission, Registration
 from app.schemas.registration import (
     ManitRegisterRequest,
     ManitRegisterResponse,
@@ -51,6 +51,9 @@ from app.services.pricing import (
     generate_registration_code,
     generate_temp_password,
     get_base_fee_inr,
+    get_coupon_qr_url,
+    get_tier_qr_url,
+    resolve_tier,
 )
 
 # PRIVATE payment screenshot folder — NEVER mounted publicly
@@ -106,6 +109,8 @@ def _to_reg_out(
         is_manit_verified=bool(getattr(r, "is_manit_verified", False)),
         email_verified_at=getattr(r, "email_verified_at", None),
         registration_mode=r.registration_mode,
+        tier_key=getattr(r, "tier_key", None),
+        team_size=int(getattr(r, "team_size", 1) or 1),
         team_name=r.team_name,
         team_members=list(r.team_members or []),
         custom_answers=dict(r.custom_answers or {}),
@@ -173,13 +178,20 @@ def _validate_and_normalize_outside_team(
     leader_email: str,
     team_name: str,
     team_members: list,
-) -> tuple[str, str | None, list[dict]]:
-    """Validate single vs outside-only team registration and require ALL member details for team passes."""
+    tier_key: str = "",
+) -> tuple[str, dict, str | None, list[dict]]:
+    """Validate single vs outside-only multi-tier team registration and require ALL member details."""
     reg_type = (registration_type or "individual").strip().lower()
     if reg_type not in ("individual", "team"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid registration type.")
 
-    if reg_type == "individual":
+    wanted_key = (tier_key or "").strip() or None
+    tier = resolve_tier(event, tier_key=wanted_key, registration_type=reg_type)
+    if not tier:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected registration tier does not exist.")
+
+    required_size = max(1, int(tier["team_size"]))
+    if required_size == 1:
         non_empty = [
             m for m in team_members
             if isinstance(m, dict) and (str(m.get("name", "")).strip() or str(m.get("email", "")).strip() or str(m.get("phone", "")).strip())
@@ -187,12 +199,12 @@ def _validate_and_normalize_outside_team(
         if non_empty:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Individual registration cannot include extra team members. Choose Team Registration instead.",
+                detail="Individual registration cannot include extra team members. Choose a Team tier instead.",
             )
-        return "individual", None, []
+        return "individual", tier, None, []
 
     # Team registration (outside only)
-    if not bool(getattr(event, "team_registration_enabled", False)):
+    if not bool(getattr(event, "team_registration_enabled", False)) and len(event.registration_tiers or []) == 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Team registration is not enabled for this event.",
@@ -202,12 +214,11 @@ def _validate_and_normalize_outside_team(
     if len(clean_team_name) < 2:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please enter your team name.")
 
-    required_size = max(2, int(event.max_team_size))
     required_extra = required_size - 1
     if len(team_members) != required_extra:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Team of {required_size} requires details for all {required_size} members (leader + {required_extra} teammate(s)).",
+            detail=f"{tier['label']} requires details for all {required_size} members (leader + {required_extra} teammate(s)).",
         )
 
     seen_emails = {leader_email.strip().lower()}
@@ -229,7 +240,7 @@ def _validate_and_normalize_outside_team(
         seen_emails.add(m_email)
         normalized.append({"name": m_name, "email": m_email, "phone": m_phone})
 
-    return "team", clean_team_name, normalized
+    return "team", tier, clean_team_name, normalized
 
 
 def _get_or_create_participant_user(db: Session, full_name: str, normalized_email: str) -> tuple[User, str | None]:
@@ -267,6 +278,7 @@ def public_register_for_event(
     email: str = Form(...),
     phone: str = Form(""),
     registration_type: str = Form("individual"),
+    tier_key: str = Form(""),
     team_name: str = Form(""),
     team_members_json: str = Form("[]"),
     custom_answers_json: str = Form("{}"),
@@ -299,18 +311,22 @@ def public_register_for_event(
     _validate_required_custom_fields(event, custom_answers)
     if not isinstance(team_members, list):
         team_members = []
-    effective_mode, clean_team_name, clean_team_members = _validate_and_normalize_outside_team(
-        event, registration_type, normalized_email, team_name, team_members
+    effective_mode, selected_tier, clean_team_name, clean_team_members = _validate_and_normalize_outside_team(
+        event, registration_type, normalized_email, team_name, team_members, tier_key=tier_key
     )
+    resolved_tier_key = selected_tier["key"]
+    resolved_team_size = int(selected_tier["team_size"])
 
-    # Server-side pricing (Single fee vs Team fee) + coupon validation
-    base_amt = get_base_fee_inr(event, effective_mode)
+    # Server-side pricing (Tier fee) + coupon validation
+    base_amt = get_base_fee_inr(event, effective_mode, resolved_tier_key)
     discount_amt = 0
     final_amt = base_amt
     applied_coupon = None
 
     if coupon_code.strip():
-        valid, coupon, disc, final_val, msg = evaluate_coupon(db, event, coupon_code, effective_mode)
+        valid, coupon, disc, final_val, msg = evaluate_coupon(
+            db, event, coupon_code, effective_mode, resolved_tier_key
+        )
         if not valid or not coupon:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
         applied_coupon = coupon
@@ -348,6 +364,8 @@ def public_register_for_event(
         is_manit_verified=False,
         email_verified_at=None,
         registration_mode=effective_mode,
+        tier_key=resolved_tier_key,
+        team_size=resolved_team_size,
         team_name=clean_team_name,
         team_members=clean_team_members,
         custom_answers=custom_answers if isinstance(custom_answers, dict) else {},
@@ -837,6 +855,14 @@ def public_lookup_registration_status(
         .order_by(PaymentSubmission.attempt_number.desc())
         .limit(1)
     )
+    resolved_qr: str | None = None
+    if ev and reg.final_amount_inr > 0:
+        if reg.coupon_id:
+            cp = db.scalar(select(Coupon).where(Coupon.id == reg.coupon_id))
+            resolved_qr = get_coupon_qr_url(cp, getattr(reg, "tier_key", None))
+        if not resolved_qr:
+            tier_obj = resolve_tier(ev, tier_key=getattr(reg, "tier_key", None), registration_type=reg.registration_mode)
+            resolved_qr = get_tier_qr_url(ev, tier_obj)
     return PublicStatusLookupResponse(
         registration_id=reg.id,
         registration_code=reg.registration_code,
@@ -850,6 +876,8 @@ def public_lookup_registration_status(
         latest_payment_status=latest.status if latest else None,
         latest_rejection_reason=latest.rejection_reason if latest else "",
         latest_attempt=latest.attempt_number if latest else 0,
+        upi_id=ev.upi_id if ev else "",
+        upi_qr_url=resolved_qr,
     )
 
 
@@ -981,14 +1009,14 @@ def staff_export_registrations_csv(
 
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["Reg Code", "Name", "Email", "Phone", "Type", "Scholar No", "MANIT Verified", "Mode", "Team", "Team Members", "Coupon", "Base INR", "Discount INR", "Final INR", "Status", "Created At"])
+    writer.writerow(["Reg Code", "Name", "Email", "Phone", "Type", "Scholar No", "MANIT Verified", "Mode", "Team Size", "Team", "Team Members", "Coupon", "Base INR", "Discount INR", "Final INR", "Status", "Created At"])
     for r in rows:
         members_str = "; ".join(
             f"{m.get('name', '')} <{m.get('email', '')}> ({m.get('phone', '')})".strip()
             for m in (r.team_members or [])
             if isinstance(m, dict)
         )
-        writer.writerow([r.registration_code, r.full_name, r.email, r.phone, r.participant_type, r.scholar_number or "", "Yes" if r.is_manit_verified else "No", r.registration_mode, r.team_name or "", members_str, r.coupon_code or "", r.base_amount_inr, r.discount_amount_inr, r.final_amount_inr, r.status, r.created_at.isoformat()])
+        writer.writerow([r.registration_code, r.full_name, r.email, r.phone, r.participant_type, r.scholar_number or "", "Yes" if r.is_manit_verified else "No", r.registration_mode, int(getattr(r, "team_size", 1) or 1), r.team_name or "", members_str, r.coupon_code or "", r.base_amount_inr, r.discount_amount_inr, r.final_amount_inr, r.status, r.created_at.isoformat()])
     buf.seek(0)
     return StreamingResponse(
         iter([buf.getvalue()]),

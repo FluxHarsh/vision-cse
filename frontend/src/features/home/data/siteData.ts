@@ -45,7 +45,7 @@ export const EVENTS: VisionEvent[] = [
   {
     id: 'WEBWIZ-2027',
     galleryKey: 'webwizards',
-    title: 'WebWizards — Web Development Workshop',
+    title: 'WebVision — Web Development Workshop',
     kind: 'upcoming',
     type: 'WORKSHOP · UPCOMING',
     status: 'UPCOMING · JAN 30–31',
@@ -60,7 +60,7 @@ export const EVENTS: VisionEvent[] = [
   {
     id: 'WEBWIZARDS-2026',
     galleryKey: 'webwizards',
-    title: 'WebWizards — 2-Day Web Development Workshop',
+    title: 'WebVision — 2-Day Web Development Workshop',
     kind: 'completed',
     type: 'WORKSHOP · COMPLETED',
     status: 'COMPLETED · FEB 21–22',
@@ -110,8 +110,8 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   { id: 'p2', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'Live CP & DSA Coding Session', src: '' },
   { id: 'p3', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'Hands-On Mentorship & Debugging', src: '' },
   { id: 'p4', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'Winners & Group Snapshot', src: '' },
-  { id: 'p5', event: 'webwizards', eventLabel: 'WebWizards', date: '21–22 Feb 2026', title: 'Frontend Build Session — HTML/CSS/JS', src: '' },
-  { id: 'p6', event: 'webwizards', eventLabel: 'WebWizards', date: '21–22 Feb 2026', title: 'Full-Stack Demo & Team Photo', src: '' },
+  { id: 'p5', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Frontend Build Session — HTML/CSS/JS', src: '' },
+  { id: 'p6', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Full-Stack Demo & Team Photo', src: '' },
   { id: 'p7', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Inaugural Workshop Hall', src: '' },
   { id: 'p8', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Algorithm Walkthrough & Q&A', src: '' },
 ]
@@ -182,7 +182,7 @@ export const VERTICALS = [
 ]
 
 export const FAQS = [
-  { q: 'What are Vision CSE’s main annual events?', a: 'Our two flagship yearly events at Auditorium, MANIT Bhopal are CodeCrux (CP & DSA workshop — CodeCrux 2.0 held 10–11 Oct) and WebWizards (Web Development workshop — upcoming on 30–31 Jan).' },
+  { q: 'What are Vision CSE’s main annual events?', a: 'Our two flagship yearly events at Auditorium, MANIT Bhopal are CodeCrux (CP & DSA workshop — CodeCrux 2.0 held 10–11 Oct) and WebVision (Web Development workshop — upcoming on 30–31 Jan).' },
   { q: 'Do you conduct coding contests for MANIT students?', a: 'Yes — going forward, Vision CSE hosts regular coding contests and AI/technical challenges for MANIT Bhopal students to sharpen DSA, logical thinking, and internship/placement readiness.' },
   { q: 'How do I get guidance and mentorship on WhatsApp?', a: 'Our WhatsApp guidance community is exclusively for MANIT Bhopal students. For privacy, the invite link is not displayed publicly — it is shared internally through campus groups and society coordinators.' },
   { q: 'How can I see photos from CodeCrux 2.0?', a: "Open the dedicated Gallery page from the top menu to browse all past editions, or click 'View Event Gallery →' directly on the CodeCrux 2.0 card." },
@@ -195,11 +195,11 @@ export const STACK = ['C++', 'PYTHON', 'DSA', 'AI / ML', 'HTML5', 'CSS3', 'JAVAS
 export const CLI_RESPONSES: Record<string, string> = {
   whoami: 'guest@vision-cse — CSE Dept., MANIT Bhopal',
   'ls verticals/': 'technical/   technical+sponsorship/   technical+graphic-designer/',
-  'events --next': 'UPCOMING: WebWizards (30–31 Jan 2027) @ Auditorium, MANIT\nRECENT  : CodeCrux 2.0 (10–11 Oct 2026) — Gallery available\nONGOING : Contests for MANIT students + WhatsApp Guidance',
+  'events --next': 'UPCOMING: WebVision (30–31 Jan 2027) @ Auditorium, MANIT\nRECENT  : CodeCrux 2.0 (10–11 Oct 2026) — Gallery available\nONGOING : Contests for MANIT students + WhatsApp Guidance',
   guidance: 'whatsapp : Active peer & senior mentorship for MANIT students\naccess   : Invite link is shared internally on campus (not posted publicly)',
   contact: 'email    : event@visioncse.in\nlocation : Dept. of CSE, MANIT Bhopal\nsupport  : WhatsApp Guidance Community + /team + /recruitment',
   help: 'Commands: whoami | ls verticals/ | events --next | guidance | contact | sudo make it happen | clear',
-  'sudo make it happen': '[ OK ] permission granted. See you at the next contest & WebWizards!',
+  'sudo make it happen': '[ OK ] permission granted. See you at the next contest & WebVision!',
 }
 
 export const ARENA_STANDINGS = [

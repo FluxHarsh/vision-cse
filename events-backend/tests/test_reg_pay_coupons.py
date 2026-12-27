@@ -67,14 +67,18 @@ def test_coupons_registration_reject_resubmit_and_approve_flow(client):
         "is_published": True,
     }).json()
 
-    cp = tc.post("/api/v1/admin/coupons", json={
-        "event_id": ev["id"],
-        "code": "EARLYBIRD",
-        "discount_type": "percentage",
-        "discount_value": 30,
-        "max_discount_inr": 100,
-        "usage_limit": 1,
-    })
+    cp = tc.post(
+        "/api/v1/admin/coupons/with-qr",
+        data={
+            "event_id": ev["id"],
+            "code": "EARLYBIRD",
+            "discount_type": "percentage",
+            "discount_value": 30,
+            "max_discount_inr": 100,
+            "usage_limit": 1,
+        },
+        files={"qr_file": ("earlybird_qr.png", png_bytes, "image/png")},
+    )
     assert cp.status_code == 201
     tc.post("/api/v1/admin/auth/logout")
 

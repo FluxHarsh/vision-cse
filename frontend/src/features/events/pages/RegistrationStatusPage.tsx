@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import PcbBackground from '../../home/components/PcbBackground'
 import SiteHeader from '../../home/components/SiteHeader'
-import { eventsRequest, eventsUploadForm } from '../lib/eventsApi'
+import { eventsApiUrl, eventsRequest, eventsUploadForm } from '../lib/eventsApi'
 import '../../home/styles/home.css'
 import '../styles/manitRegister.css'
 import '../styles/userPortal.css'
@@ -20,6 +20,8 @@ interface StatusLookup {
   latest_payment_status: string | null
   latest_rejection_reason: string
   latest_attempt: number
+  upi_id?: string
+  upi_qr_url?: string | null
 }
 
 function statusPillClass(status: string): string {
@@ -194,6 +196,26 @@ export default function RegistrationStatusPage() {
                     </div>
                     {result.allow_payment_resubmit ? (
                       <form onSubmit={handleResubmit} style={{ display: 'grid', gap: 12 }}>
+                        {result.final_amount_inr > 0 && (result.upi_qr_url || result.upi_id) && (
+                          <div className="vc-reg-upi-box">
+                            <div style={{ display: 'grid', gap: 4 }}>
+                              <span className="vc-manit-hint">PAYABLE AMOUNT</span>
+                              <strong style={{ color: 'var(--vc-accent)', fontSize: '1.25rem' }}>
+                                ₹{result.final_amount_inr}
+                              </strong>
+                              {result.upi_id && (
+                                <span className="vc-manit-hint">UPI ID: <code>{result.upi_id}</code></span>
+                              )}
+                            </div>
+                            {result.upi_qr_url && (
+                              <img
+                                className="vc-reg-upi-qr"
+                                src={eventsApiUrl(result.upi_qr_url)}
+                                alt={`UPI QR for ₹${result.final_amount_inr}`}
+                              />
+                            )}
+                          </div>
+                        )}
                         <div className="vc-field">
                           <label htmlFor="vc-st-file">
                             new_payment_screenshot (PNG/JPG/WEBP ≤ 5 MB) <b>*</b>
