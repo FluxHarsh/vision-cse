@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useEventsStaffAuth } from '../../events/context/EventsAuthContext'
 import { supabase } from '../../recruitment/lib/supabase'
@@ -18,7 +18,28 @@ export default function AdminLoginPortalPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
-  const { loginStaff } = useEventsStaffAuth()
+  const { identity, checked, checkSession, loginStaff } = useEventsStaffAuth()
+
+  useEffect(() => {
+    let active = true
+    const verifyExistingSession = async () => {
+      const me = checked ? identity : await checkSession()
+      if (active && me) {
+        navigate('/events/admin', { replace: true })
+        return
+      }
+      if (active && supabase) {
+        const { data } = await supabase.auth.getSession()
+        if (active && data.session) {
+          navigate('/recruitment/admin', { replace: true })
+        }
+      }
+    }
+    void verifyExistingSession()
+    return () => {
+      active = false
+    }
+  }, [checked, identity, checkSession, navigate])
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
