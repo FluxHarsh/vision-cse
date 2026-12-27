@@ -133,6 +133,7 @@ def _send_via_resend(
     subject: str,
     body_text: str,
     body_html: str,
+    reply_to: str | None = None,
 ) -> tuple[str, str]:
     """Send email through Resend REST API using httpx. Returns (mode, error_message)."""
     payload: dict = {
@@ -142,8 +143,9 @@ def _send_via_resend(
         "text": body_text,
         "html": body_html,
     }
-    if settings.mail_reply_to.strip():
-        payload["reply_to"] = settings.mail_reply_to.strip()
+    resolved_reply_to = (reply_to or settings.mail_reply_to).strip()
+    if resolved_reply_to:
+        payload["reply_to"] = resolved_reply_to
 
     try:
         resp = httpx.post(
@@ -175,13 +177,15 @@ def _send_via_smtp(
     subject: str,
     body_text: str,
     body_html: str,
+    reply_to: str | None = None,
 ) -> tuple[str, str]:
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = settings.smtp_from_email or settings.mail_from
     msg["To"] = to_email
-    if settings.mail_reply_to.strip():
-        msg["Reply-To"] = settings.mail_reply_to.strip()
+    resolved_reply_to = (reply_to or settings.mail_reply_to).strip()
+    if resolved_reply_to:
+        msg["Reply-To"] = resolved_reply_to
     msg.set_content(body_text)
     msg.add_alternative(body_html, subtype="html")
     try:
@@ -207,6 +211,7 @@ def send_email(
     contains_secret: bool = False,
     action_url: str | None = None,
     action_label: str | None = None,
+    reply_to: str | None = None,
 ) -> str:
     """Send an email via Resend (preferred), SMTP fallback, or safe console dev logger.
 
@@ -240,6 +245,7 @@ def send_email(
             subject=wire_subject,
             body_text=wire_text,
             body_html=wire_html,
+            reply_to=reply_to,
         )
         if mode == "failed":
             logger.error("Resend send failed for %s (%s): %s", recipient_email, email_type, error_msg)
@@ -249,6 +255,7 @@ def send_email(
             subject=wire_subject,
             body_text=wire_text,
             body_html=wire_html,
+            reply_to=reply_to,
         )
         if mode == "failed":
             logger.error("SMTP send failed for %s (%s): %s", recipient_email, email_type, error_msg)

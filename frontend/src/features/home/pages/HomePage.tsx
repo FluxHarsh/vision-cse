@@ -129,6 +129,8 @@ export default function HomePage() {
   const [offlineEventTitle, setOfflineEventTitle] = useState<string | null>(null)
 
   const [contactReceipt, setContactReceipt] = useState<string | null>(null)
+  const [contactError, setContactError] = useState<string | null>(null)
+  const [contactSending, setContactSending] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
   const notify = (msg: string) => {
@@ -284,19 +286,35 @@ export default function HomePage() {
     setCliEntries((prev) => [...prev, { cmd, res }])
   }
 
-  const handleContactSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleContactSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const fd = new FormData(e.currentTarget)
+    const formEl = e.currentTarget
+    const fd = new FormData(formEl)
     const name = String(fd.get('name') ?? '').trim()
     const email = String(fd.get('email') ?? '').trim()
     const topic = String(fd.get('topic') ?? 'General Inquiry').trim()
     const message = String(fd.get('message') ?? '').trim()
-    const subject = encodeURIComponent(`[Vision CSE] ${topic} — ${name}`)
-    const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nTopic: ${topic}\n\n${message}`)
-    window.location.href = `mailto:${SITE_EMAIL}?subject=${subject}&body=${body}`
-    setContactReceipt(`Opening your email app addressed to ${SITE_EMAIL}. If it didn't open, copy the email address above and send us your message directly.`)
-    e.currentTarget.reset()
-    notify(`Draft ready for ${SITE_EMAIL}`)
+
+    setContactSending(true)
+    setContactReceipt(null)
+    setContactError(null)
+    try {
+      const res = await eventsRequest<{ message: string }>('/api/v1/public/contact', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, topic, message }),
+      })
+      setContactReceipt(res.message)
+      formEl.reset()
+      notify('Message sent to Vision CSE!')
+    } catch (err) {
+      setContactError(
+        err instanceof Error
+          ? err.message
+          : `Could not send message right now. Please email ${SITE_EMAIL} directly.`,
+      )
+    } finally {
+      setContactSending(false)
+    }
   }
 
   const copyEmail = async () => {
@@ -827,8 +845,11 @@ export default function HomePage() {
                   </select>
                 </div>
                 <div className="vc-field"><label htmlFor="vc-cmsg">message <b>*</b></label><textarea id="vc-cmsg" name="message" required placeholder="Tell us how we can help..." /></div>
-                <button className="vc-btn vc-btn-primary" type="submit">Send Message →</button>
-                {contactReceipt && <div className="vc-receipt" role="status"><strong>✓ ready to send</strong><div>{contactReceipt}</div></div>}
+                <button className="vc-btn vc-btn-primary" type="submit" disabled={contactSending}>
+                  {contactSending ? 'Sending...' : 'Send Message →'}
+                </button>
+                {contactError && <div className="vc-admin-alert is-error" role="alert">{contactError}</div>}
+                {contactReceipt && <div className="vc-receipt" role="status"><strong>✓ message sent</strong><div>{contactReceipt}</div></div>}
               </form>
             </div>
           </div>
