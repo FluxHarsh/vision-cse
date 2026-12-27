@@ -28,6 +28,7 @@ export default function IntroOverlay() {
   useEffect(() => {
     if (!visible) return
     document.body.style.overflow = 'hidden'
+    document.body.classList.add('vc-intro-active')
 
     const duration = 2300 // ms to animate 0% -> 100%
     const start = performance.now()
@@ -46,6 +47,7 @@ export default function IntroOverlay() {
         hasPlayedThisPageLoad = true
         fadeTimer = window.setTimeout(() => {
           setLeaving(true)
+          document.body.classList.remove('vc-intro-active')
           fadeTimer = window.setTimeout(() => {
             setVisible(false)
             document.body.style.overflow = ''
@@ -60,12 +62,14 @@ export default function IntroOverlay() {
       window.cancelAnimationFrame(rafId)
       window.clearTimeout(fadeTimer)
       document.body.style.overflow = ''
+      document.body.classList.remove('vc-intro-active')
     }
   }, [visible])
 
   const skip = () => {
     hasPlayedThisPageLoad = true
     setLeaving(true)
+    document.body.classList.remove('vc-intro-active')
     window.setTimeout(() => {
       setVisible(false)
       document.body.style.overflow = ''

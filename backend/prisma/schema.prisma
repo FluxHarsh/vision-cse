@@ -36,10 +36,16 @@ model User {
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(3)
 
-  sessions        Session[]
-  createdContests Contest[]
-  createdProblems Problem[]
-  registrations   ContestRegistration[]
+  sessions           Session[]
+  createdContests    Contest[]
+  createdProblems    Problem[]
+  registrations      ContestRegistration[]
+  submissions        Submission[]
+  contestBestResults ContestBestResult[]
+  virtualSessions    VirtualSession[]
+  createdAssessments Assessment[]
+  assessmentAttempts AssessmentAttempt[]
+  integrityEvents    IntegrityEvent[]
 
   @@map("users")
 }
@@ -87,19 +93,25 @@ model Contest {
   /// null = registration closes when the contest starts.
   registrationClosesAt DateTime? @map("registration_closes_at") @db.Timestamptz(3)
 
-  /// Scoring (decision D23). The maths is implemented in Task 10; the settings live here.
+  /// Scoring (decision D23).
   penaltyPerWrongMinutes Int     @default(10) @map("penalty_per_wrong_minutes")
   partialScoring         Boolean @default(false) @map("partial_scoring")
   virtualEnabled         Boolean @default(false) @map("virtual_enabled")
+  /// Optional leaderboard freeze window before endsAt (0 = no freeze).
+  freezeMinutesBeforeEnd Int     @default(0) @map("freeze_minutes_before_end")
 
   createdById String    @map("created_by_id") @db.Uuid
   publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  createdBy     User                  @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  problems      ContestProblem[]
-  registrations ContestRegistration[]
+  createdBy       User                  @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  problems        ContestProblem[]
+  registrations   ContestRegistration[]
+  submissions     Submission[]
+  bestResults     ContestBestResult[]
+  virtualSessions VirtualSession[]
+  integrityEvents IntegrityEvent[]
 
   @@index([status, startsAt])
   @@map("contests")
@@ -129,6 +141,13 @@ enum ProblemStatus {
   @@map("problem_status")
 }
 
+enum ProblemType {
+  STDIN_STDOUT
+  FUNCTION
+
+  @@map("problem_type")
+}
+
 enum TestCaseKind {
   /// Shown to students on the problem page.
   SAMPLE
@@ -156,6 +175,9 @@ model Problem {
   outputFormat     String        @default("") @map("output_format")
   constraints      String        @default("")
   difficulty       Difficulty    @default(MEDIUM)
+  problemType      ProblemType   @default(STDIN_STDOUT) @map("problem_type")
+  /// Function signature for FUNCTION problems (name, params, returnType, options). Null for STDIN_STDOUT.
+  signature        Json?
   timeLimitMs      Int           @default(1000) @map("time_limit_ms")
   memoryLimitMb    Int           @default(256) @map("memory_limit_mb")
   allowedLanguages Language[]    @map("allowed_languages")
@@ -165,9 +187,11 @@ model Problem {
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  createdBy User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  testCases ProblemTestCase[]
-  contests  ContestProblem[]
+  createdBy          User                @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  testCases          ProblemTestCase[]
+  contests           ContestProblem[]
+  submissions        Submission[]
+  contestBestResults ContestBestResult[]
 
   @@index([status, createdAt])
   @@map("problems")
@@ -187,7 +211,8 @@ model ProblemTestCase {
   status          TestCaseStatus @default(PENDING)
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  problem     Problem                @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  testResults SubmissionTestResult[]
 
   @@index([problemId, position])
   @@map("problem_test_cases")
@@ -225,4 +250,287 @@ model ContestRegistration {
   @@id([contestId, userId])
   @@index([userId])
   @@map("contest_registrations")
+}
+
+// ---- Tasks 8 & 9: Submissions & Judging ---------------------------------------------------------
+
+enum SubmissionStatus {
+  QUEUED
+  RUNNING
+  JUDGED
+  INFRA_FAILURE
+
+  @@map("submission_status")
+}
+
+enum Verdict {
+  ACCEPTED
+  WRONG_ANSWER
+  TIME_LIMIT_EXCEEDED
+  MEMORY_LIMIT_EXCEEDED
+  RUNTIME_ERROR
+  COMPILATION_ERROR
+
+  @@map("verdict")
+}
+
+model Submission {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String           @map("user_id") @db.Uuid
+  contestId        String           @map("contest_id") @db.Uuid
+  problemId        String           @map("problem_id") @db.Uuid
+  /// Non-null when submitted inside a virtual contest replay (never affects official leaderboard).
+  virtualSessionId String?          @map("virtual_session_id") @db.Uuid
+  language         Language
+  sourceCode       String           @map("source_code")
+  status           SubmissionStatus @default(QUEUED)
+  verdict          Verdict?
+  score            Int              @default(0)
+  maxScore         Int              @default(0) @map("max_score")
+  passedTests      Int              @default(0) @map("passed_tests")
+  totalTests       Int              @default(0) @map("total_tests")
+  executionTimeMs  Int?             @map("execution_time_ms")
+  memoryUsedKb     Int?             @map("memory_used_kb")
+  compileOutput    String?          @map("compile_output")
+  errorMessage     String?          @map("error_message")
+  attemptCount     Int              @default(0) @map("attempt_count")
+  /// Set when accepted for judging — the official submission timestamp even if judging lags.
+  submittedAt      DateTime         @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  dispatchedAt     DateTime?        @map("dispatched_at") @db.Timestamptz(3)
+  judgedAt         DateTime?        @map("judged_at") @db.Timestamptz(3)
+
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contest        Contest                @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  problem        Problem                @relation(fields: [problemId], references: [id], onDelete: Restrict)
+  virtualSession VirtualSession?        @relation(fields: [virtualSessionId], references: [id], onDelete: SetNull)
+  testResults    SubmissionTestResult[]
+
+  @@index([contestId, userId, submittedAt])
+  @@index([contestId, problemId])
+  @@index([status, dispatchedAt])
+  @@index([virtualSessionId])
+  @@map("submissions")
+}
+
+model SubmissionTestResult {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId    String       @map("submission_id") @db.Uuid
+  testCaseId      String       @map("test_case_id") @db.Uuid
+  position        Int
+  kind            TestCaseKind
+  weight          Int          @default(1)
+  judge0Token     String?      @unique @map("judge0_token")
+  verdict         Verdict?
+  timeMs          Int?         @map("time_ms")
+  memoryKb        Int?         @map("memory_kb")
+  stderr          String?
+  compileOutput   String?      @map("compile_output")
+  judge0StatusId  Int?         @map("judge0_status_id")
+  finishedAt      DateTime?    @map("finished_at") @db.Timestamptz(3)
+
+  submission Submission      @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  testCase   ProblemTestCase @relation(fields: [testCaseId], references: [id], onDelete: Restrict)
+
+  @@unique([submissionId, testCaseId])
+  @@index([submissionId])
+  @@map("submission_test_results")
+}
+
+// ---- Task 10: Scoring & Leaderboard (Postgres = source of truth) --------------------------------
+
+model ContestBestResult {
+  contestId          String    @map("contest_id") @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  problemId          String    @map("problem_id") @db.Uuid
+  bestScore          Int       @default(0) @map("best_score")
+  solved             Boolean   @default(false)
+  wrongAttempts      Int       @default(0) @map("wrong_attempts")
+  /// Minutes from contest start to the first ACCEPTED submission (null if not yet solved).
+  solveTimeMinutes   Int?      @map("solve_time_minutes")
+  penaltyMinutes     Int       @default(0) @map("penalty_minutes")
+  firstAcceptedAt    DateTime? @map("first_accepted_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Restrict)
+
+  @@id([contestId, userId, problemId])
+  @@index([contestId, userId])
+  @@map("contest_best_results")
+}
+
+// ---- Task 14: Virtual Contests ------------------------------------------------------------------
+
+model VirtualSession {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contestId String   @map("contest_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  startedAt DateTime @default(now()) @map("started_at") @db.Timestamptz(3)
+  endsAt    DateTime @map("ends_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  contest     Contest      @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@index([contestId, userId])
+  @@map("virtual_sessions")
+}
+
+// ---- Tasks 12 & 13: MCQ Assessments -------------------------------------------------------------
+
+enum AssessmentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+
+  @@map("assessment_status")
+}
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+
+  @@map("question_type")
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+
+  @@map("attempt_status")
+}
+
+model Assessment {
+  id                    String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title                 String
+  description           String           @default("")
+  status                AssessmentStatus @default(DRAFT)
+  startsAt              DateTime         @map("starts_at") @db.Timestamptz(3)
+  endsAt                DateTime         @map("ends_at") @db.Timestamptz(3)
+  durationMinutes       Int              @map("duration_minutes")
+  shuffleQuestions      Boolean          @default(true) @map("shuffle_questions")
+  shuffleOptions        Boolean          @default(true) @map("shuffle_options")
+  showResultImmediately Boolean          @default(false) @map("show_result_immediately")
+  createdById           String           @map("created_by_id") @db.Uuid
+  publishedAt           DateTime?        @map("published_at") @db.Timestamptz(3)
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy       User                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  questions       AssessmentQuestion[]
+  attempts        AssessmentAttempt[]
+  integrityEvents IntegrityEvent[]
+
+  @@index([status, startsAt])
+  @@map("assessments")
+}
+
+model AssessmentQuestion {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assessmentId  String       @map("assessment_id") @db.Uuid
+  position      Int
+  prompt        String
+  type          QuestionType @default(SINGLE_CHOICE)
+  marks         Float        @default(1)
+  negativeMarks Float        @default(0) @map("negative_marks")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  assessment Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  options    AssessmentOption[]
+  answers    AssessmentAnswer[]
+
+  @@index([assessmentId, position])
+  @@map("assessment_questions")
+}
+
+model AssessmentOption {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  questionId String  @map("question_id") @db.Uuid
+  position   Int
+  text       String
+  isCorrect  Boolean @default(false) @map("is_correct")
+
+  question AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, position])
+  @@map("assessment_options")
+}
+
+model AssessmentAttempt {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assessmentId  String        @map("assessment_id") @db.Uuid
+  userId        String        @map("user_id") @db.Uuid
+  status        AttemptStatus @default(IN_PROGRESS)
+  /// Seed used to deterministically shuffle questions & options across refreshes.
+  shuffleSeed   String        @map("shuffle_seed")
+  startedAt     DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  deadlineAt    DateTime      @map("deadline_at") @db.Timestamptz(3)
+  submittedAt   DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  score         Float?
+  maxScore      Float?        @map("max_score")
+  correctCount  Int?          @map("correct_count")
+  wrongCount    Int?          @map("wrong_count")
+  skippedCount  Int?          @map("skipped_count")
+
+  assessment      Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers         AssessmentAnswer[]
+  integrityEvents IntegrityEvent[]
+
+  @@unique([assessmentId, userId])
+  @@index([userId])
+  @@map("assessment_attempts")
+}
+
+model AssessmentAnswer {
+  attemptId         String   @map("attempt_id") @db.Uuid
+  questionId        String   @map("question_id") @db.Uuid
+  selectedOptionIds String[] @map("selected_option_ids") @db.Uuid
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  attempt  AssessmentAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([attemptId, questionId])
+  @@map("assessment_answers")
+}
+
+// ---- Task 15: Integrity Events (anti-cheat records) ---------------------------------------------
+
+enum IntegrityEventType {
+  TAB_SWITCH
+  WINDOW_BLUR
+  FULLSCREEN_EXIT
+  COPY_ATTEMPT
+  PASTE_ATTEMPT
+  RIGHT_CLICK
+  DEVTOOLS_OPEN
+  OTHER
+
+  @@map("integrity_event_type")
+}
+
+model IntegrityEvent {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String             @map("user_id") @db.Uuid
+  contestId    String?            @map("contest_id") @db.Uuid
+  assessmentId String?            @map("assessment_id") @db.Uuid
+  attemptId    String?            @map("attempt_id") @db.Uuid
+  type         IntegrityEventType
+  metadata     Json?
+  recordedAt   DateTime           @default(now()) @map("recorded_at") @db.Timestamptz(3)
+
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contest    Contest?           @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  assessment Assessment?        @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  attempt    AssessmentAttempt? @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([contestId, userId, recordedAt])
+  @@index([assessmentId, userId, recordedAt])
+  @@index([attemptId, recordedAt])
+  @@map("integrity_events")
 }

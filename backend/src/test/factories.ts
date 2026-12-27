@@ -50,7 +50,10 @@ export async function makeContest(
   });
 }
 
-export async function makeProblem(createdById: string, overrides: Partial<Omit<Problem, "id">> = {}): Promise<Problem> {
+export async function makeProblem(
+  createdById: string,
+  overrides: Partial<Omit<Problem, "id" | "signature">> = {},
+): Promise<Problem> {
   return prisma.problem.create({
     data: {
       title: `Test problem ${randomUUID().slice(0, 8)}`,
@@ -63,7 +66,10 @@ export async function makeProblem(createdById: string, overrides: Partial<Omit<P
 }
 
 /** A PUBLISHED problem inserted directly (no test data), enough for tests about contests. */
-export async function makePublishedProblem(createdById: string, overrides: Partial<Omit<Problem, "id">> = {}): Promise<Problem> {
+export async function makePublishedProblem(
+  createdById: string,
+  overrides: Partial<Omit<Problem, "id" | "signature">> = {},
+): Promise<Problem> {
   return makeProblem(createdById, { status: "PUBLISHED", publishedAt: new Date(), ...overrides });
 }
 

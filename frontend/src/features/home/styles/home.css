@@ -283,9 +283,13 @@
   top: var(--vc-nav-h);
   inset-inline: 0;
   z-index: 88;
+  max-height: calc(100dvh - var(--vc-nav-h));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 16px 20px 24px;
   background: rgba(3, 5, 3, 0.98);
   backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--vc-line);
   flex-direction: column;
   gap: 8px;
@@ -811,6 +815,13 @@
 /* =========================================================================
    STARTUP LOADING PANEL (Blurred live website backdrop + smooth fade out)
    ========================================================================= */
+.vc-site > :not(.vc-intro) {
+  transition: filter 0.52s ease;
+}
+body.vc-intro-active .vc-site > :not(.vc-intro) {
+  filter: blur(18px);
+}
+
 .vc-intro {
   position: fixed;
   inset: 0;
@@ -818,9 +829,9 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  background: rgba(3, 5, 3, 0.54);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(3, 5, 3, 0.72);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
   opacity: 1;
   transition: opacity 0.52s ease, backdrop-filter 0.52s ease, -webkit-backdrop-filter 0.52s ease;
 }
@@ -1080,13 +1091,118 @@
   .vc-menu-toggle { display: inline-flex; }
   .vc-stats-strip, .vc-pipeline-grid, .vc-team-grid, .vc-gallery-grid, .vc-objectives-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vc-about-grid, .vc-contact-grid, .vc-verticals-grid, .vc-events-grid, .vc-arena-grid, .vc-portal-grid, .vc-footer-top { grid-template-columns: 1fr; }
+  .vc-hero-visual { width: min(124vw, 820px); }
   .vc-wordmark-wrap { margin-top: clamp(90px, 18vh, 180px); }
 }
 @media (max-width: 560px) {
+  .vc-site { --vc-nav-h: 64px; }
   .vc-container, .vc-nav-inner { width: min(100% - 28px, var(--vc-max-w)); }
   .vc-nav-cta { display: none; }
-  .vc-hero-cta .vc-btn { width: 100%; }
+  .vc-brand-logo { width: 26px; height: 26px; }
+  .vc-brand-word { font-size: 0.9rem; letter-spacing: 0.14em; }
+
+  /* Hero scaled for portrait phones */
+  .vc-hero {
+    padding: calc(var(--vc-nav-h) + 18px) 16px 22px;
+    justify-content: space-between;
+  }
+  .vc-hero-visual {
+    width: min(155vw, 620px);
+    top: 52%;
+  }
+  .vc-hero-headline { font-size: clamp(2.05rem, 9.5vw, 2.7rem); line-height: 1.05; }
+  .vc-hero-sub { font-size: 0.84rem; line-height: 1.55; margin-top: 10px; }
+  .vc-hero-cta { margin-top: 16px; width: 100%; }
+  .vc-hero-cta .vc-btn { width: 100%; justify-content: center; min-height: 46px; }
+  .vc-wordmark-wrap { margin-top: clamp(104px, 15vh, 160px); }
+  .vc-wordmark {
+    font-size: clamp(3.3rem, 19.2vw, 5.8rem);
+    padding-left: 0;
+    transform: none;
+  }
   .vc-cse-chip { display: none; }
+  .vc-scroll-cue { margin-top: 12px; }
+
+  /* Sections & typography */
+  .vc-section { padding: 54px 0; }
+  .vc-section-head { align-items: flex-start; gap: 16px; margin-bottom: 26px; }
+  .vc-title { font-size: clamp(1.7rem, 7.6vw, 2.25rem); }
+  .vc-sub { font-size: 0.86rem; }
+
+  /* Cards tighter padding so content breathes cleanly */
+  .vc-about-card,
+  .vc-vertical-card,
+  .vc-event-card,
+  .vc-arena-main,
+  .vc-arena-board,
+  .vc-portal-card,
+  .vc-team-card,
+  .vc-step-card,
+  .vc-contact-info,
+  .vc-contact-form,
+  .vc-objectives-card,
+  .vc-whatsapp-card {
+    padding: 20px 18px;
+  }
+  .vc-cli-body { padding: 14px; }
+  .vc-cli-output { min-height: 150px; max-height: 210px; font-size: 0.72rem; }
+  .vc-cli-chip { padding: 6px 11px; font-size: 0.68rem; }
+
+  /* Events footer buttons stack full-width nicely */
+  .vc-event-footer { flex-direction: column; align-items: stretch; gap: 10px; }
+  .vc-event-footer > div { width: 100%; display: grid !important; grid-template-columns: 1fr; }
+  .vc-event-footer .vc-btn { width: 100%; justify-content: center; min-height: 44px; }
+
+  /* Filter tabs horizontal scroll strip */
+  .vc-filter-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+    margin-bottom: 20px;
+  }
+  .vc-filter-bar::-webkit-scrollbar { display: none; }
+  .vc-filter-btn { white-space: nowrap; flex-shrink: 0; padding: 8px 14px; font-size: 0.75rem; }
+
+  /* Arena leaderboard row fits 360px cleanly */
+  .vc-lb-row {
+    grid-template-columns: 32px minmax(0, 1fr) auto auto;
+    gap: 8px;
+    padding: 9px 10px;
+    font-size: 0.7rem;
+  }
+  .vc-lb-row .handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* FAQ & Contact */
+  .vc-faq-trigger { padding: 16px 18px; font-size: 0.9rem; gap: 12px; }
+  .vc-faq-body p { padding: 0 18px 16px; font-size: 0.83rem; }
+  .vc-contact-row { flex-wrap: wrap; padding: 14px; gap: 12px; }
+  .vc-copy-btn { margin-left: 0; }
+  .vc-status-card { padding: 28px 18px; margin-bottom: 32px; }
+  .vc-notify-form .vc-btn { width: 100%; justify-content: center; }
+
+  /* Prevent iOS Safari auto-zoom on form field focus */
+  .vc-field input,
+  .vc-field select,
+  .vc-field textarea,
+  .vc-cli-input-row input,
+  .vc-notify-form input {
+    font-size: 16px;
+  }
+
+  /* Grids & modals */
   .vc-stats-strip, .vc-pipeline-grid, .vc-team-grid, .vc-gallery-grid, .vc-ev-gal-grid, .vc-arena-features, .vc-form-row-2, .vc-social-grid, .vc-objectives-grid { grid-template-columns: 1fr; }
-  .vc-section { padding: 62px 0; }
+  .vc-gallery-caption { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .vc-modal-backdrop, .vc-lightbox { padding: 12px; }
+  .vc-modal-body { padding: 20px 18px; }
+  .vc-lb-bar { flex-direction: column; align-items: stretch; }
+  .vc-lb-bar > div:last-child { justify-content: space-between; }
+  .vc-lb-bar .vc-btn { flex: 1; justify-content: center; }
+  .vc-toast { left: 14px; right: 14px; bottom: 14px; text-align: center; }
+  .vc-footer { padding: 38px 0 22px; }
+  .vc-footer-top { gap: 26px; padding-bottom: 24px; }
+  .vc-footer-bottom { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .vc-subpage-main { padding: calc(var(--vc-nav-h) + 26px) 0 64px; }
+  .vc-portal-card .vc-btn { width: 100%; justify-content: center; }
 }

@@ -168,8 +168,36 @@
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 560px) {
   .vc-pl-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .vc-pl-kpi {
+    padding: 18px 14px;
+    border-radius: 16px;
+  }
+  .vc-pl-kpi strong {
+    font-size: clamp(1.55rem, 7vw, 2.05rem);
+  }
+  .vc-pl-kpi b {
+    font-size: 0.8rem;
+  }
+  .vc-pl-kpi small {
+    font-size: 0.62rem;
+    word-break: break-word;
+  }
+  .vc-pl-companies {
+    padding: 18px 14px;
+  }
+  .vc-pl-company {
+    padding: 7px 12px;
+    font-size: 0.78rem;
+  }
+  .vc-pl-spot {
+    padding: 18px 16px;
+  }
+  .vc-past-events-grid {
     grid-template-columns: 1fr;
   }
 }

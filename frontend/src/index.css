@@ -42,7 +42,7 @@ body {
   min-height: 100vh;
   background: #050805;
 }
-body::before {
+body:has(.recruitment-app)::before {
   content: "";
   position: fixed;
   inset: -4%;

@@ -376,12 +376,56 @@
 }
 
 @media (max-width: 560px) {
+  .vc-portal-wrap,
+  .vc-auth-wrap {
+    width: min(100% - 24px, 1120px);
+  }
+  .vc-portal-hero {
+    padding: 18px 16px;
+  }
+  .vc-portal-hero > div:last-child {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+  }
+  .vc-portal-hero .vc-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .vc-portal-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .vc-portal-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .vc-portal-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
   .vc-pass-grid {
     grid-template-columns: 1fr;
   }
-
+  .vc-pass-card,
+  .vc-portal-item {
+    padding: 18px 16px;
+  }
   .vc-pass-qr-row {
+    flex-direction: column;
     justify-content: center;
     text-align: center;
+  }
+  .vc-pass-qr-info a {
+    margin-inline: auto;
+  }
+  .vc-star-grid {
+    grid-template-columns: 1fr;
+  }
+  .vc-star-btn {
+    width: 38px;
+    height: 38px;
   }
 }

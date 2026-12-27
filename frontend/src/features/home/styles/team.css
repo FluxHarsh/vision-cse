@@ -96,3 +96,17 @@
   line-height: 1.55;
   color: var(--vc-muted);
 }
+
+@media (max-width: 560px) {
+  .vc-team-section + .vc-team-section {
+    margin-top: 34px;
+  }
+  .vc-team-section-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .vc-team-pill {
+    flex-wrap: wrap;
+    text-align: center;
+  }
+}
