@@ -177,6 +177,10 @@ export default function EventsEmailsPage() {
                 </span>
               </div>
               <div className="vc-ea-small vc-ea-muted">From: <code>{status.mail_from}</code></div>
+              <div className="vc-ea-small vc-ea-muted">No-Reply (OTP &amp; Certificates): <code>{status.mail_noreply_from}</code></div>
+              {status.mail_reply_to && (
+                <div className="vc-ea-small vc-ea-muted">Reply-To Inbox: <code>{status.mail_reply_to}</code></div>
+              )}
             </div>
             <div style={{ minWidth: 210, display: 'grid', gap: 4 }}>
               <div className="vc-ea-row vc-ea-small" style={{ justifyContent: 'space-between' }}>

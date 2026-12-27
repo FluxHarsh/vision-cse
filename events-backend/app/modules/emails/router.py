@@ -41,6 +41,7 @@ class MailerStatusOut(BaseModel):
     provider: str
     resend_configured: bool
     mail_from: str
+    mail_noreply_from: str
     mail_reply_to: str | None
     test_override_active: bool
     test_override_to: str | None
@@ -432,7 +433,7 @@ def public_submit_contact(
     recent.append(now)
     _contact_hits[ip] = recent
 
-    inbox = settings.mail_reply_to.strip() or "manit.visioncse@gmail.com"
+    inbox = settings.mail_reply_to.strip() or "event@visioncse.in"
     sender_name = body.name.strip()
     sender_email = str(body.email).strip().lower()
     topic = body.topic.strip()

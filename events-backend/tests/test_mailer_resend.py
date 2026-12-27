@@ -141,3 +141,42 @@ def test_resend_error_handling_and_email_endpoints(monkeypatch):
     finally:
         app.dependency_overrides.clear()
         client.close()
+
+
+def test_noreply_sender_routing_for_otp_and_certificates(monkeypatch):
+    client, TestingSession = _make_client_and_session()
+    try:
+        monkeypatch.setattr(settings, "mail_provider", "auto")
+        monkeypatch.setattr(settings, "resend_api_key", "re_test_key_123")
+        monkeypatch.setattr(settings, "mail_from", "Vision CSE Events <event@visioncse.in>")
+        monkeypatch.setattr(settings, "mail_noreply_from", "Vision CSE <noreply@visioncse.in>")
+        monkeypatch.setattr(settings, "mail_reply_to", "event@visioncse.in")
+        monkeypatch.setattr(settings, "mail_test_override_to", "")
+
+        fake_resp = MagicMock()
+        fake_resp.status_code = 200
+        fake_resp.json.return_value = {"id": "email_456"}
+
+        with patch("app.services.mailer.httpx.post", return_value=fake_resp) as mock_post:
+            with TestingSession() as db:
+                send_email(db, recipient_email="231112001@stu.manit.ac.in", subject="OTP", body_text="Code: 123456", email_type="manit_email_verification")
+                send_email(db, recipient_email="a@example.com", subject="Cert", body_text="Here is your certificate", email_type="certificate_ready")
+                send_email(db, recipient_email="b@example.com", subject="Reset", body_text="Reset link", email_type="password_reset")
+                send_email(db, recipient_email="c@example.com", subject="Update", body_text="Event reminder", email_type="event_broadcast")
+
+            payloads = [c.kwargs["json"] for c in mock_post.call_args_list]
+            assert payloads[0]["from"] == "Vision CSE <noreply@visioncse.in>"
+            assert payloads[1]["from"] == "Vision CSE <noreply@visioncse.in>"
+            assert payloads[2]["from"] == "Vision CSE <noreply@visioncse.in>"
+            assert payloads[3]["from"] == "Vision CSE Events <event@visioncse.in>"
+            assert all(p["reply_to"] == "event@visioncse.in" for p in payloads)
+
+        # Sandbox fallback keeps onboarding@resend.dev if domain isn't switched yet
+        monkeypatch.setattr(settings, "mail_from", "Vision CSE Events <onboarding@resend.dev>")
+        with patch("app.services.mailer.httpx.post", return_value=fake_resp) as mock_post:
+            with TestingSession() as db:
+                send_email(db, recipient_email="231112001@stu.manit.ac.in", subject="OTP", body_text="Code: 123456", email_type="manit_email_verification")
+            assert mock_post.call_args.kwargs["json"]["from"] == "Vision CSE Events <onboarding@resend.dev>"
+    finally:
+        app.dependency_overrides.clear()
+        client.close()

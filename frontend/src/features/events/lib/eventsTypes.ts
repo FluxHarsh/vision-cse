@@ -351,6 +351,7 @@ export interface MailerStatus {
   provider: string
   resend_configured: boolean
   mail_from: string
+  mail_noreply_from: string
   mail_reply_to: string | null
   test_override_active: boolean
   test_override_to: string | null

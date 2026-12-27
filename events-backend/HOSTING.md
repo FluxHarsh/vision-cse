@@ -33,8 +33,9 @@ ENABLE_DOCS=false
 # Resend (after verifying your custom domain SPF/DKIM/DMARC records in Resend)
 MAIL_PROVIDER=resend
 RESEND_API_KEY=re_xxxxxxxxx
-MAIL_FROM=Vision CSE Events <events@yourdomain.in>
-MAIL_REPLY_TO=club@yourdomain.in
+MAIL_FROM=Vision CSE Events <event@visioncse.in>
+MAIL_NOREPLY_FROM=Vision CSE <noreply@visioncse.in>
+MAIL_REPLY_TO=event@visioncse.in
 MAIL_TEST_OVERRIDE_TO=
 MAIL_DAILY_SOFT_LIMIT=100
 ```
