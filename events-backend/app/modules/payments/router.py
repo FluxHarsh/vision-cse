@@ -223,7 +223,7 @@ def reject_payment(
             f"Hi {reg.full_name},\n\n"
             f"Your payment screenshot for {ev.title if ev else 'Vision CSE Event'} could not be approved.\n"
             f"Reason: {pay.rejection_reason}\n\n"
-            f"You can re-upload a clear screenshot at {settings.frontend_base_url}/status"
+            f"You can re-upload a clear screenshot at {settings.frontend_base_url.rstrip('/')}/status?code={reg.registration_code}&email={reg.email}"
         ),
         email_type="payment_rejected",
         event_id=pay.event_id,

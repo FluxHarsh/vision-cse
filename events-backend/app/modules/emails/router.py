@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import desc, select
+from sqlalchemy import desc, or_, select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import AuthenticatedPrincipal, require_admin, require_staff, require_user
@@ -311,7 +311,7 @@ def user_announcements(
     event_ids = list(
         db.scalars(
             select(Registration.event_id).where(
-                Registration.user_id == user.id,
+                or_(Registration.user_id == user.id, Registration.email == user.email.lower()),
                 Registration.status == "confirmed",
             )
         ).all()

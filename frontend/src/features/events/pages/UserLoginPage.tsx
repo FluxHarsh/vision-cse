@@ -180,8 +180,9 @@ export default function UserLoginPage() {
             )}
 
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: '0.8rem', color: 'var(--vc-muted)' }}>
+              <Link to="/status" style={{ color: 'var(--vc-accent)' }}>Check Payment Status →</Link>
               <Link to="/events/register" style={{ color: 'var(--vc-accent)' }}>Register for Event →</Link>
-              <Link to="/">← Back to Home</Link>
+              <Link to="/">← Home</Link>
             </div>
           </div>
         </div>

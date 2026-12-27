@@ -12,6 +12,8 @@ interface FormState {
   description: string
   venue: string
   event_date: string
+  event_start_date: string
+  event_end_date: string
   event_time: string
   reg_open_at: string
   reg_close_at: string
@@ -34,12 +36,99 @@ interface FormState {
   allow_payment_resubmit: boolean
 }
 
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTH_LOOKUP: Record<string, number> = {
+  jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3,
+  may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7,
+  sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
+}
+
+function toIsoDate(y: number, mIdx: number, d: number): string {
+  const dt = new Date(Date.UTC(y, mIdx, d))
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mIdx || dt.getUTCDate() !== d) return ''
+  return `${y}-${String(mIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}
+
+function parseIsoParts(iso: string): { y: number; m: number; d: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim())
+  if (!match) return null
+  return { y: Number(match[1]), m: Number(match[2]) - 1, d: Number(match[3]) }
+}
+
+function formatEventDateRange(startIso: string, endIso: string): string {
+  const s = parseIsoParts(startIso)
+  if (!s) return ''
+  const e = endIso ? parseIsoParts(endIso) : null
+  if (!e || startIso === endIso) {
+    return `${s.d} ${MONTHS_SHORT[s.m]} ${s.y}`
+  }
+  if (s.y === e.y && s.m === e.m) {
+    return `${s.d}–${e.d} ${MONTHS_SHORT[s.m]} ${s.y}`
+  }
+  if (s.y === e.y) {
+    return `${s.d} ${MONTHS_SHORT[s.m]} – ${e.d} ${MONTHS_SHORT[e.m]} ${s.y}`
+  }
+  return `${s.d} ${MONTHS_SHORT[s.m]} ${s.y} – ${e.d} ${MONTHS_SHORT[e.m]} ${e.y}`
+}
+
+function getDayCount(startIso: string, endIso: string): number {
+  const s = parseIsoParts(startIso)
+  if (!s) return 0
+  const e = endIso ? parseIsoParts(endIso) : s
+  if (!e) return 1
+  const diff = Math.round(
+    (Date.UTC(e.y, e.m, e.d) - Date.UTC(s.y, s.m, s.d)) / 86400000,
+  )
+  return diff >= 0 ? diff + 1 : 0
+}
+
+function parseEventDateRange(raw: string): { start: string; end: string } {
+  const val = raw.trim()
+  if (!val) return { start: '', end: '' }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(val)) return { start: val, end: '' }
+  const isoRange = /^(\d{4}-\d{2}-\d{2})\s*(?:to|–|-)\s*(\d{4}-\d{2}-\d{2})$/i.exec(val)
+  if (isoRange) return { start: isoRange[1], end: isoRange[2] }
+
+  // Same month/year: "30–31 Jan 2027"
+  const sameMon = /^(\d{1,2})\s*[–-]\s*(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/.exec(val)
+  if (sameMon) {
+    const m = MONTH_LOOKUP[sameMon[3].toLowerCase()]
+    if (m !== undefined) {
+      return {
+        start: toIsoDate(Number(sameMon[4]), m, Number(sameMon[1])),
+        end: toIsoDate(Number(sameMon[4]), m, Number(sameMon[2])),
+      }
+    }
+  }
+  // Cross month same year: "30 Jan – 1 Feb 2027"
+  const crossMon = /^(\d{1,2})\s+([A-Za-z]+)\s*[–-]\s*(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/.exec(val)
+  if (crossMon) {
+    const m1 = MONTH_LOOKUP[crossMon[2].toLowerCase()]
+    const m2 = MONTH_LOOKUP[crossMon[4].toLowerCase()]
+    if (m1 !== undefined && m2 !== undefined) {
+      return {
+        start: toIsoDate(Number(crossMon[5]), m1, Number(crossMon[1])),
+        end: toIsoDate(Number(crossMon[5]), m2, Number(crossMon[3])),
+      }
+    }
+  }
+  // Single human date: "30 Jan 2027" or "30 January, 2027"
+  const single = /^(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/.exec(val)
+  if (single) {
+    const m = MONTH_LOOKUP[single[2].toLowerCase()]
+    if (m !== undefined) return { start: toIsoDate(Number(single[3]), m, Number(single[1])), end: '' }
+  }
+  return { start: '', end: '' }
+}
+
 const EMPTY_FORM: FormState = {
   title: '',
   summary: '',
   description: '',
   venue: 'Auditorium, MANIT Bhopal',
   event_date: '',
+  event_start_date: '',
+  event_end_date: '',
   event_time: '',
   reg_open_at: '',
   reg_close_at: '',
@@ -63,12 +152,15 @@ const EMPTY_FORM: FormState = {
 }
 
 function toForm(e: EventRecord): FormState {
+  const parsed = parseEventDateRange(e.event_date)
   return {
     title: e.title,
     summary: e.summary,
     description: e.description,
     venue: e.venue,
     event_date: e.event_date,
+    event_start_date: parsed.start,
+    event_end_date: parsed.end,
     event_time: e.event_time,
     reg_open_at: e.reg_open_at,
     reg_close_at: e.reg_close_at,
@@ -172,6 +264,13 @@ export default function EventsManagePage() {
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault()
+    if (form.event_start_date && form.event_end_date && form.event_end_date < form.event_start_date) {
+      notify('End date cannot be earlier than start date.', 'warn')
+      return
+    }
+    const formattedDate = form.event_start_date
+      ? formatEventDateRange(form.event_start_date, form.event_end_date)
+      : form.event_date.trim()
     setSaving(true)
     try {
       const payload = {
@@ -179,7 +278,7 @@ export default function EventsManagePage() {
         summary: form.summary,
         description: form.description,
         venue: form.venue,
-        event_date: form.event_date,
+        event_date: formattedDate,
         event_time: form.event_time,
         reg_open_at: form.reg_open_at,
         reg_close_at: form.reg_close_at,
@@ -269,8 +368,50 @@ export default function EventsManagePage() {
                 <input value={form.venue} onChange={(e) => setForm({ ...form, venue: e.target.value })} />
               </div>
               <div className="vc-ea-field">
-                <label>Event Date</label>
-                <input type="date" value={form.event_date} onChange={(e) => setForm({ ...form, event_date: e.target.value })} />
+                <label>Event Date (From)</label>
+                <input
+                  type="date"
+                  value={form.event_start_date}
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker?.()
+                    } catch {
+                      // ignore browsers blocking programmatic picker
+                    }
+                  }}
+                  onChange={(e) => {
+                    const nextStart = e.target.value
+                    setForm((prev) => ({
+                      ...prev,
+                      event_start_date: nextStart,
+                      event_end_date: prev.event_end_date && prev.event_end_date < nextStart ? nextStart : prev.event_end_date,
+                    }))
+                  }}
+                />
+              </div>
+              <div className="vc-ea-field">
+                <label>Event Date (To — optional for 1-day)</label>
+                <input
+                  type="date"
+                  min={form.event_start_date || undefined}
+                  value={form.event_end_date}
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker?.()
+                    } catch {
+                      // ignore browsers blocking programmatic picker
+                    }
+                  }}
+                  onChange={(e) => setForm({ ...form, event_end_date: e.target.value })}
+                />
+                {form.event_start_date && (
+                  <span className="vc-ea-small vc-ea-muted">
+                    Shown as: <strong>{formatEventDateRange(form.event_start_date, form.event_end_date)}</strong>
+                    {getDayCount(form.event_start_date, form.event_end_date) > 1
+                      ? ` (${getDayCount(form.event_start_date, form.event_end_date)} days)`
+                      : ' (1 day)'}
+                  </span>
+                )}
               </div>
               <div className="vc-ea-field">
                 <label>Event Time</label>
@@ -288,11 +429,34 @@ export default function EventsManagePage() {
               </div>
               <div className="vc-ea-field">
                 <label>Registration Open Date</label>
-                <input type="date" value={form.reg_open_at} onChange={(e) => setForm({ ...form, reg_open_at: e.target.value })} />
+                <input
+                  type="date"
+                  value={form.reg_open_at}
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker?.()
+                    } catch {
+                      // ignore browsers blocking programmatic picker
+                    }
+                  }}
+                  onChange={(e) => setForm({ ...form, reg_open_at: e.target.value })}
+                />
               </div>
               <div className="vc-ea-field">
                 <label>Registration Close Date</label>
-                <input type="date" value={form.reg_close_at} onChange={(e) => setForm({ ...form, reg_close_at: e.target.value })} />
+                <input
+                  type="date"
+                  min={form.reg_open_at || undefined}
+                  value={form.reg_close_at}
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker?.()
+                    } catch {
+                      // ignore browsers blocking programmatic picker
+                    }
+                  }}
+                  onChange={(e) => setForm({ ...form, reg_close_at: e.target.value })}
+                />
               </div>
               <div className="vc-ea-field">
                 <label>Max Capacity</label>
