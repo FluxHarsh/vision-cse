@@ -151,6 +151,39 @@
   color: var(--vc-muted);
 }
 
+.vc-pl-spot-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.vc-pl-spot-list li {
+  position: relative;
+  padding-left: 14px;
+  font-size: 0.83rem;
+  line-height: 1.55;
+  color: var(--vc-muted);
+}
+
+.vc-pl-spot-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--vc-accent);
+  opacity: 0.85;
+}
+
+.vc-pl-spot-list li strong {
+  color: var(--vc-text-pure);
+  font-weight: 600;
+}
+
 /* Past event cards compact strip above gallery photos */
 .vc-past-events-grid {
   display: grid;

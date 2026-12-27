@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { RECRUITMENT_OPEN } from '../config/siteConfig'
 import HomePage from '../features/home/pages/HomePage'
+import GalleryPage from '../features/home/pages/GalleryPage'
 import TeamPage from '../features/home/pages/TeamPage'
 import AdminLoginPortalPage from '../features/admin/pages/AdminLoginPortalPage'
 import { EventsStaffAuthProvider } from '../features/events/context/EventsAuthContext'
@@ -53,6 +54,7 @@ export default function AppRoutes() {
           <ScrollManager />
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/gallery" element={<GalleryPage />} />
             <Route path="/team" element={<TeamPage />} />
             <Route path="/admin" element={<AdminLoginPortalPage />} />
 
