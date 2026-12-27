@@ -10,6 +10,7 @@ import { EventsUserAuthProvider } from '../features/events/context/EventsUserAut
 import UserLoginPage from '../features/events/pages/UserLoginPage'
 import ResetPasswordPage from '../features/events/pages/ResetPasswordPage'
 import UserPortalPage from '../features/events/pages/UserPortalPage'
+import RegistrationStatusPage from '../features/events/pages/RegistrationStatusPage'
 import EventAdminLayout from '../features/events/components/EventAdminLayout'
 import EventsOverviewPage from '../features/events/pages/EventsOverviewPage'
 import EventsManagePage from '../features/events/pages/EventsManagePage'
@@ -62,6 +63,7 @@ export default function AppRoutes() {
             <Route path="/login" element={<UserLoginPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/portal" element={<UserPortalPage />} />
+            <Route path="/status" element={<RegistrationStatusPage />} />
 
           {/* Dedicated event registration pages (MANIT vs Outside Single vs Outside Team) */}
           <Route path="/events/register" element={<EventRegisterPage />} />
