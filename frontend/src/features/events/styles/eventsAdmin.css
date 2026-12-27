@@ -675,6 +675,27 @@
   color: #b45309;
 }
 
+.vc-ea-loading-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 2px;
+  font-size: 0.84rem;
+  color: var(--ea-muted);
+}
+.vc-ea-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--ea-line-strong);
+  border-top-color: var(--ea-accent);
+  animation: vcEaSpin 0.65s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes vcEaSpin {
+  to { transform: rotate(360deg); }
+}
+
 @media (max-width: 1024px) {
   .vc-ea-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vc-ea-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
