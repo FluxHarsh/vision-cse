@@ -668,6 +668,9 @@
 /* Gallery & Lightbox */
 .vc-gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .vc-gallery-tile { position: relative; aspect-ratio: 16 / 10; border: 1px solid var(--vc-line); border-radius: var(--vc-radius); overflow: hidden; background: #070d08; cursor: pointer; padding: 0; text-align: left; transition: transform 0.24s, border-color 0.24s; }
+.vc-gallery-tile.is-contain { aspect-ratio: 4 / 5; display: flex; flex-direction: column; }
+.vc-gallery-tile.is-contain .vc-gallery-art { flex: 1; height: auto; padding: 0; background: #050805; }
+.vc-gallery-tile.is-contain .vc-gallery-caption { position: static; padding: 10px 12px; background: #070d08; border-top: 1px solid var(--vc-line); }
 .vc-gallery-tile:hover { transform: translateY(-3px); border-color: var(--vc-accent-line); }
 .vc-gallery-art { width: 100%; height: 100%; display: grid; place-items: center; padding: 20px; position: relative; background: radial-gradient(circle at 25% 25%, rgba(24,242,118,0.16), transparent 60%), linear-gradient(135deg, #0b140d 0%, #050906 100%); }
 .vc-gallery-art::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px); background-size: 28px 28px; pointer-events: none; }

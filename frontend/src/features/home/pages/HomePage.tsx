@@ -38,7 +38,7 @@ interface DisplayEvent extends VisionEvent {
 }
 
 const STATIC_PAST_EVENTS: DisplayEvent[] = EVENTS.filter(
-  (ev) => ev.id === 'WEBWIZARDS-2026' || ev.id === 'CODECRUX-2' || ev.id === 'CODECRUX-1',
+  (ev) => ev.id === 'WEBWIZARDS-2026' || ev.id === 'CODECRUX-2' || ev.id === 'MAFFICK-2026' || ev.id === 'CODECRUX-1',
 ).map((ev) => ({ ...ev, source: 'static' }))
 
 function isStaticPastDuplicate(title: string): boolean {
@@ -47,6 +47,7 @@ function isStaticPastDuplicate(title: string): boolean {
     return /\b(1\.?0|2\.?0|first\s+edition|second\s+edition)\b/.test(t) || t.trim() === 'codecrux'
   }
   if ((t.includes('webwizards') || t.includes('webvision')) && t.includes('2026')) return true
+  if (t.includes('maffick')) return true
   return false
 }
 
@@ -484,7 +485,7 @@ export default function HomePage() {
                 <h2 className="vc-title">What’s Coming <span className="accent">Next.</span></h2>
                 <p className="vc-sub">Hands-on workshops, hackathons, and coding competitions — open for MANIT and outside college students.</p>
               </div>
-              <Link to="/gallery" className="vc-btn vc-btn-ghost vc-btn-sm">View Past Events &amp; Gallery →</Link>
+              <Link to="/past-events" className="vc-btn vc-btn-ghost vc-btn-sm">View Past Events →</Link>
             </div>
             <div className="vc-events-grid">
               {upcomingEvents.length === 0 ? (
@@ -687,8 +688,11 @@ export default function HomePage() {
               <article className="vc-card vc-portal-card" id="gallery">
                 <span className="vc-pill-open">● ARCHIVE &amp; PHOTOS</span>
                 <h3>Past Events &amp; Gallery</h3>
-                <p>Browse CodeCrux 2.0, WebVision, CodeCrux 1.0, and event photo highlights on a dedicated full-screen gallery page.</p>
-                <Link to="/gallery" className="vc-btn vc-btn-ghost">Open Gallery Page →</Link>
+                <p>Explore dedicated past event archives (WebVision, CodeCrux, Maffick) or browse club highlights in the photo gallery.</p>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <Link to="/past-events" className="vc-btn vc-btn-ghost">Past Events →</Link>
+                  <Link to="/gallery" className="vc-btn vc-btn-ghost">Open Gallery →</Link>
+                </div>
               </article>
               <article className="vc-card vc-portal-card">
                 <span className={RECRUITMENT_OPEN ? 'vc-pill-open' : 'vc-pill-warn'}>

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { RECRUITMENT_OPEN } from '../config/siteConfig'
 import HomePage from '../features/home/pages/HomePage'
 import GalleryPage from '../features/home/pages/GalleryPage'
+import PastEventsPage from '../features/home/pages/PastEventsPage'
 import TeamPage from '../features/home/pages/TeamPage'
 import AdminLoginPortalPage from '../features/admin/pages/AdminLoginPortalPage'
 import { EventsStaffAuthProvider } from '../features/events/context/EventsAuthContext'
@@ -69,6 +70,7 @@ export default function AppRoutes() {
               <>
             <Route path="/" element={<HomePage />} />
             <Route path="/gallery" element={<GalleryPage />} />
+            <Route path="/past-events" element={<PastEventsPage />} />
             <Route path="/team" element={<TeamPage />} />
             <Route path="/admin" element={<AdminLoginPortalPage />} />
 

@@ -16,6 +16,7 @@ interface GalleryViewItem {
   mediaType: 'photo' | 'video_upload' | 'video_link'
   src: string | null
   externalUrl: string | null
+  fit?: 'cover' | 'contain'
 }
 
 interface EventViewMeta {
@@ -63,6 +64,7 @@ export default function EventGalleryPage() {
         mediaType: 'photo',
         src: p.src || null,
         externalUrl: null,
+        fit: p.fit ?? 'cover',
       })),
     }
   }, [staticEvent])
@@ -281,13 +283,18 @@ export default function EventGalleryPage() {
                         <button
                           key={item.id}
                           type="button"
-                          className="vc-gallery-tile"
+                          className={`vc-gallery-tile${item.fit === 'contain' ? ' is-contain' : ''}`}
                           onClick={() => setLightboxIdx(pIdx)}
                           aria-label={`Open photo: ${item.caption}`}
                         >
                           <div className="vc-gallery-art">
                             {item.src ? (
-                              <img src={item.src} alt={item.caption} loading="lazy" />
+                              <img
+                                src={item.src}
+                                alt={item.caption}
+                                loading="lazy"
+                                style={item.fit === 'contain' ? { objectFit: 'contain', padding: 8, background: '#050805' } : undefined}
+                              />
                             ) : (
                               <div className="vc-gallery-art-badge">
                                 <span>{item.album}</span>
