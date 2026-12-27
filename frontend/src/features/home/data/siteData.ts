@@ -187,7 +187,7 @@ export const FAQS = [
   { q: 'How do I get guidance and mentorship on WhatsApp?', a: 'Our WhatsApp guidance community is exclusively for MANIT Bhopal students. For privacy, the invite link is not displayed publicly — it is shared internally through campus groups and society coordinators.' },
   { q: 'How can I see photos from CodeCrux 2.0?', a: "Open the dedicated Gallery page from the top menu to browse all past editions, or click 'View Event Gallery →' directly on the CodeCrux 2.0 card." },
   { q: 'Has Vision CSE recruitment started?', a: 'No — recruitment has not started yet. Visit the Recruitment page to review our verticals, selection flow, and sign up for alerts when forms open.' },
-  { q: 'What is Vision Arena?', a: 'Vision Arena is our platform built for MANIT Bhopal students to host timed coding contests and MCQ assessments with live leaderboards.' },
+  { q: 'What is Vision Arena?', a: 'Vision Arena (arena.visioncse.in) is our live coding and assessment platform for MANIT Bhopal students featuring timed contests with virtual practice, a Monaco editor supporting C++17, Python 3, Java & Node.js, proctored auto-saved MCQ assessments, and live leaderboards.' },
 ]
 
 export const STACK = ['C++', 'PYTHON', 'DSA', 'AI / ML', 'HTML5', 'CSS3', 'JAVASCRIPT', 'REACT', 'NODE.JS', 'FASTAPI', 'POSTGRESQL', 'SYSTEM DESIGN', 'GIT', 'CODEFORCES', 'LEETCODE']

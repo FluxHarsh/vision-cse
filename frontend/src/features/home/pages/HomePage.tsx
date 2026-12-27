@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { RECRUITMENT_OPEN, SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL } from '../../../config/siteConfig'
+import { RECRUITMENT_OPEN, SITE_ARENA_URL, SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL } from '../../../config/siteConfig'
 import { eventsApiUrl, eventsRequest } from '../../events/lib/eventsApi'
 import { useEventsUserAuth } from '../../events/context/EventsUserAuthContext'
 import type { PublicEventCard, PublicEventsResponse } from '../../events/lib/eventsTypes'
@@ -711,26 +711,26 @@ export default function HomePage() {
           <div className="vc-container">
             <div className="vc-section-head">
               <div>
-                <div className="vc-kicker">contests &amp; guidance</div>
-                <h2 className="vc-title">Regular Contests &amp; <span className="accent">WhatsApp Guidance.</span></h2>
-                <p className="vc-sub">From now on, Vision CSE conducts coding contests for MANIT Bhopal students and provides active mentorship right on WhatsApp.</p>
+                <div className="vc-kicker">vision arena</div>
+                <h2 className="vc-title">Compete, Practice &amp; <span className="accent">Level Up.</span></h2>
+                <p className="vc-sub">Vision Arena is live at arena.visioncse.in — built for MANIT Bhopal students with timed coding contests, proctored MCQ assessments, and active WhatsApp mentorship.</p>
               </div>
             </div>
             <div className="vc-arena-grid">
               <div className="vc-card vc-arena-main">
-                <span className="vc-pill-open">● COMING SOON</span>
+                <span className="vc-pill-open">● LIVE · ARENA.VISIONCSE.IN</span>
                 <p style={{ margin: 0, color: 'var(--vc-muted)', fontSize: '0.9rem', lineHeight: 1.7 }}>
-                  Vision Arena brings timed algorithmic contests, objective CS assessments, and instant leaderboards together on one unified platform built for MANIT Bhopal students.
+                  Solve problems in a built-in Monaco workspace, take timed Round-1 MCQ assessments with auto-save and focus checks, and track your rank in real time.
                 </p>
                 <div className="vc-arena-features">
-                  <div className="vc-arena-feat"><strong>Coding Contests</strong><span>Timed ICPC-style rounds testing DSA, graphs, DP, and problem-solving speed.</span></div>
-                  <div className="vc-arena-feat"><strong>MCQ Assessments</strong><span>Core CS quizzes and structured Round-1 technical screening evaluations.</span></div>
-                  <div className="vc-arena-feat"><strong>Multi-Language Judge</strong><span>Planned support for C++, Python, Java, and JavaScript submissions.</span></div>
-                  <div className="vc-arena-feat"><strong>Live Leaderboards</strong><span>Real-time rank tracking, scoreboards, and post-contest editorials.</span></div>
+                  <div className="vc-arena-feat"><strong>Contests &amp; Virtual Mode</strong><span>Live and upcoming timed rounds with countdowns, past contest archives, and virtual practice.</span></div>
+                  <div className="vc-arena-feat"><strong>Monaco Code Workspace</strong><span>Code in C++17, Python 3, Java, and Node.js with sample runs and instant AC / WA / TLE verdicts.</span></div>
+                  <div className="vc-arena-feat"><strong>Proctored MCQ Assessments</strong><span>Shuffled questions and options, auto-saved answers, keyboard shortcuts (1–4, N/P), and server timers.</span></div>
+                  <div className="vc-arena-feat"><strong>Leaderboards &amp; Profiles</strong><span>Real-time contest standings, personal submission history, and integrity-checked attempts.</span></div>
                 </div>
                 <div style={{ marginTop: 'auto', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  <button className="vc-btn vc-btn-primary" type="button" onClick={() => notify('Vision Arena contests for MANIT students launching soon.')}>Enter Arena →</button>
-                  <a href="#contact" className="vc-btn vc-btn-ghost">Get Contest Alerts</a>
+                  <a href={SITE_ARENA_URL} target="_blank" rel="noopener noreferrer" className="vc-btn vc-btn-primary">Enter Arena →</a>
+                  <a href={`${SITE_ARENA_URL}/assessments`} target="_blank" rel="noopener noreferrer" className="vc-btn vc-btn-ghost">Open Assessments</a>
                 </div>
               </div>
               <aside className="vc-card vc-arena-board" aria-label="Arena leaderboard preview">
@@ -873,7 +873,7 @@ export default function HomePage() {
                 <li><a href="#events">Events</a></li>
                 <li><a href="#about">About</a></li>
                 <li><Link to="/gallery">Photo Gallery</Link></li>
-                <li><a href="#arena">Vision Arena</a></li>
+                <li><a href={SITE_ARENA_URL} target="_blank" rel="noopener noreferrer">Vision Arena</a></li>
                 <li><a href="#faq">FAQ</a></li>
               </ul>
             </div>
