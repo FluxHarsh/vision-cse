@@ -6,7 +6,7 @@ const REALM_KEY = 'vcse_events_staff_realm'
 
 function readStoredRealm(): StaffRealm | null {
   try {
-    const v = window.sessionStorage.getItem(REALM_KEY)
+    const v = window.localStorage.getItem(REALM_KEY)
     return v === 'admin' || v === 'moderator' ? v : null
   } catch {
     return null
@@ -15,8 +15,8 @@ function readStoredRealm(): StaffRealm | null {
 
 function writeStoredRealm(realm: StaffRealm | null) {
   try {
-    if (realm) window.sessionStorage.setItem(REALM_KEY, realm)
-    else window.sessionStorage.removeItem(REALM_KEY)
+    if (realm) window.localStorage.setItem(REALM_KEY, realm)
+    else window.localStorage.removeItem(REALM_KEY)
   } catch {
     // ignore storage errors
   }
@@ -119,6 +119,7 @@ export function EventsStaffAuthProvider({ children }: { children: ReactNode }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useEventsStaffAuth() {
   const ctx = useContext(EventsStaffAuthContext)
   if (!ctx) throw new Error('useEventsStaffAuth must be used inside EventsStaffAuthProvider')

@@ -39,6 +39,7 @@
   color: var(--ea-text);
   font-family: var(--ea-font-sans);
   display: flex;
+  color-scheme: dark;
 }
 
 .vc-ea *, .vc-ea *::before, .vc-ea *::after { box-sizing: border-box; }
@@ -603,6 +604,7 @@
    LIGHT MODE — Scoped strictly to Event Admin & Moderator (.vc-ea)
    ========================================================================= */
 .vc-ea[data-theme='light'] {
+  color-scheme: light;
   --ea-bg: #f4f7f5;
   --ea-surface: #ffffff;
   --ea-surface-2: #f8faf9;

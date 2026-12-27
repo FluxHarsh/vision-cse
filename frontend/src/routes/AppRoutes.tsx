@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { RECRUITMENT_OPEN } from '../config/siteConfig'
 import HomePage from '../features/home/pages/HomePage'
+import GalleryPage from '../features/home/pages/GalleryPage'
 import TeamPage from '../features/home/pages/TeamPage'
 import AdminLoginPortalPage from '../features/admin/pages/AdminLoginPortalPage'
 import { EventsStaffAuthProvider } from '../features/events/context/EventsAuthContext'
@@ -9,6 +10,7 @@ import { EventsUserAuthProvider } from '../features/events/context/EventsUserAut
 import UserLoginPage from '../features/events/pages/UserLoginPage'
 import ResetPasswordPage from '../features/events/pages/ResetPasswordPage'
 import UserPortalPage from '../features/events/pages/UserPortalPage'
+import RegistrationStatusPage from '../features/events/pages/RegistrationStatusPage'
 import EventAdminLayout from '../features/events/components/EventAdminLayout'
 import EventsOverviewPage from '../features/events/pages/EventsOverviewPage'
 import EventsManagePage from '../features/events/pages/EventsManagePage'
@@ -65,6 +67,7 @@ export default function AppRoutes() {
             ) : (
               <>
             <Route path="/" element={<HomePage />} />
+            <Route path="/gallery" element={<GalleryPage />} />
             <Route path="/team" element={<TeamPage />} />
             <Route path="/admin" element={<AdminLoginPortalPage />} />
 
@@ -72,6 +75,7 @@ export default function AppRoutes() {
             <Route path="/login" element={<UserLoginPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/portal" element={<UserPortalPage />} />
+            <Route path="/status" element={<RegistrationStatusPage />} />
 
           {/* Dedicated event registration pages (MANIT vs Outside Single vs Outside Team) */}
           <Route path="/events/register" element={<EventRegisterPage />} />

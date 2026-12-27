@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { RECRUITMENT_OPEN, SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL } from '../../../config/siteConfig'
 import { eventsApiUrl, eventsRequest } from '../../events/lib/eventsApi'
@@ -9,11 +9,9 @@ import {
   CLI_RESPONSES,
   EVENTS,
   FAQS,
-  GALLERY_PHOTOS,
   STACK,
   TEAM,
   VERTICALS,
-  type GalleryPhoto,
   type VisionEvent,
 } from '../data/siteData'
 import HeroEyes from '../components/HeroEyes'
@@ -42,8 +40,6 @@ interface DisplayEvent extends VisionEvent {
 const STATIC_PAST_EVENTS: DisplayEvent[] = EVENTS.filter(
   (ev) => ev.id === 'WEBWIZARDS-2026' || ev.id === 'CODECRUX-2' || ev.id === 'CODECRUX-1',
 ).map((ev) => ({ ...ev, source: 'static' }))
-
-const STATIC_FALLBACK: DisplayEvent[] = EVENTS.map((ev) => ({ ...ev, source: 'static' }))
 
 function isStaticPastDuplicate(title: string): boolean {
   const t = title.toLowerCase()
@@ -117,12 +113,13 @@ export default function HomePage() {
   const [scrollPct, setScrollPct] = useState(0)
   const [scrolled, setScrolled] = useState(false)
   const [activeSection, setActiveSection] = useState('#home')
-  const [galFilter, setGalFilter] = useState<'all' | 'codecrux2' | 'webwizards' | 'codecrux1'>('all')
   const [openFaq, setOpenFaq] = useState<number | null>(0)
   const [cliEntries, setCliEntries] = useState<{ cmd: string; res: string }[]>([
     { cmd: 'vision_cse --init', res: "Connected to Vision CSE shell v3.0.\nClick a pill above or type 'help' below." },
   ])
   const [cliInput, setCliInput] = useState('')
+  const cliOutputRef = useRef<HTMLDivElement | null>(null)
+  const cliMountedRef = useRef(false)
 
   // Live backend events state (CodeCrux 1.0 & 2.0 always preserved)
   const [backendEvents, setBackendEvents] = useState<PublicEventsResponse | null>(null)
@@ -131,7 +128,6 @@ export default function HomePage() {
   // Offline fallback notice modal (live events navigate directly to /events/:id/register)
   const [offlineEventTitle, setOfflineEventTitle] = useState<string | null>(null)
 
-  const [lightboxState, setLightboxState] = useState<{ list: GalleryPhoto[]; index: number } | null>(null)
   const [contactReceipt, setContactReceipt] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -166,8 +162,18 @@ export default function HomePage() {
         .map((e) => mapBackendEvent(e, true))
       return [...liveUpcoming, ...STATIC_PAST_EVENTS, ...livePast]
     }
-    return STATIC_FALLBACK
+    return STATIC_PAST_EVENTS
   }, [backendEvents, eventsFeedState])
+
+  useEffect(() => {
+    if (!cliMountedRef.current) {
+      cliMountedRef.current = true
+      return
+    }
+    const el = cliOutputRef.current
+    if (!el || cliEntries.length === 0) return
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+  }, [cliEntries])
 
   useEffect(() => {
     if (!toast) return
@@ -176,7 +182,7 @@ export default function HomePage() {
   }, [toast])
 
   useEffect(() => {
-    const ids = ['home', 'placements', 'events', 'about', 'verticals', 'gallery', 'portals', 'arena', 'faq', 'contact']
+    const ids = ['home', 'placements', 'events', 'about', 'verticals', 'portals', 'arena', 'faq', 'contact']
     const onScroll = () => {
       const range = document.documentElement.scrollHeight - window.innerHeight
       setScrollPct(range > 0 ? Math.min(1, Math.max(0, window.scrollY / range)) : 0)
@@ -196,21 +202,13 @@ export default function HomePage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (lightboxState) {
-        if (e.key === 'Escape') setLightboxState(null)
-        if (e.key === 'ArrowLeft')
-          setLightboxState((s) => (s ? { ...s, index: (s.index - 1 + s.list.length) % s.list.length } : null))
-        if (e.key === 'ArrowRight')
-          setLightboxState((s) => (s ? { ...s, index: (s.index + 1) % s.list.length } : null))
-        return
-      }
-      if (e.key === 'Escape') {
-        if (offlineEventTitle) setOfflineEventTitle(null)
+      if (e.key === 'Escape' && offlineEventTitle) {
+        setOfflineEventTitle(null)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lightboxState, offlineEventTitle])
+  }, [offlineEventTitle])
 
   const openRegisterModal = (ev: DisplayEvent) => {
     if (ev.source === 'backend' && ev.backendId) {
@@ -220,13 +218,7 @@ export default function HomePage() {
     setOfflineEventTitle(ev.title)
   }
 
-  const openGalleryPage = (ev: DisplayEvent) => {
-    const targetId = ev.source === 'backend' && ev.backendId ? ev.backendId : ev.id
-    navigate(`/events/${encodeURIComponent(targetId)}/gallery`)
-  }
-
   const upcomingEvents = allEvents.filter((ev) => ev.kind === 'upcoming')
-  const pastEvents = allEvents.filter((ev) => ev.kind === 'completed')
 
   const placementStats = useMemo(() => {
     const fourthYear = TEAM.filter((m) => m.year === '4th Year')
@@ -249,6 +241,26 @@ export default function HomePage() {
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 
+    const parseLpa = (raw?: string): number | null => {
+      if (!raw) return null
+      const match = raw.match(/[\d.]+/)
+      return match ? Number(match[0]) : null
+    }
+    const parseMonthlyK = (raw?: string): number | null => {
+      if (!raw) return null
+      const match = raw.match(/([\d.]+)\s*(L|K)/i)
+      if (!match) return null
+      const num = Number(match[1])
+      return match[2].toUpperCase() === 'L' ? num * 100 : num
+    }
+
+    const packages = TEAM.map((m) => parseLpa(m.placementPackage)).filter((v): v is number => v !== null)
+    const stipendsK = TEAM.map((m) => parseMonthlyK(m.internStipend)).filter((v): v is number => v !== null)
+
+    const highestPackage = packages.length ? `${Math.max(...packages)}` : '—'
+    const highestStipendK = stipendsK.length ? Math.max(...stipendsK) : 0
+    const highestStipend = highestStipendK >= 100 ? `₹${(highestStipendK / 100).toFixed(2)}L` : highestStipendK > 0 ? `₹${highestStipendK}K` : '—'
+
     return {
       totalFourthYear: fourthYear.length,
       placedCount,
@@ -256,10 +268,10 @@ export default function HomePage() {
       companyCount: companies.length,
       icpcCount,
       companies,
+      highestPackage,
+      highestStipend,
     }
   }, [])
-
-  const filteredPhotos = GALLERY_PHOTOS.filter((p) => galFilter === 'all' || p.event === galFilter)
 
   const runCli = (raw: string) => {
     const cmd = raw.trim()
@@ -295,31 +307,6 @@ export default function HomePage() {
       notify(SITE_EMAIL)
     }
   }
-
-  const renderPhotoTile = (p: GalleryPhoto, idx: number, list: GalleryPhoto[]) => (
-    <button
-      key={p.id}
-      className="vc-gallery-tile"
-      type="button"
-      onClick={() => setLightboxState({ list, index: idx })}
-      aria-label={`Open photo: ${p.title}`}
-    >
-      <div className="vc-gallery-art">
-        <div className="vc-gallery-art-badge">
-          <span>{p.eventLabel}</span>
-          <strong>{p.title}</strong>
-          {!p.src && <span style={{ color: 'var(--vc-muted-dim)' }}>Photo coming soon</span>}
-        </div>
-        {p.src && <img src={p.src} alt={`${p.title} — ${p.eventLabel}`} loading="lazy" />}
-      </div>
-      <div className="vc-gallery-caption">
-        <strong>{p.title}</strong>
-        <small>{p.eventLabel}</small>
-      </div>
-    </button>
-  )
-
-  const currentLbPhoto = lightboxState ? lightboxState.list[lightboxState.index] : null
 
   return (
     <div className="vc-site">
@@ -439,17 +426,29 @@ export default function HomePage() {
               <article className="vc-card vc-pl-spot">
                 <small>// product &amp; silicon</small>
                 <h3>Global Engineering Teams</h3>
-                <p>Members have landed offers and internships at Microsoft, Amazon, Goldman Sachs, PayPal, Visa, Qualcomm, Texas Instruments, Mastercard, Myntra, Barclays, and Schrödinger.</p>
+                <ul className="vc-pl-spot-list">
+                  <li><strong>Big Tech &amp; Product:</strong> Microsoft, Amazon, Myntra, Pocket FM</li>
+                  <li><strong>Fintech &amp; Payments:</strong> Goldman Sachs, PayPal, Visa, Mastercard, Barclays, HSBC</li>
+                  <li><strong>Silicon &amp; Research:</strong> Qualcomm, Texas Instruments, Schrödinger</li>
+                </ul>
               </article>
               <article className="vc-card vc-pl-spot">
                 <small>// competitive edge</small>
                 <h3>Algorithmic Powerhouse</h3>
-                <p>3 ICPC Regionalists, LeetCode Knight (2095 max rating), Codeforces Specialists (up to 1508), CodeChef 3★ coders, and JPMC / CIIS Hackathon finalists.</p>
+                <ul className="vc-pl-spot-list">
+                  <li><strong>ICPC:</strong> {placementStats.icpcCount} Regionalists in the active 3rd-year squad</li>
+                  <li><strong>Ratings:</strong> LeetCode Knight (up to 2095), Codeforces Specialists (up to 1508), CodeChef 3★</li>
+                  <li><strong>Hackathons:</strong> JPMC &amp; CIIS Hackathon finalists</li>
+                </ul>
               </article>
               <article className="vc-card vc-pl-spot">
                 <small>// academic standouts</small>
                 <h3>Excellence Beyond Contests</h3>
-                <p>Department toppers including 9.82 SGPA (4th Sem CSE), 9.81 CGPA (highest in 3rd Year), and a perfect 10.0 SGPA alongside active society leadership.</p>
+                <ul className="vc-pl-spot-list">
+                  <li><strong>Top Ranks:</strong> 9.82 SGPA (4th Sem CSE) &amp; 9.81 CGPA (3rd Year highest)</li>
+                  <li><strong>Perfect Score:</strong> 10.0 SGPA alongside active society leadership</li>
+                  <li><strong>Compensation:</strong> Up to {placementStats.highestPackage} LPA CTC &amp; {placementStats.highestStipend}/mo internship stipend</li>
+                </ul>
               </article>
             </div>
           </div>
@@ -464,12 +463,14 @@ export default function HomePage() {
                 <h2 className="vc-title">What’s Coming <span className="accent">Next.</span></h2>
                 <p className="vc-sub">Hands-on workshops, hackathons, and coding competitions — open for MANIT and outside college students.</p>
               </div>
-              <a href="#gallery" className="vc-btn vc-btn-ghost vc-btn-sm">View Past Events →</a>
+              <Link to="/gallery" className="vc-btn vc-btn-ghost vc-btn-sm">View Past Events &amp; Gallery →</Link>
             </div>
             <div className="vc-events-grid">
               {upcomingEvents.length === 0 ? (
                 <div className="vc-empty">
-                  No upcoming events open right now — check out our past events &amp; photos below!
+                  {eventsFeedState === 'loading'
+                    ? 'Checking upcoming events...'
+                    : 'No upcoming events open right now — check out our past events & photos below!'}
                 </div>
               ) : upcomingEvents.map((ev) => (
                 <article className="vc-card vc-event-card" key={ev.id}>
@@ -525,9 +526,21 @@ export default function HomePage() {
             <div className="vc-about-grid">
               <article className="vc-card vc-about-card">
                 <h3>Practical learning. Industry-ready engineering.</h3>
-                <p>Vision CSE is a student-driven technical society of the Computer Science &amp; Engineering Department at MANIT Bhopal, dedicated to fostering excellence in programming, software development, competitive coding, and emerging technologies.</p>
-                <p>Throughout the semester, the society organizes hands-on workshops, coding challenges, AI-based competitions, and technical sessions that encourage practical learning, innovation, collaboration, and industry-oriented skill development.</p>
-                <p>Going forward, Vision CSE is also hosting regular coding contests exclusively for MANIT students along with active peer and senior guidance on WhatsApp to support every step of your technical journey.</p>
+                <p>The student-driven technical society of the Computer Science &amp; Engineering Department at MANIT Bhopal.</p>
+                <div className="vc-about-pillars">
+                  <div className="vc-about-pillar">
+                    <strong>Workshops &amp; Technical Labs</strong>
+                    <span>Hands-on sessions across CP, DSA, Web Development, and AI to turn theory into real projects.</span>
+                  </div>
+                  <div className="vc-about-pillar">
+                    <strong>Coding &amp; AI Competitions</strong>
+                    <span>Regular MANIT coding contests and AI-based challenges built for interview and placement readiness.</span>
+                  </div>
+                  <div className="vc-about-pillar">
+                    <strong>Peer &amp; Senior Guidance</strong>
+                    <span>Active mentorship on WhatsApp for doubt-solving, roadmaps, and internship preparation.</span>
+                  </div>
+                </div>
                 <div className="vc-chip-row">
                   <span className="vc-chip">Programming &amp; DSA</span>
                   <span className="vc-chip">Software Development</span>
@@ -550,7 +563,7 @@ export default function HomePage() {
                       <button key={cmd} className="vc-cli-chip" type="button" onClick={() => runCli(cmd)}>{cmd}</button>
                     ))}
                   </div>
-                  <div className="vc-cli-output" aria-live="polite">
+                  <div className="vc-cli-output" aria-live="polite" ref={cliOutputRef}>
                     {cliEntries.map((entry, idx) => (
                       <div className="vc-cli-entry" key={idx}>
                         <div className="vc-cli-cmd">$ {entry.cmd}</div>
@@ -627,78 +640,34 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* SECTION 6: PAST EVENTS & PHOTO GALLERY */}
-        <section className="vc-section" id="gallery">
-          <div className="vc-container">
-            <div className="vc-section-head">
-              <div>
-                <div className="vc-kicker">past events &amp; gallery</div>
-                <h2 className="vc-title">Moments From <span className="accent">Vision CSE.</span></h2>
-                <p className="vc-sub">Explore event details, highlights, and photo galleries from CodeCrux 2.0, WebWizards, and past campus editions.</p>
-              </div>
-            </div>
-
-            {pastEvents.length > 0 && (
-              <div className="vc-past-events-grid">
-                {pastEvents.map((ev) => (
-                  <article className="vc-card vc-event-card" key={ev.id}>
-                    {ev.bannerUrl && (
-                      <img className="vc-event-banner" src={ev.bannerUrl} alt={`${ev.title} banner`} loading="lazy" />
-                    )}
-                    <div className="vc-event-top">
-                      <span className="vc-event-type">// {ev.type}</span>
-                      <span className={`vc-status-badge ${ev.statusClass}`}>{ev.status}</span>
-                    </div>
-                    <h3>{ev.title}</h3>
-                    <div className="vc-event-date"><span>▸ {ev.date}</span><span>▸ {ev.time}</span></div>
-                    <p>{ev.desc}</p>
-                    <div className="vc-event-tags">
-                      {ev.tags.map((t) => <span className="vc-event-tag" key={t}>#{t}</span>)}
-                    </div>
-                    <div className="vc-event-footer">
-                      <span className="vc-event-venue">@ {ev.venue}</span>
-                      <button className="vc-btn vc-btn-ghost vc-btn-sm" type="button" onClick={() => openGalleryPage(ev)}>View Gallery →</button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-
-            <div className="vc-filter-bar" role="tablist">
-              {([['all', 'All Photos'], ['codecrux2', 'CodeCrux 2.0'], ['webwizards', 'WebWizards'], ['codecrux1', 'CodeCrux 1.0']] as const).map(([val, lbl]) => (
-                <button key={val} className={`vc-filter-btn ${galFilter === val ? 'is-active' : ''}`} type="button" onClick={() => setGalFilter(val)}>{lbl}</button>
-              ))}
-            </div>
-            <div className="vc-gallery-grid">
-              {filteredPhotos.length === 0 ? (
-                <div className="vc-empty">No photos matched this filter.</div>
-              ) : filteredPhotos.map((p, i) => renderPhotoTile(p, i, filteredPhotos))}
-            </div>
-          </div>
-        </section>
-
         <div className="vc-marquee-band" aria-label="Technologies">
           <div className="vc-marquee-track">
             {[...STACK, ...STACK].map((s, i) => <span className="vc-marquee-item" key={i}><i />{s}</span>)}
           </div>
         </div>
 
-        {/* SECTION 7: TEAM & RECRUITMENT */}
+        {/* SECTION 6: EXPLORE PAGES (TEAM, GALLERY & RECRUITMENT) */}
         <section className="vc-section" id="portals">
           <div className="vc-container">
             <div className="vc-section-head">
               <div>
-                <div className="vc-kicker">people &amp; joining</div>
-                <h2 className="vc-title">Team &amp; <span className="accent">Recruitment.</span></h2>
-                <p className="vc-sub">Meet the students powering Vision CSE or check recruitment status for upcoming drives.</p>
+                <div className="vc-kicker">explore vision cse</div>
+                <h2 className="vc-title">Team, Gallery &amp; <span className="accent">Recruitment.</span></h2>
+                <p className="vc-sub">Dedicated pages keep the home screen concise — jump straight into member profiles, event archives, or recruitment.</p>
               </div>
             </div>
             <div className="vc-portal-grid">
               <article className="vc-card vc-portal-card">
                 <span className="vc-pill-open">● {TEAM.length} ACTIVE MEMBERS</span>
                 <h3>Meet the Team</h3>
-                <p>Explore our 4th-year placed seniors, 3rd-year heads &amp; executives, their internships, placements, and competitive achievements.</p>
+                <p>Explore our 4th-year placed seniors and 3rd-year core team, with larger portraits, structured highlights, placements, and internships.</p>
                 <Link to="/team" className="vc-btn vc-btn-primary">Open Team Page →</Link>
+              </article>
+              <article className="vc-card vc-portal-card" id="gallery">
+                <span className="vc-pill-open">● ARCHIVE &amp; PHOTOS</span>
+                <h3>Past Events &amp; Gallery</h3>
+                <p>Browse CodeCrux 2.0, WebWizards, CodeCrux 1.0, and event photo highlights on a dedicated full-screen gallery page.</p>
+                <Link to="/gallery" className="vc-btn vc-btn-ghost">Open Gallery Page →</Link>
               </article>
               <article className="vc-card vc-portal-card">
                 <span className={RECRUITMENT_OPEN ? 'vc-pill-open' : 'vc-pill-warn'}>
@@ -879,7 +848,7 @@ export default function HomePage() {
                 <li><a href="#placements">Placements</a></li>
                 <li><a href="#events">Events</a></li>
                 <li><a href="#about">About</a></li>
-                <li><a href="#gallery">Photo Gallery</a></li>
+                <li><Link to="/gallery">Photo Gallery</Link></li>
                 <li><a href="#arena">Vision Arena</a></li>
                 <li><a href="#faq">FAQ</a></li>
               </ul>
@@ -919,35 +888,6 @@ export default function HomePage() {
                 <button type="button" className="vc-btn vc-btn-primary vc-btn-sm" onClick={() => setOfflineEventTitle(null)}>
                   Close
                 </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Fullscreen Lightbox */}
-      {currentLbPhoto && lightboxState && (
-        <div className="vc-lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer" onClick={(e) => { if (e.target === e.currentTarget) setLightboxState(null) }}>
-          <div className="vc-lb-inner">
-            <div className="vc-lb-stage">
-              <div className="vc-gallery-art">
-                <div className="vc-gallery-art-badge">
-                  <span>{currentLbPhoto.eventLabel} · {currentLbPhoto.date}</span>
-                  <strong style={{ fontSize: '1.4rem' }}>{currentLbPhoto.title}</strong>
-                  {!currentLbPhoto.src && <span style={{ color: 'var(--vc-muted-dim)' }}>Photo coming soon</span>}
-                </div>
-                {currentLbPhoto.src && <img src={currentLbPhoto.src} alt={currentLbPhoto.title} />}
-              </div>
-            </div>
-            <div className="vc-lb-bar">
-              <div>
-                <strong>{currentLbPhoto.title}</strong><br />
-                <span>{currentLbPhoto.eventLabel} · {currentLbPhoto.date} ({lightboxState.index + 1} / {lightboxState.list.length})</span>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button className="vc-btn vc-btn-ghost vc-btn-sm" type="button" onClick={() => setLightboxState((s) => s ? { ...s, index: (s.index - 1 + s.list.length) % s.list.length } : null)}>← Prev</button>
-                <button className="vc-btn vc-btn-ghost vc-btn-sm" type="button" onClick={() => setLightboxState((s) => s ? { ...s, index: (s.index + 1) % s.list.length } : null)}>Next →</button>
-                <button className="vc-btn vc-btn-primary vc-btn-sm" type="button" onClick={() => setLightboxState(null)}>Close ✕</button>
               </div>
             </div>
           </div>
