@@ -23,13 +23,21 @@ from app.schemas.attendance import (
 )
 
 
-def _build_entry(db: Session, reg: Registration, att: AttendanceRecord | None) -> AttendanceEntryOut:
-    ev = db.scalar(select(Event).where(Event.id == reg.event_id))
+def _build_entry(
+    db: Session,
+    reg: Registration,
+    att: AttendanceRecord | None,
+    *,
+    event_title: str | None = None,
+) -> AttendanceEntryOut:
+    if event_title is None:
+        ev = db.scalar(select(Event).where(Event.id == reg.event_id))
+        event_title = ev.title if ev else "Unknown Event"
     return AttendanceEntryOut(
         registration_id=reg.id,
         registration_code=reg.registration_code,
         event_id=reg.event_id,
-        event_title=ev.title if ev else "Unknown Event",
+        event_title=event_title,
         full_name=reg.full_name,
         email=reg.email,
         phone=reg.phone,
@@ -153,10 +161,25 @@ def staff_list_attendance(
         stmt = stmt.where(Registration.event_id == event_id)
     confirmed = db.scalars(stmt).all()
 
-    att_rows = db.scalars(select(AttendanceRecord)).all()
+    att_stmt = select(AttendanceRecord)
+    if event_id:
+        att_stmt = att_stmt.where(AttendanceRecord.event_id == event_id)
+    att_rows = db.scalars(att_stmt).all()
     att_map = {(a.event_id, a.registration_id): a for a in att_rows}
+    events_map = (
+        {e.id: e.title for e in db.scalars(select(Event).where(Event.id.in_({r.event_id for r in confirmed}))).all()}
+        if confirmed else {}
+    )
 
-    all_entries = [_build_entry(db, r, att_map.get((r.event_id, r.id))) for r in confirmed]
+    all_entries = [
+        _build_entry(
+            db,
+            r,
+            att_map.get((r.event_id, r.id)),
+            event_title=events_map.get(r.event_id, "Unknown Event"),
+        )
+        for r in confirmed
+    ]
     total = len(all_entries)
     present_count = sum(1 for e in all_entries if e.is_present)
     absent_count = total - present_count

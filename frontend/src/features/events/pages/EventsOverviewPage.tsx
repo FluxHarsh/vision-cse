@@ -115,7 +115,7 @@ export default function EventsOverviewPage() {
       </div>
 
       {loading ? (
-        <div className="vc-ea-card vc-ea-muted">Loading event dashboard...</div>
+        <div className="vc-ea-card"><div className="vc-ea-loading-row"><span className="vc-ea-spin" /> Loading event dashboard...</div></div>
       ) : (
         <>
           {activeEvent ? (

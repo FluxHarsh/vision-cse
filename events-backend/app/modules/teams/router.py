@@ -83,6 +83,58 @@ def admin_list_staff_users(
     return [StaffSummaryOut.model_validate(r) for r in rows]
 
 
+def _build_teams_out(db: Session, teams: list[EventTeam]) -> list[TeamOut]:
+    if not teams:
+        return []
+    team_ids = [t.id for t in teams]
+    event_ids = {t.event_id for t in teams}
+    events_map = {e.id: e.title for e in db.scalars(select(Event).where(Event.id.in_(event_ids))).all()}
+    members_rows = db.execute(
+        select(EventTeamMember.team_id, StaffUser)
+        .join(StaffUser, StaffUser.id == EventTeamMember.staff_user_id)
+        .where(EventTeamMember.team_id.in_(team_ids))
+        .order_by(StaffUser.full_name.asc())
+    ).all()
+    members_by_team: dict[str, list[StaffSummaryOut]] = {tid: [] for tid in team_ids}
+    staff_by_id: dict[str, StaffSummaryOut] = {}
+    for tid, staff in members_rows:
+        summary = StaffSummaryOut.model_validate(staff)
+        members_by_team[tid].append(summary)
+        staff_by_id[staff.id] = summary
+    missing_leaders = {t.leader_id for t in teams if t.leader_id not in staff_by_id}
+    if missing_leaders:
+        for staff in db.scalars(select(StaffUser).where(StaffUser.id.in_(missing_leaders))).all():
+            staff_by_id[staff.id] = StaffSummaryOut.model_validate(staff)
+    tasks_by_team: dict[str, list[TeamTaskOut]] = {tid: [] for tid in team_ids}
+    for tk in db.scalars(
+        select(TeamTask).where(TeamTask.team_id.in_(team_ids)).order_by(TeamTask.created_at.asc())
+    ).all():
+        tasks_by_team[tk.team_id].append(
+            TeamTaskOut(
+                id=tk.id,
+                team_id=tk.team_id,
+                title=tk.title,
+                instructions=tk.instructions,
+                assigned_by=tk.assigned_by,
+                created_at=tk.created_at,
+            )
+        )
+    return [
+        TeamOut(
+            id=t.id,
+            event_id=t.event_id,
+            event_title=events_map.get(t.event_id, "Unknown Event"),
+            name=t.name,
+            work_description=t.work_description,
+            leader=staff_by_id[t.leader_id],
+            members=members_by_team[t.id],
+            tasks=tasks_by_team[t.id],
+            created_at=t.created_at,
+        )
+        for t in teams
+    ]
+
+
 @admin_teams_router.get("/teams", response_model=list[TeamOut])
 def admin_list_teams(
     event_id: str | None = Query(default=None),
@@ -93,7 +145,7 @@ def admin_list_teams(
     if event_id:
         stmt = stmt.where(EventTeam.event_id == event_id)
     teams = db.scalars(stmt).all()
-    return [_build_team_out(db, t) for t in teams]
+    return _build_teams_out(db, list(teams))
 
 
 @admin_teams_router.post("/teams", response_model=TeamOut, status_code=status.HTTP_201_CREATED)
@@ -243,4 +295,4 @@ def moderator_list_my_teams(
         .where(or_(EventTeam.leader_id == moderator.id, EventTeam.id.in_(member_team_ids)))
         .order_by(EventTeam.created_at.desc())
     ).all()
-    return [_build_team_out(db, t) for t in teams]
+    return _build_teams_out(db, list(teams))

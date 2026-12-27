@@ -21,12 +21,19 @@ from app.schemas.engagement import (
 )
 
 
-def _to_item_out(db: Session, f: FeedbackResponse) -> FeedbackItemOut:
-    ev = db.scalar(select(Event).where(Event.id == f.event_id))
+def _to_item_out(
+    db: Session,
+    f: FeedbackResponse,
+    *,
+    event_title: str | None = None,
+) -> FeedbackItemOut:
+    if event_title is None:
+        ev = db.scalar(select(Event).where(Event.id == f.event_id))
+        event_title = ev.title if ev else "Event"
     return FeedbackItemOut(
         id=f.id,
         event_id=f.event_id,
-        event_title=ev.title if ev else "Event",
+        event_title=event_title,
         is_anonymous=f.is_anonymous,
         participant_name=None if f.is_anonymous else f.participant_name,
         overall_rating=f.overall_rating,
@@ -159,6 +166,10 @@ def staff_feedback_analytics(
         return round(sum(getattr(r, attr) for r in rows) / total, 2) if total > 0 else 0.0
 
     dist = {str(star): sum(1 for r in rows if r.overall_rating == star) for star in (5, 4, 3, 2, 1)}
+    events_map = (
+        {e.id: e.title for e in db.scalars(select(Event).where(Event.id.in_({r.event_id for r in rows}))).all()}
+        if rows else {}
+    )
     return FeedbackAnalyticsOut(
         total_responses=total,
         avg_overall=avg("overall_rating"),
@@ -166,7 +177,7 @@ def staff_feedback_analytics(
         avg_content=avg("content_rating"),
         avg_organization=avg("organization_rating"),
         overall_distribution=dist,
-        responses=[_to_item_out(db, r) for r in rows],
+        responses=[_to_item_out(db, r, event_title=events_map.get(r.event_id, "Event")) for r in rows],
     )
 
 

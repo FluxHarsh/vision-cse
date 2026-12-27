@@ -75,19 +75,28 @@ def save_private_screenshot(upload: UploadFile) -> tuple[str, str]:
     return stored_name, (upload.filename or stored_name)[:200]
 
 
-def _to_reg_out(db: Session, r: Registration) -> RegistrationOut:
-    ev = db.scalar(select(Event).where(Event.id == r.event_id))
-    latest_pay = db.scalar(
-        select(PaymentSubmission)
-        .where(PaymentSubmission.registration_id == r.id)
-        .order_by(PaymentSubmission.attempt_number.desc())
-        .limit(1)
-    )
+def _to_reg_out(
+    db: Session,
+    r: Registration,
+    *,
+    event_title: str | None = None,
+    latest_pay: PaymentSubmission | None = None,
+    preload: bool = False,
+) -> RegistrationOut:
+    if not preload:
+        ev = db.scalar(select(Event).where(Event.id == r.event_id))
+        event_title = ev.title if ev else "Unknown Event"
+        latest_pay = db.scalar(
+            select(PaymentSubmission)
+            .where(PaymentSubmission.registration_id == r.id)
+            .order_by(PaymentSubmission.attempt_number.desc())
+            .limit(1)
+        )
     return RegistrationOut(
         id=r.id,
         registration_code=r.registration_code,
         event_id=r.event_id,
-        event_title=ev.title if ev else "Unknown Event",
+        event_title=event_title or "Unknown Event",
         user_id=r.user_id,
         full_name=r.full_name,
         email=r.email,
@@ -915,7 +924,32 @@ def staff_list_registrations(
             or q in r.registration_code.lower()
             or (r.scholar_number and q in r.scholar_number.lower())
         ]
-    return [_to_reg_out(db, r) for r in rows]
+    if not rows:
+        return []
+    event_ids = {r.event_id for r in rows}
+    events_map = {
+        e.id: e.title
+        for e in db.scalars(select(Event).where(Event.id.in_(event_ids))).all()
+    }
+    reg_ids = [r.id for r in rows]
+    latest_pay_map: dict[str, PaymentSubmission] = {}
+    for p in db.scalars(
+        select(PaymentSubmission)
+        .where(PaymentSubmission.registration_id.in_(reg_ids))
+        .order_by(PaymentSubmission.attempt_number.desc())
+    ).all():
+        if p.registration_id not in latest_pay_map:
+            latest_pay_map[p.registration_id] = p
+    return [
+        _to_reg_out(
+            db,
+            r,
+            event_title=events_map.get(r.event_id, "Unknown Event"),
+            latest_pay=latest_pay_map.get(r.id),
+            preload=True,
+        )
+        for r in rows
+    ]
 
 
 @staff_reg_router.get("/export")
