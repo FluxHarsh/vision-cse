@@ -41,8 +41,6 @@ const STATIC_PAST_EVENTS: DisplayEvent[] = EVENTS.filter(
   (ev) => ev.id === 'WEBWIZARDS-2026' || ev.id === 'CODECRUX-2' || ev.id === 'CODECRUX-1',
 ).map((ev) => ({ ...ev, source: 'static' }))
 
-const STATIC_FALLBACK: DisplayEvent[] = EVENTS.map((ev) => ({ ...ev, source: 'static' }))
-
 function isStaticPastDuplicate(title: string): boolean {
   const t = title.toLowerCase()
   if (t.includes('codecrux')) {
@@ -164,7 +162,7 @@ export default function HomePage() {
         .map((e) => mapBackendEvent(e, true))
       return [...liveUpcoming, ...STATIC_PAST_EVENTS, ...livePast]
     }
-    return STATIC_FALLBACK
+    return STATIC_PAST_EVENTS
   }, [backendEvents, eventsFeedState])
 
   useEffect(() => {
@@ -470,7 +468,9 @@ export default function HomePage() {
             <div className="vc-events-grid">
               {upcomingEvents.length === 0 ? (
                 <div className="vc-empty">
-                  No upcoming events open right now — check out our past events &amp; photos below!
+                  {eventsFeedState === 'loading'
+                    ? 'Checking upcoming events...'
+                    : 'No upcoming events open right now — check out our past events & photos below!'}
                 </div>
               ) : upcomingEvents.map((ev) => (
                 <article className="vc-card vc-event-card" key={ev.id}>
