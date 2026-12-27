@@ -4,10 +4,9 @@ import { useEventsStaffAuth } from '../../events/context/EventsAuthContext'
 import { supabase } from '../../recruitment/lib/supabase'
 import '../../home/styles/home.css'
 
-type AdminType = 'contest' | 'event' | 'recruitment'
+type AdminType = 'event' | 'recruitment'
 
 const ADMIN_OPTIONS: { value: AdminType; label: string; hint: string }[] = [
-  { value: 'contest', label: 'Contest', hint: 'Vision Arena contests & assessments' },
   { value: 'event', label: 'Event', hint: 'Workshops, registrations & galleries' },
   { value: 'recruitment', label: 'Recruitment', hint: 'Applications & applicant dashboard' },
 ]
@@ -18,14 +17,12 @@ export default function AdminLoginPortalPage() {
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const navigate = useNavigate()
   const { loginStaff } = useEventsStaffAuth()
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
-    setNotice('')
 
     if (adminType === 'recruitment') {
       if (!supabase) {
@@ -51,24 +48,19 @@ export default function AdminLoginPortalPage() {
       return
     }
 
-    if (adminType === 'event') {
-      setSubmitting(true)
-      try {
-        await loginStaff(email, password)
-        navigate('/events/admin')
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Could not sign in to Event Admin. Make sure the Events API is running.',
-        )
-      } finally {
-        setSubmitting(false)
-      }
-      return
+    setSubmitting(true)
+    try {
+      await loginStaff(email, password)
+      navigate('/events/admin')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not sign in to Event Admin. Make sure the Events API is running.',
+      )
+    } finally {
+      setSubmitting(false)
     }
-
-    setNotice('Contest (Arena) admin dashboard will be wired once the Arena backend is connected.')
   }
 
   return (
@@ -126,7 +118,6 @@ export default function AdminLoginPortalPage() {
               onChange={(e) => {
                 setAdminType(e.target.value as AdminType)
                 setError('')
-                setNotice('')
               }}
             >
               {ADMIN_OPTIONS.map((opt) => (
@@ -143,11 +134,6 @@ export default function AdminLoginPortalPage() {
           {error && (
             <div className="vc-admin-alert is-error" role="alert">
               {error}
-            </div>
-          )}
-          {notice && (
-            <div className="vc-admin-alert is-info" role="status">
-              {notice}
             </div>
           )}
 
