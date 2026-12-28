@@ -115,3 +115,13 @@ Before starting development:
 5. Commit and push your changes to your branch.
 6. Create a Pull Request when your work is ready for review.
 
+
+## Vision CSE Events frontend (mock mode)
+
+- Start the Vite app with `npm run dev` (port 5175).
+- Browser MSW is enabled by default during Vite development. Set `VITE_USE_MOCKS=false` in `frontend/.env.local` only when the API server is available, and set `VITE_API_BASE_URL` to its origin. Production builds do not enable mocks by default.
+- Mock login accounts (for local development only):
+  - Admin: `admin1@visioncse.in` / `AdminOne@2026`
+  - Moderator: `mod1@visioncse.in` / `ModOne@2026`
+  - Participant: `student@visioncse.in` / `Student@2026`
+- The mock worker is registered from `frontend/public/mockServiceWorker.js`. Mock responses and credentials are development-only and must not be used in production.
