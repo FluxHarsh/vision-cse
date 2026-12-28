@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { SITE_EMAIL } from '../../../config/siteConfig'
 
 export default function RecruitmentShell({ children }: { children: ReactNode }) {
   return <div className="recruitment-app">
@@ -11,7 +12,7 @@ export default function RecruitmentShell({ children }: { children: ReactNode }) 
     </header>
     <main className="page-content">{children}</main>
     <footer className="site-footer">
-      <span>help: <a className="help-contact" href="mailto:contact@visionmanit.com">contact@visionmanit.com</a></span>
+      <span>help: <a className="help-contact" href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a></span>
       <span className="footer-easter-egg" tabIndex={0} aria-label="Hidden terminal command">&gt; sudo make it happen</span>
     </footer>
   </div>

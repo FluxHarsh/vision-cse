@@ -1,6 +1,9 @@
 import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./lib/logger.js";
+import { prisma } from "./lib/prisma.js";
+import { closeRedis } from "./lib/redis.js";
+import { startBackgroundWorkers, stopBackgroundWorkers } from "./modules/submissions/submission.queue.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -11,6 +14,7 @@ const server = app.listen(env.PORT);
 
 server.on("listening", () => {
   logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, "Arena API listening");
+  startBackgroundWorkers();
 });
 
 server.on("error", (error) => {
@@ -23,8 +27,7 @@ let shuttingDown = false;
 
 /**
  * Graceful shutdown: stop accepting new connections, let in-flight requests finish,
- * then exit. If that takes too long we exit anyway so a deploy never hangs.
- * Later tasks add their own cleanup here (close the DB pool in Task 2, Redis/queue in Task 9).
+ * close workers, Redis, and the DB pool, then exit.
  */
 function shutdown(reason: string, exitCode: number): void {
   if (shuttingDown) return; // ignore repeated signals (e.g. pressing Ctrl+C twice)
@@ -38,8 +41,14 @@ function shutdown(reason: string, exitCode: number): void {
   forceExit.unref(); // this timer alone must not keep the process alive
 
   server.close(() => {
-    logger.info("shutdown complete");
-    process.exit(exitCode);
+    void stopBackgroundWorkers()
+      .then(() => closeRedis())
+      .then(() => prisma.$disconnect())
+      .catch((err: unknown) => logger.error({ err }, "error during shutdown cleanup"))
+      .finally(() => {
+        logger.info("shutdown complete");
+        process.exit(exitCode);
+      });
   });
   server.closeIdleConnections(); // drop idle keep-alive sockets so close() can finish
 }

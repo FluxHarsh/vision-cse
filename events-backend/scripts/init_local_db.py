@@ -11,9 +11,9 @@ from sqlalchemy import text
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app.core.database import Base, engine  # noqa: E402
+from app.core.database import Base, engine, ensure_schema_migrations  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
-from app.models import AuthSession, Event, StaffUser, User  # noqa: F401, E402
+from app.models import AuthSession, Event, ManitEmailVerification, StaffUser, User  # noqa: F401, E402
 
 TEST_STAFF = [
     ("Admin One", "admin1@visioncse.in", "AdminOne@2026", "admin"),
@@ -25,6 +25,7 @@ TEST_STAFF = [
 
 def main() -> None:
     Base.metadata.create_all(bind=engine)
+    ensure_schema_migrations(engine)
 
     lines = [
         "-- Generated SQL INSERT commands for 2 Admin + 2 Moderator test accounts",

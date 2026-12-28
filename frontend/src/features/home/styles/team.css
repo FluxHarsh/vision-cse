@@ -1,0 +1,266 @@
+.vc-team-section {
+  display: grid;
+  gap: 22px;
+}
+
+.vc-team-section + .vc-team-section {
+  margin-top: 52px;
+}
+
+.vc-team-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--vc-line);
+}
+
+.vc-team-section-head h2 {
+  margin: 0;
+  font-family: var(--vc-font-display);
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--vc-text-pure);
+}
+
+.vc-team-section-head span {
+  font-family: var(--vc-font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vc-accent);
+}
+
+/* 3-column grid so larger portraits breathe nicely */
+.vc-team-section .vc-team-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.vc-team-section .vc-team-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 14px;
+}
+
+/* Large crisp portrait frame */
+.vc-team-photo {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 4.2;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1.5px solid var(--vc-accent-line);
+  background: radial-gradient(circle at 30% 25%, rgba(24, 242, 118, 0.16), #070d08 75%);
+  display: grid;
+  place-items: center;
+}
+
+.vc-team-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 16%;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.vc-team-card:hover .vc-team-photo img {
+  transform: scale(1.03);
+}
+
+.vc-team-initials {
+  font-family: var(--vc-font-display);
+  font-size: 2.6rem;
+  font-weight: 700;
+  color: var(--vc-text-pure);
+}
+
+/* Identity block */
+.vc-team-identity {
+  display: grid;
+  gap: 6px;
+}
+
+.vc-team-identity h3 {
+  margin: 0;
+  font-family: var(--vc-font-display);
+  font-size: 1.18rem;
+  line-height: 1.25;
+  color: var(--vc-text-pure);
+}
+
+.vc-team-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vc-team-section .vc-team-role {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--vc-accent);
+}
+
+.vc-team-section .vc-team-batch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  font-family: var(--vc-font-mono);
+  font-size: 0.66rem;
+  color: var(--vc-muted);
+}
+
+/* Structured career & compensation rows */
+.vc-team-career {
+  display: grid;
+  gap: 8px;
+}
+
+.vc-team-career-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.vc-team-career-row.is-placement {
+  border-color: rgba(24, 242, 118, 0.34);
+  background: rgba(24, 242, 118, 0.08);
+}
+
+.vc-team-career-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vc-team-career-main small,
+.vc-team-comp small {
+  font-family: var(--vc-font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vc-muted);
+}
+
+.vc-team-career-row.is-placement .vc-team-career-main small {
+  color: var(--vc-accent);
+}
+
+.vc-team-career-main strong {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--vc-text-pure);
+  overflow-wrap: anywhere;
+}
+
+.vc-team-comp {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.vc-team-comp span {
+  font-family: var(--vc-font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--vc-accent);
+  white-space: nowrap;
+}
+
+/* Structured achievements list */
+.vc-team-ach-block {
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  gap: 7px;
+}
+
+.vc-team-ach-label {
+  font-family: var(--vc-font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vc-muted-dim);
+}
+
+.vc-team-ach-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+}
+
+.vc-team-ach-list li {
+  position: relative;
+  padding-left: 13px;
+  font-size: 0.79rem;
+  line-height: 1.48;
+  color: var(--vc-muted);
+}
+
+.vc-team-ach-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.58em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--vc-accent);
+  opacity: 0.8;
+}
+
+@media (max-width: 960px) {
+  .vc-team-section .vc-team-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .vc-team-section + .vc-team-section {
+    margin-top: 34px;
+  }
+  .vc-team-section-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .vc-team-section .vc-team-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .vc-team-section .vc-team-card {
+    padding: 16px;
+  }
+  .vc-team-career-row {
+    flex-wrap: wrap;
+  }
+  .vc-team-comp {
+    justify-items: start;
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 6px;
+    width: 100%;
+  }
+}

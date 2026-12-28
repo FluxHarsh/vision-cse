@@ -46,6 +46,10 @@ def _to_event_out(e: Event) -> EventOut:
         max_capacity=e.max_capacity,
         is_paid=e.is_paid,
         fee_inr=e.fee_inr,
+        team_registration_enabled=bool(getattr(e, "team_registration_enabled", False)),
+        team_fee_inr=int(getattr(e, "team_fee_inr", 0) or 0),
+        free_for_manit=bool(getattr(e, "free_for_manit", True)),
+        manit_register_path=f"/events/{e.id}/register/manit",
         registration_mode=e.registration_mode,
         max_team_size=e.max_team_size,
         upi_id=e.upi_id,
@@ -75,7 +79,12 @@ def _to_public_card(e: Event) -> PublicEventCardOut:
         event_time=e.event_time,
         is_paid=e.is_paid,
         fee_inr=e.fee_inr,
+        team_registration_enabled=bool(getattr(e, "team_registration_enabled", False)),
+        team_fee_inr=int(getattr(e, "team_fee_inr", 0) or 0),
+        free_for_manit=bool(getattr(e, "free_for_manit", True)),
+        manit_register_path=f"/events/{e.id}/register/manit",
         registration_mode=e.registration_mode,
+        max_team_size=e.max_team_size,
         status=e.status,
         is_active=e.is_active,
         is_archived=e.is_archived,
@@ -125,6 +134,25 @@ def list_public_events(db: Session = Depends(get_db)):
     upcoming = [_to_public_card(e) for e in rows if not e.is_archived]
     past = [_to_public_card(e) for e in rows if e.is_archived]
     return PublicEventsResponse(upcoming=upcoming, past=past)
+
+
+@public_router.get("/events/active", response_model=EventOut)
+def get_public_active_event(db: Session = Depends(get_db)):
+    event = db.scalar(
+        select(Event)
+        .where(Event.is_published.is_(True), Event.is_active.is_(True), Event.is_archived.is_(False))
+        .limit(1)
+    )
+    if not event:
+        event = db.scalar(
+            select(Event)
+            .where(Event.is_published.is_(True), Event.is_archived.is_(False))
+            .order_by(Event.created_at.desc())
+            .limit(1)
+        )
+    if not event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No active event found.")
+    return _to_event_out(event)
 
 
 @public_router.get("/events/{event_id}", response_model=EventOut)
@@ -185,8 +213,11 @@ def admin_create_event(
         max_capacity=body.max_capacity,
         is_paid=body.is_paid,
         fee_inr=body.fee_inr if body.is_paid else 0,
+        team_registration_enabled=body.team_registration_enabled,
+        team_fee_inr=body.team_fee_inr if (body.is_paid and body.team_registration_enabled) else 0,
+        free_for_manit=body.free_for_manit,
         registration_mode=body.registration_mode,
-        max_team_size=body.max_team_size if body.registration_mode == "team" else 1,
+        max_team_size=max(2, body.max_team_size) if body.team_registration_enabled else (body.max_team_size if body.registration_mode == "team" else 1),
         upi_id=body.upi_id.strip(),
         coordinators=[c.strip() for c in body.coordinators if c.strip()],
         custom_fields=[f.model_dump() for f in body.custom_fields],
@@ -231,8 +262,14 @@ def admin_update_event(
 
     if not event.is_paid:
         event.fee_inr = 0
-    if event.registration_mode == "individual":
-        event.max_team_size = 1
+        event.team_fee_inr = 0
+    if event.team_registration_enabled:
+        if event.max_team_size < 2:
+            event.max_team_size = 3
+    else:
+        event.team_fee_inr = 0
+        if event.registration_mode == "individual":
+            event.max_team_size = 1
     if event.status == "archived":
         event.is_archived = True
         event.is_active = False

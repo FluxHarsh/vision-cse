@@ -56,9 +56,12 @@ CREATE TABLE IF NOT EXISTS events (
     reg_open_at            VARCHAR(40) NOT NULL DEFAULT '',
     reg_close_at           VARCHAR(40) NOT NULL DEFAULT '',
     max_capacity           INTEGER NOT NULL DEFAULT 100 CHECK (max_capacity >= 0),
-    is_paid                BOOLEAN NOT NULL DEFAULT FALSE,
-    fee_inr                INTEGER NOT NULL DEFAULT 0 CHECK (fee_inr >= 0),
-    registration_mode      VARCHAR(20) NOT NULL DEFAULT 'individual' CHECK (registration_mode IN ('individual', 'team')),
+    is_paid                   BOOLEAN NOT NULL DEFAULT FALSE,
+    fee_inr                   INTEGER NOT NULL DEFAULT 0 CHECK (fee_inr >= 0),
+    team_registration_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    team_fee_inr              INTEGER NOT NULL DEFAULT 0 CHECK (team_fee_inr >= 0),
+    free_for_manit            BOOLEAN NOT NULL DEFAULT TRUE,
+    registration_mode         VARCHAR(20) NOT NULL DEFAULT 'individual' CHECK (registration_mode IN ('individual', 'team')),
     max_team_size          INTEGER NOT NULL DEFAULT 1,
     upi_id                 VARCHAR(120) NOT NULL DEFAULT '',
     upi_qr_filename        VARCHAR(255),
@@ -144,6 +147,10 @@ CREATE TABLE IF NOT EXISTS registrations (
     full_name           VARCHAR(120) NOT NULL,
     email               VARCHAR(255) NOT NULL,
     phone               VARCHAR(30) NOT NULL DEFAULT '',
+    participant_type    VARCHAR(16) NOT NULL DEFAULT 'outside' CHECK (participant_type IN ('manit', 'outside')),
+    scholar_number      VARCHAR(32),
+    is_manit_verified   BOOLEAN NOT NULL DEFAULT FALSE,
+    email_verified_at   TIMESTAMPTZ,
     registration_mode   VARCHAR(20) NOT NULL DEFAULT 'individual',
     team_name           VARCHAR(120),
     team_members        JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -163,6 +170,40 @@ CREATE TABLE IF NOT EXISTS registrations (
 
 CREATE INDEX IF NOT EXISTS ix_registrations_event_id ON registrations (event_id);
 CREATE INDEX IF NOT EXISTS ix_registrations_status ON registrations (status);
+CREATE INDEX IF NOT EXISTS ix_registrations_participant_type ON registrations (participant_type);
+CREATE INDEX IF NOT EXISTS ix_registrations_scholar_number ON registrations (scholar_number);
+
+-- Idempotent ALTER statements for existing PostgreSQL deployments
+ALTER TABLE events ADD COLUMN IF NOT EXISTS free_for_manit BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS team_registration_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS team_fee_inr INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE registrations ADD COLUMN IF NOT EXISTS participant_type VARCHAR(16) NOT NULL DEFAULT 'outside';
+ALTER TABLE registrations ADD COLUMN IF NOT EXISTS scholar_number VARCHAR(32);
+ALTER TABLE registrations ADD COLUMN IF NOT EXISTS is_manit_verified BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE registrations ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
+
+-- MANIT Student Email Verification Challenges (@stu.manit.ac.in OTP + magic link)
+CREATE TABLE IF NOT EXISTS manit_email_verifications (
+    id               VARCHAR(36) PRIMARY KEY,
+    event_id         VARCHAR(36) NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    scholar_number   VARCHAR(32) NOT NULL,
+    email            VARCHAR(255) NOT NULL,
+    otp_hash         VARCHAR(128) NOT NULL,
+    link_token_hash  VARCHAR(128) NOT NULL UNIQUE,
+    proof_token_hash VARCHAR(128) UNIQUE,
+    attempts         INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    max_attempts     INTEGER NOT NULL DEFAULT 5 CHECK (max_attempts >= 1),
+    expires_at       TIMESTAMPTZ NOT NULL,
+    verified_at      TIMESTAMPTZ,
+    proof_expires_at TIMESTAMPTZ,
+    consumed_at      TIMESTAMPTZ,
+    ip_address       VARCHAR(64),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_manit_verif_event_id ON manit_email_verifications (event_id);
+CREATE INDEX IF NOT EXISTS ix_manit_verif_email ON manit_email_verifications (email);
+CREATE INDEX IF NOT EXISTS ix_manit_verif_scholar ON manit_email_verifications (scholar_number);
 
 -- Payment Submissions (Screenshot ONLY — NO UTR)
 CREATE TABLE IF NOT EXISTS payment_submissions (

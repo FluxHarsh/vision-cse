@@ -3,7 +3,7 @@ from app.models.auth import AuthSession, PasswordResetToken, StaffUser, User
 from app.models.certificate import Certificate, CertificateTemplate
 from app.models.engagement import EventAnnouncement, FeedbackResponse, FeedbackSubmissionLock, GalleryItem
 from app.models.event import Event
-from app.models.registration import Coupon, EmailLog, PaymentSubmission, Registration
+from app.models.registration import Coupon, EmailLog, ManitEmailVerification, PaymentSubmission, Registration
 from app.models.resource import EventResource
 from app.models.team import EventTeam, EventTeamMember, TeamTask
 
@@ -20,6 +20,7 @@ __all__ = [
     "Registration",
     "PaymentSubmission",
     "EmailLog",
+    "ManitEmailVerification",
     "AttendanceRecord",
     "CertificateTemplate",
     "Certificate",

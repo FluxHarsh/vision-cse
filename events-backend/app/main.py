@@ -10,7 +10,7 @@ from app.auth.routers import (
     user_auth_router,
 )
 from app.core.config import settings
-from app.core.database import Base, engine
+from app.core.database import Base, engine, ensure_schema_migrations
 from app.models import (  # noqa: F401
     AttendanceRecord,
     AuthSession,
@@ -29,6 +29,7 @@ from app.models import (  # noqa: F401
     FeedbackResponse,
     FeedbackSubmissionLock,
     GalleryItem,
+    ManitEmailVerification,
     StaffUser,
     TeamTask,
     User,
@@ -60,6 +61,7 @@ from app.modules.teams.router import admin_teams_router, moderator_teams_router
 async def lifespan(_app: FastAPI):
     # Ensure tables exist for local dev; in production use SQL migrations (sql/001_schema_postgres.sql)
     Base.metadata.create_all(bind=engine)
+    ensure_schema_migrations(engine)
     yield
 
 

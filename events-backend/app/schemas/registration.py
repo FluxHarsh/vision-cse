@@ -50,6 +50,7 @@ class CouponOut(BaseModel):
 class CouponValidateRequest(BaseModel):
     event_id: str
     code: str
+    registration_type: Literal["individual", "team"] = "individual"
 
 
 class CouponValidateResponse(BaseModel):
@@ -107,6 +108,10 @@ class RegistrationOut(BaseModel):
     full_name: str
     email: EmailStr
     phone: str
+    participant_type: str = "outside"
+    scholar_number: str | None = None
+    is_manit_verified: bool = False
+    email_verified_at: datetime | None = None
     registration_mode: str
     team_name: str | None
     team_members: list[dict]
@@ -137,3 +142,56 @@ class PublicStatusLookupResponse(BaseModel):
     latest_payment_status: str | None = None
     latest_rejection_reason: str = ""
     latest_attempt: int = 0
+
+
+# ==================== MANIT FREE REGISTRATION VERIFICATION ====================
+class ManitVerificationRequest(BaseModel):
+    scholar_number: str = Field(default="", max_length=255)
+    email: str = Field(default="", max_length=255)
+
+
+class ManitVerificationRequestResponse(BaseModel):
+    message: str
+    email: str
+    scholar_number: str
+    expires_in_seconds: int
+    resend_after_seconds: int
+    delivery_mode: str = "console_dev"
+
+
+class ManitVerifyOtpRequest(BaseModel):
+    scholar_number: str = Field(default="", max_length=255)
+    email: str = Field(default="", max_length=255)
+    otp: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
+
+
+class ManitVerifyLinkRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+
+
+class ManitVerificationConfirmedResponse(BaseModel):
+    message: str
+    verification_token: str
+    email: str
+    scholar_number: str
+    expires_in_seconds: int
+
+
+class ManitRegisterRequest(BaseModel):
+    verification_token: str = Field(min_length=16, max_length=256)
+    full_name: str = Field(min_length=2, max_length=120)
+    phone: str = Field(default="", max_length=30)
+    team_name: str = Field(default="", max_length=120)
+    team_members: list[dict] = Field(default_factory=list)
+    custom_answers: dict = Field(default_factory=dict)
+
+
+class ManitRegisterResponse(BaseModel):
+    message: str
+    registration_code: str
+    status: str
+    final_amount_inr: int
+    participant_type: str
+    scholar_number: str
+    email: str
+    qr_token: str
