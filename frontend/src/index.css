@@ -1,4 +1,5 @@
 @import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Figtree:wght@400;500;700&display=swap");
 @import "tailwindcss";
 
 :root {
@@ -573,3 +574,45 @@ button, input, select { font: inherit; }
   .applicant-toolbar > * { flex: 1 1 100%; }
   .applicant-table-wrap { max-height: none; }
 }
+
+/* Recruitment admin: isolated from the application form and Events workspace. */
+.recruit-admin,.recruit-admin-login { --neon:#39ff7a; --ink:#e8fff0; --quiet:#a3bdae; --edge:#23583a; background:#000; color:var(--ink); font-family:"Figtree",sans-serif; font-size:15px; }
+.recruit-admin h1,.recruit-admin h2,.recruit-login-card h1 { font-family:"Chakra Petch",sans-serif; font-weight:700; }
+.recruit-admin-login { min-height:100vh; display:grid; place-items:center; padding:24px; }
+.recruit-login-card { width:min(100%,420px); padding:clamp(24px,6vw,40px) 32px; border:1px solid var(--neon); border-radius:16px; text-align:center; box-shadow:0 0 16px rgba(57,255,122,.38),0 0 55px rgba(57,255,122,.16),inset 0 0 22px rgba(57,255,122,.08); }
+.recruit-admin-kicker { margin:0 0 8px; color:var(--quiet); font-size:.7rem; letter-spacing:.13em; font-weight:700; }
+.recruit-login-card h1 { margin:0; color:var(--neon); font-size:clamp(1.8rem,6vw,2.2rem); text-shadow:0 0 14px rgba(57,255,122,.55); }
+.recruit-login-intro { color:var(--quiet); margin:10px 0 24px; }
+.recruit-login-form,.recruit-login-form label,.recruit-admin-filters label { display:grid; gap:7px; text-align:left; }
+.recruit-login-form { gap:17px; }
+.recruit-login-form label,.recruit-admin-filters label { font-weight:500; color:var(--ink); }
+.recruit-login-form input,.recruit-admin-filters input,.recruit-admin-filters select { width:100%; min-height:46px; padding:0 13px; border:1px solid var(--edge); border-radius:7px; background:#050b07; color:var(--ink); font:inherit; }
+.recruit-login-form input { border-color:var(--neon); }
+.recruit-login-form input::placeholder,.recruit-admin-filters input::placeholder { color:var(--quiet); opacity:1; }
+.recruit-admin button,.recruit-login-form button { min-height:42px; padding:0 16px; border:1px solid var(--neon); border-radius:7px; background:var(--neon); color:#001807; font:inherit; font-weight:700; cursor:pointer; }
+.recruit-admin button:disabled { opacity:.45; cursor:not-allowed; }
+.recruit-admin :focus-visible,.recruit-admin-login :focus-visible { outline:2px solid #fff; outline-offset:3px; }
+.recruit-login-form input:focus,.recruit-admin-filters :is(input,select):focus { border-color:var(--neon); box-shadow:0 0 12px rgba(57,255,122,.28); }
+.recruit-admin { min-height:100vh; }
+.recruit-admin-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; padding:18px clamp(18px,4vw,48px); border-bottom:1px solid var(--neon); box-shadow:0 3px 18px rgba(57,255,122,.18); }
+.recruit-admin-header h1 { margin:0; color:var(--neon); font-size:clamp(1.4rem,3vw,2rem); }
+.recruit-admin-account,.recruit-admin-pagination { display:flex; align-items:center; flex-wrap:wrap; gap:12px; color:var(--quiet); }
+.recruit-admin-account button,.recruit-admin-pagination button { background:transparent; color:var(--neon); }
+.recruit-admin-content { max-width:1440px; margin:auto; padding:clamp(20px,4vw,48px); display:grid; gap:22px; }
+.recruit-admin-content h2 { margin:0; font-size:clamp(1.6rem,4vw,2.2rem); }
+.recruit-admin-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; }
+.recruit-admin-stats article { display:grid; gap:4px; padding:18px 20px; border:1px solid var(--edge); border-radius:10px; background:#061009; }
+.recruit-admin-stats strong { color:var(--neon); font:700 2.4rem/1.1 "Chakra Petch",sans-serif; text-shadow:0 0 12px rgba(57,255,122,.4); }
+.recruit-admin-stats span,.recruit-admin-muted { color:var(--quiet); }
+.recruit-admin-filters { display:grid; grid-template-columns:2fr repeat(3,1fr); gap:12px; }
+.recruit-admin-filters label { min-width:0; font-size:.85rem; }
+.recruit-admin-table { overflow-x:auto; border:1px solid var(--edge); border-radius:10px; box-shadow:0 0 18px rgba(57,255,122,.1); }
+.recruit-admin-table table { width:100%; border-collapse:collapse; white-space:nowrap; text-align:left; }
+.recruit-admin-table th,.recruit-admin-table td { padding:14px 16px; border-bottom:1px solid #143d23; }
+.recruit-admin-table th { color:var(--neon); background:#07120a; font-weight:700; }
+.recruit-admin-table tbody tr:hover { background:#0b2a17; }
+.recruit-admin-table a { color:var(--neon); text-decoration:underline; text-underline-offset:3px; }
+.recruit-admin-message { padding:24px; border:1px solid var(--edge); border-radius:10px; color:var(--quiet); }
+.recruit-admin-error { color:#ff9292; }
+@media(max-width:760px) { .recruit-admin-filters { grid-template-columns:1fr 1fr; }.recruit-admin-filters label:first-child { grid-column:1/-1; }.recruit-login-card { padding:26px 20px; } }
+@media(prefers-reduced-motion:reduce) { .recruit-admin *, .recruit-admin-login * { scroll-behavior:auto; transition:none; animation:none; } }
