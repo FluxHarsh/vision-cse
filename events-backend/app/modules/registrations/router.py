@@ -146,8 +146,10 @@ def _ensure_event_open_for_registration(db: Session, event: Event) -> None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Event capacity has been reached.")
 
 
-def _validate_required_custom_fields(event: Event, custom_answers: dict) -> None:
+def _validate_required_custom_fields(event: Event, custom_answers: dict, participant_type: str) -> None:
     for field in event.custom_fields or []:
+        if field.get("audience", "all") not in ("all", participant_type):
+            continue
         if field.get("required") and not custom_answers.get(field.get("key")):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -268,6 +270,8 @@ def public_register_for_event(
     _ensure_event_open_for_registration(db, event)
 
     normalized_email = email.strip().lower()
+    if len(re.sub(r"\D", "", phone)) < 7:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A valid mobile number is required.")
     if "@" not in normalized_email or len(full_name.strip()) < 2:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Valid full name and email are required.")
 
@@ -284,7 +288,7 @@ def public_register_for_event(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid JSON payload.") from exc
 
     # Enforce required custom fields and single vs outside-only team rules
-    _validate_required_custom_fields(event, custom_answers)
+    _validate_required_custom_fields(event, custom_answers, "outside")
     if not isinstance(team_members, list):
         team_members = []
     effective_mode, clean_team_name, clean_team_members = _validate_and_normalize_outside_team(
@@ -713,6 +717,8 @@ def manit_complete_registration(
         )
 
     full_name = body.full_name.strip()
+    if len(re.sub(r"\D", "", body.phone)) < 7:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A valid mobile number is required.")
     if len(full_name) < 2:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please enter your full name.")
 
@@ -736,7 +742,7 @@ def manit_complete_registration(
         )
 
     custom_answers = body.custom_answers if isinstance(body.custom_answers, dict) else {}
-    _validate_required_custom_fields(event, custom_answers)
+    _validate_required_custom_fields(event, custom_answers, "manit")
 
     base_amt = event.fee_inr if event.is_paid else 0
     reg_code = generate_registration_code()

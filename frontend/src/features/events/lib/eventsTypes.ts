@@ -31,7 +31,10 @@ export interface SessionRecord {
   revoked_at: string | null
 }
 
+export type FieldAudience = 'all' | 'manit' | 'outside'
+
 export interface CustomField {
+  audience?: FieldAudience
   key: string
   label: string
   type: FieldType

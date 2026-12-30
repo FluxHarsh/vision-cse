@@ -334,12 +334,6 @@ export default function ManitRegisterPage() {
                     <small>Participation</small>
                     <strong>Individual (MANIT Student)</strong>
                   </div>
-                  {event.reg_close_at && (
-                    <div className="vc-manit-spec">
-                      <small>Reg. Deadline</small>
-                      <strong>{event.reg_close_at}</strong>
-                    </div>
-                  )}
                   {event.coordinators.length > 0 && (
                     <div className="vc-manit-spec">
                       <small>Coordinators</small>
@@ -530,7 +524,7 @@ export default function ManitRegisterPage() {
                     <form onSubmit={handleCompleteRegistration} style={{ display: 'grid', gap: 16 }}>
                       <div className="vc-receipt" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
                         <span>
-                          <strong>✓ VERIFIED:</strong> {verifiedEmail}
+                          <strong>✓ VERIFIED:</strong> {verifiedEmail} · Scholar number: {verifiedScholar}
                         </span>
                         <strong>FEE: ₹0 (FREE)</strong>
                       </div>
@@ -553,21 +547,12 @@ export default function ManitRegisterPage() {
                           />
                         </div>
                         <div className="vc-field">
-                          <label htmlFor="vc-m-phone">
-                            phone <b>*</b>
-                          </label>
-                          <input
-                            id="vc-m-phone"
-                            type="tel"
-                            required
-                            placeholder="+91 9876543210"
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                          />
+                          <label htmlFor="vc-m-phone">Mobile number <b>*</b></label>
+                          <input id="vc-m-phone" type="tel" required placeholder="+91 9876543210" value={phone} onChange={(e) => setPhone(e.target.value)} />
                         </div>
                       </div>
 
-                      {event.custom_fields.map((cf) => (
+                      {event.custom_fields.filter((cf) => !cf.audience || cf.audience === 'all' || cf.audience === 'manit').map((cf) => (
                         <div className="vc-field" key={cf.key}>
                           <label htmlFor={`vc-m-cf-${cf.key}`}>
                             {cf.label.toLowerCase()} {cf.required && <b>*</b>}
