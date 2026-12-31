@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { RECRUITMENT_OPEN, SITE_ARENA_URL, SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL } from '../../../config/siteConfig'
+import { RECRUITMENT_OPEN, SITE_ARENA_URL, SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL, SITE_WHATSAPP_CHANNEL_URL } from '../../../config/siteConfig'
 import { eventsApiUrl, eventsRequest } from '../../events/lib/eventsApi'
 import { useEventsUserAuth } from '../../events/context/EventsUserAuthContext'
 import type { PublicEventCard, PublicEventsResponse } from '../../events/lib/eventsTypes'
@@ -371,6 +371,9 @@ export default function HomePage() {
               <a href={SITE_INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" /><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" /><line x1="17.5" y1="6.5" x2="17.51" y2="6.5" /></svg>
               </a>
+              <a href={SITE_WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Channel" title="Follow our WhatsApp Channel">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2m5.79 14.01c-.24.68-1.42 1.3-1.95 1.38-.5.07-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.37-.14-.19-1.18-1.57-1.18-3s.75-2.13 1.01-2.42c.27-.29.58-.36.77-.36h.56c.18 0 .42-.07.65.5.24.58.82 2 .89 2.14.07.15.12.32.02.51-.09.19-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.13.58.17.29.75 1.23 1.6 1.99 1.1.98 2.02 1.29 2.31 1.43.29.15.46.12.63-.07.17-.19.72-.84.91-1.13.2-.29.39-.24.65-.14.27.09 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38" /></svg>
+              </a>
               <a href={`mailto:${SITE_EMAIL}`} aria-label={`Email ${SITE_EMAIL}`} title={SITE_EMAIL}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg>
               </a>
@@ -386,7 +389,7 @@ export default function HomePage() {
               <span>Compete. Succeed.</span>
             </h1>
             <p className="vc-hero-sub">
-              The student-driven technical society of the CSE Department at MANIT Bhopal — building strong coding foundations through workshops, contests, AI competitions, and WhatsApp guidance.
+              The student-driven technical society of the CSE Department at MANIT Bhopal — building strong coding foundations through workshops, contests, AI competitions, and our official WhatsApp channel.
               <span className="mono-tag">// Dept. of CSE · MANIT Bhopal</span>
             </p>
             <div className="vc-hero-cta">
@@ -527,12 +530,14 @@ export default function HomePage() {
                   <div className="vc-event-footer">
                     <span className="vc-event-venue">@ {ev.venue} · {ev.note}</span>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <Link
-                        to={portalUser ? '/portal' : '/login'}
-                        className="vc-btn vc-btn-ghost vc-btn-sm"
-                      >
-                        {portalUser ? 'My Events →' : 'Already Registered? Login'}
-                      </Link>
+                      {!(ev.source === 'backend' && ev.regState === 'not_started') && (
+                        <Link
+                          to={portalUser ? '/portal' : '/login'}
+                          className="vc-btn vc-btn-ghost vc-btn-sm"
+                        >
+                          {portalUser ? 'My Events →' : 'Already Registered? Login'}
+                        </Link>
+                      )}
                       {ev.source === 'backend' && ev.regState === 'not_started' ? (
                         <span className="vc-event-static-status">Starting Soon</span>
                       ) : ev.source === 'backend' && ev.regState === 'closed' ? (
@@ -580,7 +585,7 @@ export default function HomePage() {
                   </div>
                   <div className="vc-about-pillar">
                     <strong>Peer &amp; Senior Guidance</strong>
-                    <span>Active mentorship on WhatsApp for doubt-solving, roadmaps, and internship preparation.</span>
+                    <span>Updates, roadmaps, and internship preparation shared on our open WhatsApp Channel.</span>
                   </div>
                 </div>
                 <div className="vc-chip-row">
@@ -589,7 +594,7 @@ export default function HomePage() {
                   <span className="vc-chip">Competitive Coding</span>
                   <span className="vc-chip">AI Competitions</span>
                   <span className="vc-chip">MANIT Contests</span>
-                  <span className="vc-chip">WhatsApp Guidance</span>
+                  <span className="vc-chip">WhatsApp Channel</span>
                 </div>
               </article>
 
@@ -644,7 +649,7 @@ export default function HomePage() {
                 </div>
                 <div className="vc-obj-item">
                   <strong>Teamwork &amp; Guidance</strong>
-                  <span>Collaborate with peers and get continuous doubt-solving and career guidance on WhatsApp.</span>
+                  <span>Stay updated on events, roadmaps, and career guidance through our official WhatsApp Channel.</span>
                 </div>
               </div>
             </article>
@@ -737,7 +742,7 @@ export default function HomePage() {
               <div>
                 <div className="vc-kicker">vision arena</div>
                 <h2 className="vc-title">Compete, Practice &amp; <span className="accent">Level Up.</span></h2>
-                <p className="vc-sub">Vision Arena is live at arena.visioncse.in — built for MANIT Bhopal students with timed coding contests, proctored MCQ assessments, and active WhatsApp mentorship.</p>
+                <p className="vc-sub">Vision Arena is live at arena.visioncse.in — built for MANIT Bhopal students with timed coding contests, proctored MCQ assessments, and updates on our WhatsApp Channel.</p>
               </div>
             </div>
             <div className="vc-arena-grid">
@@ -775,12 +780,12 @@ export default function HomePage() {
 
             <article className="vc-card vc-whatsapp-card">
               <div>
-                <span className="vc-pill-open">● MANIT STUDENTS ONLY</span>
-                <h3>Direct Guidance on WhatsApp</h3>
-                <p>Our official Vision CSE WhatsApp community is reserved exclusively for MANIT Bhopal students for contest announcements, post-contest editorials, DSA &amp; development doubts, and placement guidance. Invite links are shared internally on campus — never posted publicly.</p>
+                <span className="vc-pill-open">● OPEN TO ALL</span>
+                <h3>Official WhatsApp Channel</h3>
+                <p>Follow the official Vision CSE WhatsApp Channel — open to everyone for event announcements, contest updates, post-contest editorials, DSA &amp; development roadmaps, and placement guidance.</p>
               </div>
-              <a href="#contact" className="vc-btn vc-btn-ghost">
-                Contact Society →
+              <a href={SITE_WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer" className="vc-btn vc-btn-primary">
+                Join WhatsApp Channel →
               </a>
             </article>
           </div>
@@ -852,6 +857,7 @@ export default function HomePage() {
                 <div className="vc-social-grid">
                   <a className="vc-social-tile" href={SITE_LINKEDIN_URL} target="_blank" rel="noopener noreferrer">LinkedIn</a>
                   <a className="vc-social-tile" href={SITE_INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">Instagram</a>
+                  <a className="vc-social-tile" href={SITE_WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer">WhatsApp Channel</a>
                 </div>
               </div>
 
