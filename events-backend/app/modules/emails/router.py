@@ -367,7 +367,7 @@ def staff_create_announcement(
     ev = db.scalar(select(Event).where(Event.id == body.event_id))
     if not ev:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
-    if body.send_email_now and staff.role != "admin":
+    if body.send_email_now and staff.role not in ("admin", "superadmin"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only Admins can send email broadcasts.")
 
     row = EventAnnouncement(

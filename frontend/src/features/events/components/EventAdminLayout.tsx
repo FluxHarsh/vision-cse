@@ -53,7 +53,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/event/admin/certificates', label: 'Certificates', icon: <IconAward />, adminOnly: true, group: 'Content' },
   { to: '/event/admin/gallery', label: 'Gallery', icon: <IconImage />, group: 'Content' },
   { to: '/event/admin/feedback', label: 'Feedback', icon: <IconStar />, group: 'Content' },
-  { to: '/event/admin/emails', label: 'Emails & Alerts', icon: <IconMail />, group: 'System' },
+  { to: '/event/admin/emails', label: 'Emails & Alerts', icon: <IconMail />, adminOnly: true, group: 'System' },
 ]
 
 export default function EventAdminLayout() {

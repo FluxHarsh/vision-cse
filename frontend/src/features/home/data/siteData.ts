@@ -131,27 +131,31 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   // ==================== CODECRUX 2.0 (Event Gallery + General Gallery) ====================
   { id: 'cc2-1', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: '2nd & 3rd Year', src: '/photos/events/codecrux2/codecrux2-2nd-3rd-year.webp', showInGeneral: true },
   { id: 'cc2-2', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'Debug Your Thoughts Board', src: '/photos/events/codecrux2/codecrux2-debug-thoughts.webp', showInGeneral: false },
+  { id: 'cc2-3', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'Live Coding Session in Auditorium', src: '/photos/events/codecrux2/codecrux2-auditorium-session.webp', showInGeneral: true },
+  { id: 'cc2-4', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: '4th Year Senior Guidance Session', src: '/photos/events/codecrux2/codecrux2-4th-year-guidance.webp', showInGeneral: true },
+  { id: 'cc2-5', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'CodeCrux 2.0 Stage Setup', src: '/photos/events/codecrux2/codecrux2-stage-decor.webp', showInGeneral: false },
+  { id: 'cc2-6', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'CodeCrux 2.0 Team & Full Crowd', src: '/photos/events/codecrux2/codecrux2-full-crowd.webp', showInGeneral: true },
 
-  // ==================== CODECRUX 1.0 (All 5 unique auditorium photos; 1 highlight in /gallery) ====================
+  // ==================== CODECRUX 1.0 (All 5 unique auditorium photos; 3 highlights in /gallery) ====================
   { id: 'cc1-1', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Vision CSE Team & Full Auditorium', src: '/photos/events/codecrux1/codecrux1-team-auditorium.webp', showInGeneral: true },
   { id: 'cc1-2', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Live CP & DSA Coding Session', src: '/photos/events/codecrux1/codecrux1-coding-session.webp', showInGeneral: true },
-  { id: 'cc1-3', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Packed Auditorium Crowd', src: '/photos/events/codecrux1/codecrux1-packed-hall.webp', showInGeneral: false },
+  { id: 'cc1-3', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Packed Auditorium Crowd', src: '/photos/events/codecrux1/codecrux1-packed-hall.webp', showInGeneral: true },
   { id: 'cc1-4', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Hands-On Problem Solving Rows', src: '/photos/events/codecrux1/codecrux1-laptop-rows.webp', showInGeneral: false },
   { id: 'cc1-5', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Stage & Projector Session', src: '/photos/events/codecrux1/codecrux1-stage-angle.webp', showInGeneral: false },
 
-  // ==================== WEBVISION FEB 2026 (All 6 unique photos; 1 highlight in /gallery) ====================
+  // ==================== WEBVISION FEB 2026 (All 6 unique photos; 3 highlights in /gallery) ====================
   { id: 'wv-1', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Participants & Team on Stage', src: '/photos/events/webvision/webvision-stage-group.webp', showInGeneral: true },
   { id: 'wv-2', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Live Web Dev Demo Session', src: '/photos/events/webvision/webvision-live-demo.webp', showInGeneral: true },
-  { id: 'wv-3', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Hands-On Frontend Build', src: '/photos/events/webvision/webvision-hands-on.webp', showInGeneral: false },
+  { id: 'wv-3', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Hands-On Frontend Build', src: '/photos/events/webvision/webvision-hands-on.webp', showInGeneral: true },
   { id: 'wv-4', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Drop Your Thoughts Board', src: '/photos/events/webvision/webvision-thoughts-board.webp', showInGeneral: false },
   { id: 'wv-5', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Auditorium Walkthrough View', src: '/photos/events/webvision/webvision-projector-view.webp', showInGeneral: false },
   { id: 'wv-6', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Full Workshop Hall', src: '/photos/events/webvision/webvision-auditorium-wide.webp', showInGeneral: false },
 
-  // ==================== MAFFICK 2026 (All 6 unique items — Past Event Gallery ONLY) ====================
+  // ==================== MAFFICK 2026 (All 6 unique items; 1 highlight in /gallery) ====================
   { id: 'mf-1', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'Binary Bets — Quiz Betting', src: '/photos/events/maffick/maffick-binary-bets.webp', showInGeneral: false, fit: 'contain' },
   { id: 'mf-2', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'Prompt Heist — AI Challenge', src: '/photos/events/maffick/maffick-prompt-heist.webp', showInGeneral: false, fit: 'contain' },
   { id: 'mf-3', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'Console Clash — Gaming Arena', src: '/photos/events/maffick/maffick-console-clash.webp', showInGeneral: false, fit: 'contain' },
-  { id: 'mf-4', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'Live Bot Arena Crowd', src: '/photos/events/maffick/maffick-bot-arena.webp', showInGeneral: false, fit: 'cover' },
+  { id: 'mf-4', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'Live Bot Arena Crowd', src: '/photos/events/maffick/maffick-bot-arena.webp', showInGeneral: true, fit: 'cover' },
   { id: 'mf-5', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'Console Gaming Desk', src: '/photos/events/maffick/maffick-gaming-desk.webp', showInGeneral: false, fit: 'cover' },
   { id: 'mf-6', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'LRC Arena Setup', src: '/photos/events/maffick/maffick-venue-setup.webp', showInGeneral: false, fit: 'cover' },
 
