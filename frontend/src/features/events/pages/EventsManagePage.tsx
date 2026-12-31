@@ -4,8 +4,7 @@ import StatusPill from '../components/StatusPill'
 import { useEventsToast } from '../components/EventAdminLayout'
 import { useEventsStaffAuth } from '../context/EventsAuthContext'
 import { eventsApiUrl, eventsRequest, eventsUploadFile } from '../lib/eventsApi'
-import type { CustomField, EventRecord, EventStatus, FieldType, RegMode, RegistrationTier } from '../lib/eventsTypes'
-import { isDuplicateBuiltInField, normalizeFieldKey } from '../lib/customFields'
+import type { CustomField, EventRecord, EventStatus, FieldType, FieldAudience, RegMode, RegistrationTier } from '../lib/eventsTypes'
 
 interface TierDraft {
   key: string
@@ -22,7 +21,6 @@ function tierKey(size: number): string {
 function defaultTierLabel(size: number): string {
   return size <= 1 ? 'Individual' : `Team of ${size}`
 }
-
 interface FormState {
   title: string
   summary: string
@@ -248,6 +246,7 @@ export default function EventsManagePage() {
   const [cfType, setCfType] = useState<FieldType>('text')
   const [cfOptions, setCfOptions] = useState('')
   const [cfRequired, setCfRequired] = useState(false)
+  const [cfAudience, setCfAudience] = useState<FieldAudience>('all')
 
   const loadEvents = useCallback(async () => {
     try {
@@ -329,16 +328,14 @@ export default function EventsManagePage() {
   const addCustomField = () => {
     const label = cfLabel.trim()
     if (!label) return
-    const key = normalizeFieldKey(label) || `field_${Date.now()}`
-    if (isDuplicateBuiltInField({ key, label }, { isManit: form.free_for_manit })) {
-      notify(`"${label}" is already collected automatically (Name, Email, Phone${form.free_for_manit ? ', MANIT Scholar No.' : ''}). Add only extra fields.`, 'warn')
-      return
-    }
+    const baseKey = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `field_${Date.now()}`
+    const key = (cfAudience === 'all' ? baseKey : `${cfAudience}_${baseKey}`).slice(0, 64)
     if (form.custom_fields.some((f) => f.key === key)) {
       notify(`Field "${key}" already exists.`, 'warn')
       return
     }
     const next: CustomField = {
+      audience: cfAudience,
       key,
       label,
       type: cfType,
@@ -571,22 +568,6 @@ export default function EventsManagePage() {
                 />
               </div>
               <div className="vc-ea-field">
-                <label>Registration Close Date</label>
-                <input
-                  type="date"
-                  min={form.reg_open_at || undefined}
-                  value={form.reg_close_at}
-                  onClick={(e) => {
-                    try {
-                      e.currentTarget.showPicker?.()
-                    } catch {
-                      // ignore browsers blocking programmatic picker
-                    }
-                  }}
-                  onChange={(e) => setForm({ ...form, reg_close_at: e.target.value })}
-                />
-              </div>
-              <div className="vc-ea-field">
                 <label>Max Capacity</label>
                 <input type="number" min={0} value={form.max_capacity} onChange={(e) => setForm({ ...form, max_capacity: Number(e.target.value) })} />
               </div>
@@ -723,8 +704,7 @@ export default function EventsManagePage() {
                       </button>
                     </div>
                   )
-                })}
-              </div>
+                })}              </div>
             </div>
 
             <div className="vc-ea-row" style={{ gap: 18 }}>
@@ -740,19 +720,18 @@ export default function EventsManagePage() {
 
           <div className="vc-ea-card">
             <h2 className="vc-ea-card-title">Custom Registration Fields ({form.custom_fields.length})</h2>
-            <p className="vc-ea-small vc-ea-muted" style={{ margin: 0 }}>
-              <strong>Name</strong>, <strong>Email</strong>, <strong>Phone</strong>{form.free_for_manit ? ' (and MANIT Scholar No.)' : ''} are already asked automatically — only add extra questions here (e.g., Branch, Year, T-Shirt Size).
-            </p>
-            {form.custom_fields.length > 0 && (
+            <p className="vc-ea-muted">Choose who sees each field. Common fields appear on both forms.</p>
+            <p className="vc-ea-muted"><strong>Always required for everyone:</strong> Name, Email, Mobile number. MANIT students also provide their scholar number during verification.</p>            {form.custom_fields.length > 0 && (
               <div className="vc-ea-table-wrap">
                 <table>
-                  <thead><tr><th>Key</th><th>Label</th><th>Type</th><th>Required</th><th /></tr></thead>
+                  <thead><tr><th>Key</th><th>Label</th><th>Type</th><th>Audience</th><th>Required</th><th /></tr></thead>
                   <tbody>
                     {form.custom_fields.map((f, i) => (
                       <tr key={f.key}>
                         <td><code>{f.key}</code></td>
                         <td><strong>{f.label}</strong>{f.options.length > 0 && <div className="vc-ea-small vc-ea-muted">{f.options.join(', ')}</div>}</td>
                         <td><span className="vc-ea-pill">{f.type}</span></td>
+                        <td>{f.audience === 'manit' ? 'MANIT' : f.audience === 'outside' ? 'Non-MANIT' : 'Everyone'}</td>
                         <td>{f.required ? 'Yes' : 'No'}</td>
                         <td>
                           <button type="button" className="vc-ea-btn vc-ea-btn-sm vc-ea-btn-danger" onClick={() => setForm((p) => ({ ...p, custom_fields: p.custom_fields.filter((_, idx) => idx !== i) }))}>
@@ -766,6 +745,9 @@ export default function EventsManagePage() {
               </div>
             )}
             <div className="vc-ea-row">
+              <label>Field audience <select className="vc-ea-select" value={cfAudience} onChange={(e) => setCfAudience(e.target.value as FieldAudience)}>
+                <option value="all">Everyone</option><option value="manit">MANIT students</option><option value="outside">Non-MANIT students</option>
+              </select></label>
               <input className="vc-ea-input" style={{ maxWidth: 220 }} placeholder="Label (e.g. Scholar ID)" value={cfLabel} onChange={(e) => setCfLabel(e.target.value)} />
               <select className="vc-ea-select" style={{ maxWidth: 140 }} value={cfType} onChange={(e) => setCfType(e.target.value as FieldType)}>
                 <option value="text">Text</option>

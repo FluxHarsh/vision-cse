@@ -8,6 +8,7 @@ FieldType = Literal["text", "email", "number", "url", "select", "checkbox", "tex
 
 
 class CustomFieldSchema(BaseModel):
+    audience: Literal["all", "manit", "outside"] = "all"
     key: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9_]+$")
     label: str = Field(min_length=1, max_length=120)
     type: FieldType = "text"

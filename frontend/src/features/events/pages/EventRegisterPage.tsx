@@ -368,12 +368,6 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                     <small>Options</small>
                     <strong>{participationText}</strong>
                   </div>
-                  {event.reg_close_at && (
-                    <div className="vc-manit-spec">
-                      <small>Reg. Deadline</small>
-                      <strong>{event.reg_close_at}</strong>
-                    </div>
-                  )}
                   {event.coordinators.length > 0 && (
                     <div className="vc-manit-spec">
                       <small>Coordinators</small>
@@ -714,7 +708,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                     )}
 
                     {event.custom_fields
-                      .filter((cf) => !isDuplicateBuiltInField(cf))
+                      .filter((cf) => !cf.audience || cf.audience === 'all' || cf.audience === 'outside')
                       .map((cf) => (
                       <div className="vc-field" key={cf.key}>
                         <label htmlFor={`vc-out-cf-${cf.key}`}>
@@ -786,6 +780,19 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                         )}
                       </div>
                     ))}
+
+                    {event.upi_qr_url && (
+                      <div className="vc-reg-upi-box">
+                        <div style={{ display: 'grid', gap: 8 }}>
+                          <div className="vc-manit-hint">NON-MANIT EVENT QR</div>
+                          <img
+                            className="vc-reg-upi-qr"
+                            src={eventsApiUrl(event.upi_qr_url)}
+                            alt="Non-MANIT event QR code"
+                          />
+                        </div>
+                      </div>
+                    )}
 
                     {event.is_paid && baseAmount > 0 && (
                       <>
@@ -884,28 +891,8 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                               </div>
                             )}
                           </div>
-                          {requiresScreenshot && activeQrUrl && (
-                            <div style={{ display: 'grid', justifyItems: 'center', gap: 6 }}>
-                              <img
-                                key={activeQrUrl}
-                                className="vc-reg-upi-qr"
-                                src={eventsApiUrl(activeQrUrl)}
-                                alt={`UPI QR code for ₹${payableAmount}`}
-                              />
-                              <span
-                                className="vc-manit-hint"
-                                style={{
-                                  fontSize: '0.72rem',
-                                  color: usingCouponQr ? 'var(--vc-accent)' : 'var(--vc-muted)',
-                                  textAlign: 'center',
-                                }}
-                              >
-                                {usingCouponQr
-                                  ? `QR updated for ${appliedCouponCode} (₹${payableAmount})`
-                                  : `Scan to pay ₹${payableAmount}`}
-                              </span>
-                            </div>
-                          )}
+
+
                         </div>
 
                         {requiresScreenshot && (
