@@ -1,95 +1,37 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { SITE_EMAIL } from '../../../config/siteConfig'
-import { eventsApiUrl, eventsRequest } from '../../events/lib/eventsApi'
-import type { PublicEventCard, PublicEventsResponse } from '../../events/lib/eventsTypes'
-import { EVENTS, GALLERY_PHOTOS, type GalleryPhoto, type VisionEvent } from '../data/siteData'
+import { GALLERY_PHOTOS, type GalleryPhoto } from '../data/siteData'
 import SiteHeader from '../components/SiteHeader'
 import '../styles/home.css'
 import '../styles/placements.css'
 
-type GalleryFilter = 'all' | 'codecrux2' | 'webwizards' | 'codecrux1'
-
-interface PastDisplayEvent extends VisionEvent {
-  source: 'static' | 'backend'
-  backendId?: string
-  bannerUrl?: string | null
-}
-
-const STATIC_PAST_EVENTS: PastDisplayEvent[] = EVENTS.filter(
-  (ev) => ev.kind === 'completed',
-).map((ev) => ({ ...ev, source: 'static' }))
-
-function isStaticPastDuplicate(title: string): boolean {
-  const t = title.toLowerCase()
-  if (t.includes('codecrux')) {
-    return /\b(1\.?0|2\.?0|first\s+edition|second\s+edition)\b/.test(t) || t.trim() === 'codecrux'
-  }
-  if (t.includes('webwizards') && t.includes('2026')) return true
-  return false
-}
-
-function mapPastBackendEvent(card: PublicEventCard): PastDisplayEvent {
-  return {
-    id: `BE-${card.id}`,
-    backendId: card.id,
-    source: 'backend',
-    galleryKey: 'codecrux2',
-    title: card.title,
-    kind: 'completed',
-    type: 'PAST EVENT',
-    status: card.status === 'archived' ? 'ARCHIVED' : 'CLOSED',
-    statusClass: card.status === 'archived' ? 'status-fast' : 'status-soon',
-    date: card.event_date || 'Date TBA',
-    time: card.event_time || 'Time TBA',
-    venue: card.venue || 'MANIT Bhopal',
-    desc: card.summary || 'Official Vision CSE event — open details to view photos & highlights.',
-    tags: [
-      card.is_paid ? `₹${card.fee_inr}` : 'Free',
-      card.team_registration_enabled ? `Team of ${Math.max(2, card.max_team_size || 3)}` : 'Individual',
-    ],
-    note: '',
-    bannerUrl: card.banner_url ? eventsApiUrl(card.banner_url) : null,
-  }
-}
+type GalleryFilter = 'all' | 'vision-party' | 'recruitment-2026' | 'webwizards' | 'codecrux1' | 'codecrux2' | 'maffick'
 
 const FILTER_OPTIONS: ReadonlyArray<readonly [GalleryFilter, string]> = [
-  ['all', 'All Photos'],
+  ['all', 'All Highlights'],
+  ['vision-party', 'Vision Party'],
+  ['recruitment-2026', 'Recruitment 2026'],
   ['codecrux2', 'CodeCrux 2.0'],
-  ['webwizards', 'WebWizards'],
+  ['webwizards', 'WebVision'],
   ['codecrux1', 'CodeCrux 1.0'],
 ]
 
 export default function GalleryPage() {
-  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const initialParam = searchParams.get('event')
   const validInitial: GalleryFilter =
-    initialParam === 'codecrux2' || initialParam === 'webwizards' || initialParam === 'codecrux1'
+    initialParam === 'vision-party' ||
+    initialParam === 'recruitment-2026' ||
+    initialParam === 'webwizards' ||
+    initialParam === 'codecrux1' ||
+    initialParam === 'codecrux2' ||
+    initialParam === 'maffick'
       ? initialParam
       : 'all'
 
   const [galFilter, setGalFilter] = useState<GalleryFilter>(validInitial)
-  const [backendEvents, setBackendEvents] = useState<PublicEventsResponse | null>(null)
-  const [eventsFeedState, setEventsFeedState] = useState<'loading' | 'live' | 'offline'>('loading')
   const [lightboxState, setLightboxState] = useState<{ list: GalleryPhoto[]; index: number } | null>(null)
-
-  useEffect(() => {
-    let active = true
-    eventsRequest<PublicEventsResponse>('/api/v1/public/events')
-      .then((res) => {
-        if (!active) return
-        setBackendEvents(res)
-        setEventsFeedState('live')
-      })
-      .catch(() => {
-        if (!active) return
-        setEventsFeedState('offline')
-      })
-    return () => {
-      active = false
-    }
-  }, [])
 
   useEffect(() => {
     if (!lightboxState) return
@@ -106,18 +48,12 @@ export default function GalleryPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [lightboxState])
 
-  const pastEvents = useMemo<PastDisplayEvent[]>(() => {
-    if (eventsFeedState === 'live' && backendEvents) {
-      const livePast = backendEvents.past
-        .filter((e) => !isStaticPastDuplicate(e.title))
-        .map(mapPastBackendEvent)
-      return [...STATIC_PAST_EVENTS, ...livePast]
-    }
-    return STATIC_PAST_EVENTS
-  }, [backendEvents, eventsFeedState])
-
   const filteredPhotos = useMemo(
-    () => GALLERY_PHOTOS.filter((p) => galFilter === 'all' || p.event === galFilter),
+    () =>
+      GALLERY_PHOTOS.filter((p) => {
+        if (galFilter === 'all') return p.showInGeneral !== false
+        return p.event === galFilter && p.showInGeneral !== false
+      }),
     [galFilter],
   )
 
@@ -130,11 +66,6 @@ export default function GalleryPage() {
     }
   }
 
-  const openEventGallery = (ev: PastDisplayEvent) => {
-    const targetId = ev.source === 'backend' && ev.backendId ? ev.backendId : ev.id
-    navigate(`/events/${encodeURIComponent(targetId)}/gallery`)
-  }
-
   const currentLbPhoto = lightboxState ? lightboxState.list[lightboxState.index] : null
 
   return (
@@ -145,61 +76,21 @@ export default function GalleryPage() {
         <div className="vc-container">
           <div className="vc-section-head">
             <div>
-              <div className="vc-kicker">past events &amp; gallery</div>
+              <div className="vc-kicker">photo gallery</div>
               <h1 className="vc-title" style={{ fontSize: 'clamp(2.2rem, 5vw, 3.8rem)' }}>
                 Moments From <span className="accent">Vision CSE.</span>
               </h1>
               <p className="vc-sub">
-                Explore highlights, event archives, and photo galleries from CodeCrux 2.0, WebWizards, and past campus editions.
+                Selected snapshots from Vision Party, workshops, and club highlights. Looking for full event albums? Open Past Events.
               </p>
             </div>
-            <Link to="/" className="vc-btn vc-btn-ghost">← Back to Home</Link>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Link to="/past-events" className="vc-btn vc-btn-primary">View Past Events →</Link>
+              <Link to="/" className="vc-btn vc-btn-ghost">← Back to Home</Link>
+            </div>
           </div>
 
-          {pastEvents.length > 0 && (
-            <section className="vc-gallery-section" aria-label="Past Events">
-              <div className="vc-team-section-head" style={{ marginBottom: 20 }}>
-                <h2>Past Editions &amp; Workshops</h2>
-                <span>{pastEvents.length} Events</span>
-              </div>
-              <div className="vc-past-events-grid">
-                {pastEvents.map((ev) => (
-                  <article className="vc-card vc-event-card" key={ev.id}>
-                    {ev.bannerUrl && (
-                      <img className="vc-event-banner" src={ev.bannerUrl} alt={`${ev.title} banner`} loading="lazy" />
-                    )}
-                    <div className="vc-event-top">
-                      <span className="vc-event-type">// {ev.type}</span>
-                      <span className={`vc-status-badge ${ev.statusClass}`}>{ev.status}</span>
-                    </div>
-                    <h3>{ev.title}</h3>
-                    <div className="vc-event-date">
-                      <span>▸ {ev.date}</span>
-                      <span>▸ {ev.time}</span>
-                    </div>
-                    <p>{ev.desc}</p>
-                    <div className="vc-event-tags">
-                      {ev.tags.map((t) => (
-                        <span className="vc-event-tag" key={t}>#{t}</span>
-                      ))}
-                    </div>
-                    <div className="vc-event-footer">
-                      <span className="vc-event-venue">@ {ev.venue}</span>
-                      <button
-                        className="vc-btn vc-btn-ghost vc-btn-sm"
-                        type="button"
-                        onClick={() => openEventGallery(ev)}
-                      >
-                        View Event Gallery →
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <section aria-label="Photo Gallery" style={{ marginTop: 48 }}>
+          <section aria-label="Photo Gallery">
             <div className="vc-team-section-head" style={{ marginBottom: 20 }}>
               <h2>Photo Highlights</h2>
               <span>{filteredPhotos.length} Photo{filteredPhotos.length === 1 ? '' : 's'}</span>
@@ -222,7 +113,9 @@ export default function GalleryPage() {
 
             <div className="vc-gallery-grid">
               {filteredPhotos.length === 0 ? (
-                <div className="vc-empty">No photos matched this filter.</div>
+                <div className="vc-card" style={{ padding: 28, gridColumn: '1 / -1', textAlign: 'center', color: 'var(--vc-muted)' }}>
+                  No photos in this category yet.
+                </div>
               ) : (
                 filteredPhotos.map((p, idx) => (
                   <button
@@ -233,12 +126,20 @@ export default function GalleryPage() {
                     aria-label={`Open photo: ${p.title}`}
                   >
                     <div className="vc-gallery-art">
-                      <div className="vc-gallery-art-badge">
-                        <span>{p.eventLabel}</span>
-                        <strong>{p.title}</strong>
-                        {!p.src && <span style={{ color: 'var(--vc-muted-dim)' }}>Photo coming soon</span>}
-                      </div>
-                      {p.src && <img src={p.src} alt={`${p.title} — ${p.eventLabel}`} loading="lazy" />}
+                      {p.src ? (
+                        <img
+                          src={p.src}
+                          alt={`${p.title} — ${p.eventLabel}`}
+                          loading="lazy"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      ) : (
+                        <div className="vc-gallery-art-badge">
+                          <span>{p.eventLabel}</span>
+                          <strong>{p.title}</strong>
+                          <span style={{ color: 'var(--vc-muted-dim)' }}>Photo coming soon</span>
+                        </div>
+                      )}
                     </div>
                     <div className="vc-gallery-caption">
                       <strong>{p.title}</strong>
@@ -257,6 +158,7 @@ export default function GalleryPage() {
           <span>© {new Date().getFullYear()} Vision CSE — MANIT Bhopal.</span>
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
             <Link to="/">Home</Link>
+            <Link to="/past-events">Past Events</Link>
             <Link to="/team">Team</Link>
             <Link to="/recruitment">Recruitment</Link>
             <a href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a>
@@ -275,12 +177,19 @@ export default function GalleryPage() {
           <div className="vc-lb-inner">
             <div className="vc-lb-stage">
               <div className="vc-gallery-art">
-                <div className="vc-gallery-art-badge">
-                  <span>{currentLbPhoto.eventLabel} · {currentLbPhoto.date}</span>
-                  <strong style={{ fontSize: '1.4rem' }}>{currentLbPhoto.title}</strong>
-                  {!currentLbPhoto.src && <span style={{ color: 'var(--vc-muted-dim)' }}>Photo coming soon</span>}
-                </div>
-                {currentLbPhoto.src && <img src={currentLbPhoto.src} alt={currentLbPhoto.title} />}
+                {currentLbPhoto.src ? (
+                  <img
+                    src={currentLbPhoto.src}
+                    alt={currentLbPhoto.title}
+                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', background: '#050805' }}
+                  />
+                ) : (
+                  <div className="vc-gallery-art-badge">
+                    <span>{currentLbPhoto.eventLabel} · {currentLbPhoto.date}</span>
+                    <strong style={{ fontSize: 'var(--fs-heading)' }}>{currentLbPhoto.title}</strong>
+                    <span style={{ color: 'var(--vc-muted-dim)' }}>Photo coming soon</span>
+                  </div>
+                )}
               </div>
             </div>
             <div className="vc-lb-bar">

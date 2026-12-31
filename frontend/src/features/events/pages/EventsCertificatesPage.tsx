@@ -36,11 +36,13 @@ export default function EventsCertificatesPage() {
   const [generating, setGenerating] = useState(false)
   const [regenerate, setRegenerate] = useState(false)
   const [notifyEmail, setNotifyEmail] = useState(false)
+  const [requireAllDays, setRequireAllDays] = useState(false)
 
-  const loadOverview = useCallback(async (eid: string) => {
+  const loadOverview = useCallback(async (eid: string, allDays = false) => {
     if (!eid) return
     try {
-      const res = await eventsRequest<AdminCertificateOverview>(`/api/v1/admin/certificates?event_id=${encodeURIComponent(eid)}`, {}, 'admin')
+      const qs = `event_id=${encodeURIComponent(eid)}&require_all_days=${allDays ? 'true' : 'false'}`
+      const res = await eventsRequest<AdminCertificateOverview>(`/api/v1/admin/certificates?${qs}`, {}, 'admin')
       setOverview(res)
       setLayout(res.template?.layout ?? DEFAULT_LAYOUT)
     } catch (err) {
@@ -56,7 +58,7 @@ export default function EventsCertificatesPage() {
         if (list.length > 0) {
           const picked = (list.find((e) => e.is_active) ?? list[0]).id
           setEventId(picked)
-          loadOverview(picked)
+          loadOverview(picked, false)
         }
       })
       .catch(() => {})
@@ -75,7 +77,7 @@ export default function EventsCertificatesPage() {
       form.append('file', file)
       await eventsUploadForm('/api/v1/admin/certificates/template', form, 'admin')
       notify(`Template "${file.name}" uploaded. Click on the preview to position the name.`, 'ok')
-      await loadOverview(eventId)
+      await loadOverview(eventId, requireAllDays)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Upload failed', 'err')
     } finally {
@@ -100,7 +102,7 @@ export default function EventsCertificatesPage() {
     try {
       await eventsRequest(`/api/v1/admin/certificates/template/${eventId}/layout`, { method: 'PUT', body: JSON.stringify(layout) }, 'admin')
       notify('Name layout saved.', 'ok')
-      await loadOverview(eventId)
+      await loadOverview(eventId, requireAllDays)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Save failed', 'err')
     } finally {
@@ -117,11 +119,19 @@ export default function EventsCertificatesPage() {
       }
       const res = await eventsRequest<{ message: string; generated_count: number }>(
         '/api/v1/admin/certificates/generate',
-        { method: 'POST', body: JSON.stringify({ event_id: eventId, regenerate_existing: regenerate, notify_by_email: notifyEmail }) },
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            event_id: eventId,
+            regenerate_existing: regenerate,
+            notify_by_email: notifyEmail,
+            require_all_days: requireAllDays,
+          }),
+        },
         'admin',
       )
       notify(res.message, res.generated_count > 0 ? 'ok' : 'warn')
-      await loadOverview(eventId)
+      await loadOverview(eventId, requireAllDays)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Generation failed', 'err')
     } finally {
@@ -134,7 +144,7 @@ export default function EventsCertificatesPage() {
     try {
       await eventsRequest(`/api/v1/admin/certificates/${c.id}`, { method: 'DELETE' }, 'admin')
       notify('Certificate deleted.', 'warn')
-      await loadOverview(eventId)
+      await loadOverview(eventId, requireAllDays)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Delete failed', 'err')
     }
@@ -150,7 +160,7 @@ export default function EventsCertificatesPage() {
           <p className="vc-ea-sub">Upload a PNG/JPG/PDF template, position the participant name, and batch-generate PDFs.</p>
         </div>
         {events.length > 0 && (
-          <select className="vc-ea-select" style={{ maxWidth: 280 }} value={eventId} onChange={(e) => { setEventId(e.target.value); loadOverview(e.target.value) }}>
+          <select className="vc-ea-select" style={{ maxWidth: 280 }} value={eventId} onChange={(e) => { setEventId(e.target.value); setRequireAllDays(false); loadOverview(e.target.value, false) }}>
             {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.title}{ev.is_active ? ' (Active)' : ''}</option>)}
           </select>
         )}
@@ -161,7 +171,15 @@ export default function EventsCertificatesPage() {
       ) : (
         <>
           <div className="vc-ea-grid-3">
-            <div className="vc-ea-kpi"><div className="vc-ea-kpi-label">Eligible (Attended)</div><div className="vc-ea-kpi-val" style={{ color: 'var(--ea-info)' }}>{overview?.eligible_count ?? 0}</div></div>
+            <div className="vc-ea-kpi">
+              <div className="vc-ea-kpi-label">{requireAllDays ? 'Eligible (All Days)' : 'Eligible (Attended)'}</div>
+              <div className="vc-ea-kpi-val" style={{ color: 'var(--ea-info)' }}>{overview?.eligible_count ?? 0}</div>
+              {(overview?.total_event_days ?? 0) > 1 && (
+                <div className="vc-ea-small vc-ea-muted" style={{ marginTop: 4 }}>
+                  Any day: {overview?.eligible_any_day_count ?? overview?.eligible_count ?? 0} · All {overview?.total_event_days} days: {overview?.eligible_all_days_count ?? 0}
+                </div>
+              )}
+            </div>
             <div className="vc-ea-kpi"><div className="vc-ea-kpi-label">Generated PDFs</div><div className="vc-ea-kpi-val" style={{ color: 'var(--ea-accent-bright)' }}>{overview?.certificates.length ?? 0}</div></div>
             <div className="vc-ea-kpi">
               <div className="vc-ea-kpi-label">Template</div>
@@ -239,7 +257,21 @@ export default function EventsCertificatesPage() {
 
               <div className="vc-ea-divider" />
               <div className="vc-ea-row" style={{ justifyContent: 'space-between' }}>
-                <div className="vc-ea-row" style={{ gap: 16 }}>
+                <div className="vc-ea-row" style={{ gap: 16, flexWrap: 'wrap' }}>
+                  {(overview?.total_event_days ?? 0) > 1 && (
+                    <label className="vc-ea-check">
+                      <input
+                        type="checkbox"
+                        checked={requireAllDays}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                          setRequireAllDays(next)
+                          void loadOverview(eventId, next)
+                        }}
+                      />
+                      Require ALL {overview?.total_event_days} event days ({overview?.eligible_all_days_count ?? 0})
+                    </label>
+                  )}
                   <label className="vc-ea-check"><input type="checkbox" checked={regenerate} onChange={(e) => setRegenerate(e.target.checked)} /> Regenerate existing PDFs</label>
                   <label className="vc-ea-check"><input type="checkbox" checked={notifyEmail} onChange={(e) => setNotifyEmail(e.target.checked)} /> Email participants</label>
                 </div>

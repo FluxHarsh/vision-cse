@@ -86,7 +86,7 @@ export function ArenaShell({ children }: { children: ReactNode }) {
       <header className="a-topbar">
         <div className="a-topbar-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-            <Link to="/arena" className="a-topbar-brand">
+            <a href="https://visioncse.in" className="a-topbar-brand">
               <span className="a-brand-mark">
                 <img src="/graphics/vision-mark.svg" alt="" width={16} height={16} />
               </span>
@@ -94,7 +94,7 @@ export function ArenaShell({ children }: { children: ReactNode }) {
                 VISION <span className="a-slash">/</span>{' '}
                 <span className="a-arena-tag">ARENA</span>
               </span>
-            </Link>
+            </a>
 
             <nav className="a-nav-links" aria-label="Arena navigation">
               <Link to="/arena" className={`a-nav-link ${isContests ? 'is-active' : ''}`}>

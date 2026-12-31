@@ -54,7 +54,7 @@ def test_event_resources_file_link_gating_and_window(client):
     tc.post("/api/v1/admin/auth/logout")
 
     # Confirmed participant registers
-    tc.post(f"/api/v1/public/events/{ev_id}/register", data={"full_name": "Ananya", "email": "ananya@manit.edu"})
+    tc.post(f"/api/v1/public/events/{ev_id}/register", data={"full_name": "Ananya", "email": "ananya@manit.edu", "phone": "9876543210"})
     with Session() as db:
         u = db.scalar(select(User).where(User.email == "ananya@manit.edu"))
         u.password_hash = hash_password("Pass@12345")

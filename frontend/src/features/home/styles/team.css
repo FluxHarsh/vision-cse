@@ -19,7 +19,7 @@
 .vc-team-section-head h2 {
   margin: 0;
   font-family: var(--vc-font-display);
-  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-size: var(--fs-heading);
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--vc-text-pure);
@@ -27,7 +27,7 @@
 
 .vc-team-section-head span {
   font-family: var(--vc-font-mono);
-  font-size: 0.74rem;
+  font-size: var(--fs-small);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--vc-accent);
@@ -63,10 +63,12 @@
 }
 
 .vc-team-photo img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 16%;
+  object-position: 50% 30%;
   display: block;
   transition: transform 0.3s ease;
 }
@@ -77,7 +79,7 @@
 
 .vc-team-initials {
   font-family: var(--vc-font-display);
-  font-size: 2.6rem;
+  font-size: var(--fs-display);
   font-weight: 700;
   color: var(--vc-text-pure);
 }
@@ -91,7 +93,7 @@
 .vc-team-identity h3 {
   margin: 0;
   font-family: var(--vc-font-display);
-  font-size: 1.18rem;
+  font-size: var(--fs-heading);
   line-height: 1.25;
   color: var(--vc-text-pure);
 }
@@ -104,7 +106,7 @@
 }
 
 .vc-team-section .vc-team-role {
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--vc-accent);
 }
@@ -117,7 +119,7 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.03);
   font-family: var(--vc-font-mono);
-  font-size: 0.66rem;
+  font-size: var(--fs-small);
   color: var(--vc-muted);
 }
 
@@ -152,7 +154,7 @@
 .vc-team-career-main small,
 .vc-team-comp small {
   font-family: var(--vc-font-mono);
-  font-size: 0.62rem;
+  font-size: var(--fs-small);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--vc-muted);
@@ -163,7 +165,7 @@
 }
 
 .vc-team-career-main strong {
-  font-size: 0.84rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--vc-text-pure);
   overflow-wrap: anywhere;
@@ -180,7 +182,7 @@
 
 .vc-team-comp span {
   font-family: var(--vc-font-mono);
-  font-size: 0.76rem;
+  font-size: var(--fs-small);
   font-weight: 700;
   color: var(--vc-accent);
   white-space: nowrap;
@@ -196,7 +198,7 @@
 
 .vc-team-ach-label {
   font-family: var(--vc-font-mono);
-  font-size: 0.64rem;
+  font-size: var(--fs-small);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--vc-muted-dim);
@@ -213,7 +215,7 @@
 .vc-team-ach-list li {
   position: relative;
   padding-left: 13px;
-  font-size: 0.79rem;
+  font-size: var(--fs-small);
   line-height: 1.48;
   color: var(--vc-muted);
 }

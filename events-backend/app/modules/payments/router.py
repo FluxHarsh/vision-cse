@@ -25,15 +25,24 @@ from app.services.mailer import send_email
 from app.services.pricing import generate_temp_password
 
 
-def _to_payment_out(db: Session, p: PaymentSubmission) -> PaymentOut:
-    reg = db.scalar(select(Registration).where(Registration.id == p.registration_id))
-    ev = db.scalar(select(Event).where(Event.id == p.event_id))
+def _to_payment_out(
+    db: Session,
+    p: PaymentSubmission,
+    *,
+    reg: Registration | None = None,
+    event_title: str | None = None,
+    preload: bool = False,
+) -> PaymentOut:
+    if not preload:
+        reg = db.scalar(select(Registration).where(Registration.id == p.registration_id))
+        ev = db.scalar(select(Event).where(Event.id == p.event_id))
+        event_title = ev.title if ev else "Unknown Event"
     return PaymentOut(
         id=p.id,
         registration_id=p.registration_id,
         registration_code=reg.registration_code if reg else "UNKNOWN",
         event_id=p.event_id,
-        event_title=ev.title if ev else "Unknown Event",
+        event_title=event_title or "Unknown Event",
         participant_name=reg.full_name if reg else "Unknown",
         participant_email=reg.email if reg else "",
         amount_inr=p.amount_inr,
@@ -69,12 +78,29 @@ def list_payments(
     verified_total = sum(r.amount_inr for r in all_rows if r.status == "approved")
 
     filtered = all_rows if not pay_status or pay_status == "all" else [r for r in all_rows if r.status == pay_status]
+    if filtered:
+        reg_ids = {p.registration_id for p in filtered}
+        event_ids = {p.event_id for p in filtered}
+        regs_map = {r.id: r for r in db.scalars(select(Registration).where(Registration.id.in_(reg_ids))).all()}
+        events_map = {e.id: e.title for e in db.scalars(select(Event).where(Event.id.in_(event_ids))).all()}
+        payments_out = [
+            _to_payment_out(
+                db,
+                p,
+                reg=regs_map.get(p.registration_id),
+                event_title=events_map.get(p.event_id, "Unknown Event"),
+                preload=True,
+            )
+            for p in filtered
+        ]
+    else:
+        payments_out = []
     return PaymentSummaryResponse(
         pending_count=pending_count,
         approved_count=approved_count,
         rejected_count=rejected_count,
         verified_collections_inr=verified_total,
-        payments=[_to_payment_out(db, p) for p in filtered],
+        payments=payments_out,
     )
 
 
@@ -92,8 +118,22 @@ def export_payments_csv(
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(["Reg Code", "Participant", "Email", "Amount INR", "Screenshot File", "Attempt", "Status", "Rejection Reason", "Verified By", "Verified At"])
+    regs_map = (
+        {r.id: r for r in db.scalars(select(Registration).where(Registration.id.in_({p.registration_id for p in rows}))).all()}
+        if rows else {}
+    )
+    events_map = (
+        {e.id: e.title for e in db.scalars(select(Event).where(Event.id.in_({p.event_id for p in rows}))).all()}
+        if rows else {}
+    )
     for p in rows:
-        out = _to_payment_out(db, p)
+        out = _to_payment_out(
+            db,
+            p,
+            reg=regs_map.get(p.registration_id),
+            event_title=events_map.get(p.event_id, "Unknown Event"),
+            preload=True,
+        )
         writer.writerow([out.registration_code, out.participant_name, out.participant_email, out.amount_inr, out.original_filename, out.attempt_number, out.status, out.rejection_reason, out.verified_by_name or "", out.verified_at.isoformat() if out.verified_at else ""])
     buf.seek(0)
     return StreamingResponse(

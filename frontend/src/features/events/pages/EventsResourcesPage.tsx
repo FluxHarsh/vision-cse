@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { IconDownload, IconExternal, IconTrash } from '../components/Icons'
 import { useEventsToast } from '../components/EventAdminLayout'
 import { useEventsStaffAuth } from '../context/EventsAuthContext'
@@ -37,27 +37,31 @@ export default function EventsResourcesPage() {
   const [notifyConfirmed, setNotifyConfirmed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
-  const loadAll = useCallback(async (cat = catFilter) => {
+  const loadAll = useCallback(async () => {
     try {
-      const url = `/api/v1/staff/resources${cat !== 'all' ? `?category=${encodeURIComponent(cat)}` : ''}`
       const [resList, pubEvs] = await Promise.all([
-        eventsRequest<ResourceRecord[]>(url, {}, activeRealm),
+        eventsRequest<ResourceRecord[]>('/api/v1/staff/resources', {}, activeRealm),
         eventsRequest<{ upcoming: EventRecord[]; past: EventRecord[] }>('/api/v1/public/events'),
       ])
       setResources(resList)
       const combined = [...pubEvs.upcoming, ...pubEvs.past]
       setEvents(combined)
-      if (!eventId && combined.length > 0) setEventId((combined.find((e) => e.is_active) ?? combined[0]).id)
+      setEventId((prev) => prev || (combined.length > 0 ? (combined.find((e) => e.is_active) ?? combined[0]).id : ''))
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to load resources', 'err')
     } finally {
       setFetching(false)
     }
-  }, [activeRealm, catFilter, eventId, notify])
+  }, [activeRealm, notify])
 
   useEffect(() => {
-    loadAll('all')
+    void loadAll()
   }, [loadAll])
+
+  const filteredResources = useMemo(
+    () => (catFilter === 'all' ? resources : resources.filter((r) => r.category === catFilter)),
+    [catFilter, resources],
+  )
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -164,20 +168,20 @@ export default function EventsResourcesPage() {
 
       <div className="vc-ea-card">
         <div className="vc-ea-card-head">
-          <h2 className="vc-ea-card-title">All Resources ({resources.length})</h2>
-          <select className="vc-ea-select" style={{ maxWidth: 200 }} value={catFilter} onChange={(e) => { setCatFilter(e.target.value); loadAll(e.target.value) }}>
+          <h2 className="vc-ea-card-title">All Resources ({filteredResources.length})</h2>
+          <select className="vc-ea-select" style={{ maxWidth: 200 }} value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
             <option value="all">All Categories</option>
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
 
         {fetching ? (
-          <div className="vc-ea-muted">Loading resources...</div>
-        ) : resources.length === 0 ? (
-          <div className="vc-ea-empty">No resources uploaded yet.</div>
+          <div className="vc-ea-loading-row"><span className="vc-ea-spin" /> Loading resources...</div>
+        ) : filteredResources.length === 0 ? (
+          <div className="vc-ea-empty">{catFilter === 'all' ? 'No resources uploaded yet.' : 'No resources in this category.'}</div>
         ) : (
           <div className="vc-ea-grid-3">
-            {resources.map((r) => (
+            {filteredResources.map((r) => (
               <div key={r.id} className="vc-ea-card" style={{ padding: 14 }}>
                 <div className="vc-ea-row" style={{ justifyContent: 'space-between' }}>
                   <span className="vc-ea-pill is-blue">{r.category}</span>

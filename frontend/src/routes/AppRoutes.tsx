@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { RECRUITMENT_OPEN } from '../config/siteConfig'
 import HomePage from '../features/home/pages/HomePage'
 import GalleryPage from '../features/home/pages/GalleryPage'
+import PastEventsPage from '../features/home/pages/PastEventsPage'
 import TeamPage from '../features/home/pages/TeamPage'
 import AdminLoginPortalPage from '../features/admin/pages/AdminLoginPortalPage'
 import { EventsStaffAuthProvider } from '../features/events/context/EventsAuthContext'
@@ -14,6 +15,7 @@ import RegistrationStatusPage from '../features/events/pages/RegistrationStatusP
 import EventAdminLayout from '../features/events/components/EventAdminLayout'
 import EventsOverviewPage from '../features/events/pages/EventsOverviewPage'
 import EventsManagePage from '../features/events/pages/EventsManagePage'
+import EventsStaffPage from '../features/events/pages/EventsStaffPage'
 import EventsTeamsPage from '../features/events/pages/EventsTeamsPage'
 import EventsCouponsPage from '../features/events/pages/EventsCouponsPage'
 import EventsRegistrationsPage from '../features/events/pages/EventsRegistrationsPage'
@@ -68,6 +70,7 @@ export default function AppRoutes() {
               <>
             <Route path="/" element={<HomePage />} />
             <Route path="/gallery" element={<GalleryPage />} />
+            <Route path="/past-events" element={<PastEventsPage />} />
             <Route path="/team" element={<TeamPage />} />
             <Route path="/admin" element={<AdminLoginPortalPage />} />
 
@@ -87,9 +90,10 @@ export default function AppRoutes() {
           <Route path="/events/:eventId/gallery" element={<EventGalleryPage />} />
 
           {/* Event Admin Panel (direct /admin login required; no public links) */}
-          <Route path="/events/admin" element={<EventAdminLayout />}>
+          <Route path="/event/admin" element={<EventAdminLayout />}>
             <Route index element={<EventsOverviewPage />} />
             <Route path="events" element={<EventsManagePage />} />
+            <Route path="staff" element={<EventsStaffPage />} />
             <Route path="teams" element={<EventsTeamsPage />} />
             <Route path="coupons" element={<EventsCouponsPage />} />
             <Route path="registrations" element={<EventsRegistrationsPage />} />
@@ -101,6 +105,8 @@ export default function AppRoutes() {
             <Route path="feedback" element={<EventsFeedbackPage />} />
             <Route path="emails" element={<EventsEmailsPage />} />
           </Route>
+          <Route path="/events/admin/*" element={<Navigate to="/event/admin" replace />} />
+          <Route path="/events/admin" element={<Navigate to="/event/admin" replace />} />
 
           <Route
             path="/recruitment"

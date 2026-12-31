@@ -1,7 +1,7 @@
 import re
 import uuid
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
@@ -24,12 +24,37 @@ MAX_VIDEO_BYTES = 50 * 1024 * 1024
 SAFE_GAL_NAME_RE = re.compile(r"^[a-zA-Z0-9_-]+\.(png|jpg|jpeg|webp|mp4|webm)$")
 
 
+DRIVE_FILE_ID_RE = re.compile(r"/file/d/([a-zA-Z0-9_-]{10,})")
+DRIVE_FOLDER_RE = re.compile(r"drive\.google\.com/drive/(?:u/\d+/)?folders/([a-zA-Z0-9_-]{10,})")
+
+
 def _validate_http_url(raw: str) -> str:
     clean = raw.strip()
     parsed = urlparse(clean)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="URL must start with http:// or https://")
     return clean
+
+
+def _classify_external_url(raw: str) -> tuple[str, str]:
+    """Classify an external link as a direct image (Google Drive photo) or external link (video / Drive folder)."""
+    clean = _validate_http_url(raw)
+    parsed = urlparse(clean)
+    host = (parsed.netloc or "").lower()
+    if "drive.google.com" in host:
+        if DRIVE_FOLDER_RE.search(clean):
+            return "video_link", clean
+        file_match = DRIVE_FILE_ID_RE.search(clean)
+        file_id = file_match.group(1) if file_match else None
+        if not file_id:
+            qs = parse_qs(parsed.query)
+            if qs.get("id"):
+                cand = qs["id"][0].strip()
+                if re.fullmatch(r"[a-zA-Z0-9_-]{10,}", cand):
+                    file_id = cand
+        if file_id:
+            return "photo", f"https://drive.google.com/thumbnail?id={file_id}&sz=w1600"
+    return "video_link", clean
 
 
 def _to_out(db: Session, g: GalleryItem, *, staff_view: bool = False) -> GalleryItemOut:
@@ -131,6 +156,72 @@ def staff_upload_gallery_media(
     return _to_out(db, item, staff_view=True)
 
 
+@staff_gallery_router.post("/upload-batch", response_model=list[GalleryItemOut], status_code=status.HTTP_201_CREATED)
+def staff_upload_gallery_batch(
+    event_id: str = Form(...),
+    album: str = Form("General"),
+    caption: str = Form(""),
+    is_published: bool = Form(False),
+    files: list[UploadFile] = File(...),
+    staff: AuthenticatedPrincipal = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    if not db.scalar(select(Event).where(Event.id == event_id)):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
+    if not files:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Select at least one file to upload.")
+    if len(files) > 25:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Upload up to 25 files at a time.")
+
+    saved_names: list[str] = []
+    created_items: list[GalleryItem] = []
+    try:
+        for file in files:
+            ext = Path(file.filename or "").suffix.lower()
+            if ext in ALLOWED_PHOTO_EXTS:
+                media_type, max_bytes = "photo", MAX_PHOTO_BYTES
+            elif ext in ALLOWED_VIDEO_EXTS:
+                media_type, max_bytes = "video_upload", MAX_VIDEO_BYTES
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Unsupported format for '{file.filename}'. Allowed: PNG, JPG, JPEG, WEBP (10 MB) or MP4, WEBM (50 MB).",
+                )
+            content = file.file.read(max_bytes + 1)
+            if len(content) == 0:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"File '{file.filename}' is empty.")
+            if len(content) > max_bytes:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"File '{file.filename}' exceeds maximum allowed size.")
+
+            stored = f"gal_{uuid.uuid4().hex}{ext}"
+            (GALLERY_DIR / stored).write_bytes(content)
+            saved_names.append(stored)
+
+            item = GalleryItem(
+                event_id=event_id,
+                album=album.strip() or "General",
+                media_type=media_type,
+                stored_filename=stored,
+                original_filename=(file.filename or stored)[:200],
+                caption=caption.strip(),
+                is_published=is_published,
+                created_by_id=staff.id,
+            )
+            db.add(item)
+            created_items.append(item)
+
+        db.commit()
+    except Exception:
+        db.rollback()
+        for fn in saved_names:
+            _unlink_quietly(fn)
+        raise
+
+    for it in created_items:
+        db.refresh(it)
+    return [_to_out(db, it, staff_view=True) for it in created_items]
+
+
 @staff_gallery_router.post("/link", response_model=GalleryItemOut, status_code=status.HTTP_201_CREATED)
 def staff_add_video_link(
     body: GalleryLinkCreateRequest,
@@ -139,12 +230,12 @@ def staff_add_video_link(
 ):
     if not db.scalar(select(Event).where(Event.id == body.event_id)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
-    clean_url = _validate_http_url(body.external_url)
+    media_type, clean_url = _classify_external_url(body.external_url)
 
     item = GalleryItem(
         event_id=body.event_id,
         album=body.album.strip() or "General",
-        media_type="video_link",
+        media_type=media_type,
         external_url=clean_url,
         caption=body.caption.strip(),
         is_published=body.is_published,
