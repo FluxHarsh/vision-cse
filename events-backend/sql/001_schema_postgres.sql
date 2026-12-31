@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS staff_users (
     full_name     VARCHAR(120) NOT NULL,
     email         VARCHAR(255) NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,              -- Argon2id hash ONLY (never plaintext)
-    role          VARCHAR(20) NOT NULL CHECK (role IN ('admin', 'moderator')),
+    role          VARCHAR(20) NOT NULL CHECK (role IN ('superadmin', 'admin', 'moderator')),
     is_active     BOOLEAN NOT NULL DEFAULT TRUE,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS events (
     max_team_size          INTEGER NOT NULL DEFAULT 1,
     upi_id                 VARCHAR(120) NOT NULL DEFAULT '',
     upi_qr_filename        VARCHAR(255),
+    registration_tiers     JSONB NOT NULL DEFAULT '[]'::jsonb,
     coordinators           JSONB NOT NULL DEFAULT '[]'::jsonb,
     custom_fields          JSONB NOT NULL DEFAULT '[]'::jsonb,
     status                 VARCHAR(24) NOT NULL DEFAULT 'upcoming' CHECK (status IN ('upcoming', 'open', 'closing_soon', 'closed', 'archived')),
@@ -74,6 +75,7 @@ CREATE TABLE IF NOT EXISTS events (
     registrations_enabled  BOOLEAN NOT NULL DEFAULT TRUE,
     allow_cancellation     BOOLEAN NOT NULL DEFAULT TRUE,
     allow_payment_resubmit BOOLEAN NOT NULL DEFAULT TRUE,
+    feedback_enabled       BOOLEAN NOT NULL DEFAULT FALSE,
     created_by             VARCHAR(36),
     created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -129,8 +131,11 @@ CREATE TABLE IF NOT EXISTS coupons (
     used_count       INTEGER NOT NULL DEFAULT 0 CHECK (used_count >= 0),
     valid_from       VARCHAR(40) NOT NULL DEFAULT '',
     valid_until      VARCHAR(40) NOT NULL DEFAULT '',
-    rule_note        VARCHAR(255) NOT NULL DEFAULT '',
-    is_active        BOOLEAN NOT NULL DEFAULT TRUE,
+    rule_note         VARCHAR(255) NOT NULL DEFAULT '',
+    tier_key          VARCHAR(40),
+    qr_filename       VARCHAR(255),
+    tier_qr_filenames JSONB NOT NULL DEFAULT '{}'::jsonb,
+    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
     created_by       VARCHAR(36),
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_coupon_event_code UNIQUE (event_id, code)
@@ -152,6 +157,8 @@ CREATE TABLE IF NOT EXISTS registrations (
     is_manit_verified   BOOLEAN NOT NULL DEFAULT FALSE,
     email_verified_at   TIMESTAMPTZ,
     registration_mode   VARCHAR(20) NOT NULL DEFAULT 'individual',
+    tier_key            VARCHAR(40),
+    team_size           INTEGER NOT NULL DEFAULT 1,
     team_name           VARCHAR(120),
     team_members        JSONB NOT NULL DEFAULT '[]'::jsonb,
     custom_answers      JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -177,6 +184,7 @@ CREATE INDEX IF NOT EXISTS ix_registrations_scholar_number ON registrations (sch
 ALTER TABLE events ADD COLUMN IF NOT EXISTS free_for_manit BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS team_registration_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS team_fee_inr INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS feedback_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS participant_type VARCHAR(16) NOT NULL DEFAULT 'outside';
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS scholar_number VARCHAR(32);
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS is_manit_verified BOOLEAN NOT NULL DEFAULT FALSE;

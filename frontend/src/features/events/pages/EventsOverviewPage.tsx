@@ -115,7 +115,7 @@ export default function EventsOverviewPage() {
       </div>
 
       {loading ? (
-        <div className="vc-ea-card vc-ea-muted">Loading event dashboard...</div>
+        <div className="vc-ea-card"><div className="vc-ea-loading-row"><span className="vc-ea-spin" /> Loading event dashboard...</div></div>
       ) : (
         <>
           {activeEvent ? (
@@ -234,7 +234,7 @@ export default function EventsOverviewPage() {
                   <h2 className="vc-ea-card-title">Teams &amp; Tasks ({teams.length})</h2>
                   <p className="vc-ea-card-sub">Assigned work teams and leaders.</p>
                 </div>
-                {isAdmin && <Link to="/events/admin/teams" className="vc-ea-btn vc-ea-btn-sm">Manage</Link>}
+                <Link to="/events/admin/teams" className="vc-ea-btn vc-ea-btn-sm">{isAdmin ? 'Manage' : 'View Tasks'}</Link>
               </div>
               {teams.length === 0 ? (
                 <div className="vc-ea-empty">No teams created yet.</div>

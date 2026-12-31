@@ -43,6 +43,8 @@ interface FeedbackEligibility {
   event_title: string
   already_submitted: boolean
   can_submit: boolean
+  feedback_open?: boolean
+  blocked_reason?: string
 }
 
 type PortalTab = 'passes' | 'announcements' | 'resources' | 'certificates' | 'feedback' | 'account'
@@ -236,14 +238,18 @@ function FeedbackCard({
           <span className="vc-portal-tag">// event feedback</span>
           <h3>{item.event_title}</h3>
         </div>
-        <span className={`vc-portal-status-pill ${item.already_submitted || doneMsg ? 'is-confirmed' : 'is-pending'}`}>
-          {item.already_submitted || doneMsg ? 'Submitted' : 'Open'}
+        <span className={`vc-portal-status-pill ${item.already_submitted || doneMsg ? 'is-confirmed' : item.can_submit ? 'is-pending' : ''}`}>
+          {item.already_submitted || doneMsg ? 'Submitted' : item.can_submit ? 'Open' : 'Locked'}
         </span>
       </div>
 
       {item.already_submitted || doneMsg ? (
         <p style={{ color: 'var(--vc-accent)' }}>
           {doneMsg || 'You have already submitted feedback for this event. Thank you!'}
+        </p>
+      ) : !item.can_submit ? (
+        <p style={{ color: 'var(--vc-muted)' }}>
+          {item.blocked_reason || 'Feedback opens after the event ends (or once enabled by organizers).'}
         </p>
       ) : (
         <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>

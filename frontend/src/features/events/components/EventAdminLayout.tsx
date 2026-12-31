@@ -36,14 +36,16 @@ interface NavItem {
   icon: ReactNode
   end?: boolean
   adminOnly?: boolean
+  superadminOnly?: boolean
   group: string
 }
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/events/admin', label: 'Overview', icon: <IconGrid />, end: true, group: 'Workspace' },
   { to: '/events/admin/events', label: 'Events', icon: <IconCalendar />, adminOnly: true, group: 'Workspace' },
-  { to: '/events/admin/teams', label: 'Teams & Tasks', icon: <IconUsers />, adminOnly: true, group: 'Workspace' },
+  { to: '/events/admin/teams', label: 'Teams & Tasks', icon: <IconUsers />, group: 'Workspace' },
   { to: '/events/admin/coupons', label: 'Coupons', icon: <IconTag />, adminOnly: true, group: 'Workspace' },
+  { to: '/events/admin/staff', label: 'Admins & Moderators', icon: <IconUsers />, superadminOnly: true, group: 'Workspace' },
   { to: '/events/admin/registrations', label: 'Registrations', icon: <IconClipboard />, group: 'Operations' },
   { to: '/events/admin/payments', label: 'Payments', icon: <IconCard />, group: 'Operations' },
   { to: '/events/admin/attendance', label: 'Attendance (QR)', icon: <IconQr />, group: 'Operations' },
@@ -109,7 +111,12 @@ export default function EventAdminLayout() {
   }
 
   const isAdmin = realm === 'admin'
-  const visibleItems = NAV_ITEMS.filter((item) => isAdmin || !item.adminOnly)
+  const isSuperadmin = identity.role === 'superadmin'
+  const visibleItems = NAV_ITEMS.filter((item) => {
+    if (item.superadminOnly) return isSuperadmin
+    if (item.adminOnly) return isAdmin
+    return true
+  })
   const groups = Array.from(new Set(visibleItems.map((i) => i.group)))
 
   const handleLogout = async () => {
@@ -127,7 +134,7 @@ export default function EventAdminLayout() {
             <img src="/graphics/vision-mark.svg" alt="Vision CSE" />
             <div>
               <strong>VISION CSE</strong>
-              <small>{isAdmin ? 'Event Admin' : 'Event Moderator'}</small>
+              <small>{isSuperadmin ? 'Event Superadmin' : isAdmin ? 'Event Admin' : 'Event Moderator'}</small>
             </div>
           </div>
 
@@ -146,7 +153,7 @@ export default function EventAdminLayout() {
                       onClick={() => setDrawerOpen(false)}
                     >
                       {item.icon}
-                      <span>{item.label}</span>
+                      <span>{!isAdmin && item.to === '/events/admin/teams' ? 'My Teams & Tasks' : item.label}</span>
                     </NavLink>
                   ))}
               </div>

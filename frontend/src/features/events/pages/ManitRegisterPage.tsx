@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import PcbBackground from '../../home/components/PcbBackground'
@@ -148,7 +149,12 @@ export default function ManitRegisterPage() {
   const normalizedScholar = extractScholarInput(scholarInput)
   const previewEmail = normalizedScholar ? `${normalizedScholar}@${MANIT_DOMAIN}` : ''
   const isClosed =
-    !event || !event.registrations_enabled || event.is_archived || event.status === 'closed'
+    !event ||
+    !event.registrations_enabled ||
+    event.is_archived ||
+    event.is_completed === true ||
+    event.is_reg_open === false ||
+    event.status === 'closed'
   const manitFreeDisabled = Boolean(event && !event.free_for_manit)
 
   const handleRequestVerification = async (e?: FormEvent) => {
@@ -366,8 +372,9 @@ export default function ManitRegisterPage() {
               </div>
             ) : isClosed ? (
               <div className="vc-card vc-manit-card">
-                <h2>Registrations Closed</h2>
+                <h2>{event?.is_completed ? 'Event Completed' : event?.reg_status_message ? 'Registrations Not Open' : 'Registrations Closed'}</h2>
                 <div className="vc-admin-alert is-error">
+                  {event?.reg_status_message || 'Registrations are currently closed for this event.'}
                   Registrations are currently closed for {event.title}.
                 </div>
                 <div>
@@ -552,77 +559,84 @@ export default function ManitRegisterPage() {
                         </div>
                       </div>
 
-                      {event.custom_fields.filter((cf) => !cf.audience || cf.audience === 'all' || cf.audience === 'manit').map((cf) => (
-                        <div className="vc-field" key={cf.key}>
-                          <label htmlFor={`vc-m-cf-${cf.key}`}>
-                            {cf.label.toLowerCase()} {cf.required && <b>*</b>}
-                          </label>
-                          {cf.type === 'select' ? (
-                            <select
-                              id={`vc-m-cf-${cf.key}`}
-                              required={cf.required}
-                              value={String(customAnswers[cf.key] ?? '')}
-                              onChange={(e) =>
-                                setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
-                              }
-                            >
-                              <option value="">Select</option>
-                              {cf.options.map((opt) => (
-                                <option key={opt} value={opt}>
-                                  {opt}
-                                </option>
-                              ))}
-                            </select>
-                          ) : cf.type === 'textarea' ? (
-                            <textarea
-                              id={`vc-m-cf-${cf.key}`}
-                              required={cf.required}
-                              value={String(customAnswers[cf.key] ?? '')}
-                              onChange={(e) =>
-                                setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
-                              }
-                            />
-                          ) : cf.type === 'checkbox' ? (
-                            <label
-                              style={{
-                                display: 'flex',
-                                gap: 8,
-                                alignItems: 'center',
-                                fontSize: '0.84rem',
-                                color: 'var(--vc-text)',
-                              }}
-                            >
-                              <input
-                                type="checkbox"
-                                style={{ width: 'auto', height: 'auto' }}
+                      {event.custom_fields
+                        .filter(
+                          (cf) =>
+                            !cf.audience ||
+                            cf.audience === 'all' ||
+                            cf.audience === 'manit',
+                        )
+                        .map((cf) => (
+                          <div className="vc-field" key={cf.key}>
+                            <label htmlFor={`vc-m-cf-${cf.key}`}>
+                              {cf.label.toLowerCase()} {cf.required && <b>*</b>}
+                            </label>
+                            {cf.type === 'select' ? (
+                              <select
+                                id={`vc-m-cf-${cf.key}`}
                                 required={cf.required}
-                                checked={Boolean(customAnswers[cf.key])}
+                                value={String(customAnswers[cf.key] ?? '')}
                                 onChange={(e) =>
-                                  setCustomAnswers((prev) => ({
-                                    ...prev,
-                                    [cf.key]: e.target.checked,
-                                  }))
+                                  setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
+                                }
+                              >
+                                <option value="">Select</option>
+                                {cf.options.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : cf.type === 'textarea' ? (
+                              <textarea
+                                id={`vc-m-cf-${cf.key}`}
+                                required={cf.required}
+                                value={String(customAnswers[cf.key] ?? '')}
+                                onChange={(e) =>
+                                  setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
                                 }
                               />
-                              <span>Yes</span>
-                            </label>
-                          ) : (
-                            <input
-                              id={`vc-m-cf-${cf.key}`}
-                              type={
-                                cf.type === 'number' || cf.type === 'email' || cf.type === 'url'
-                                  ? cf.type
-                                  : 'text'
-                              }
-                              required={cf.required}
-                              value={String(customAnswers[cf.key] ?? '')}
-                              onChange={(e) =>
-                                setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
-                              }
-                            />
-                          )}
-                        </div>
-                      ))}
+                            ) : cf.type === 'checkbox' ? (
+                              <label
+                                style={{
+                                  display: 'flex',
+                                  gap: 8,
+                                  alignItems: 'center',
+                                  fontSize: '0.84rem',
+                                  color: 'var(--vc-text)',
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  style={{ width: 'auto', height: 'auto' }}
+                                  required={cf.required}
+                                  checked={Boolean(customAnswers[cf.key])}
+                                  onChange={(e) =>
+                                    setCustomAnswers((prev) => ({
+                                      ...prev,
+                                      [cf.key]: e.target.checked,
+                                    }))
+                                  }
+                                />
+                                <span>Yes</span>
+                              </label>
+                            ) : (
+                              <input
+                                id={`vc-m-cf-${cf.key}`}
+                                type={
+                                  cf.type === 'number' || cf.type === 'email' || cf.type === 'url'
+                                    ? cf.type
+                                    : 'text'
+                                }
+                                required={cf.required}
+                                value={String(customAnswers[cf.key] ?? '')}
+                                onChange={(e) =>
+                                  setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
+                                }
+                              />
+                            )}
+                          </div>
+                        ))}
 
                       <button type="submit" className="vc-btn vc-btn-primary" disabled={busy}>
                         {busy ? 'Confirming Seat...' : 'Confirm FREE MANIT Seat →'}

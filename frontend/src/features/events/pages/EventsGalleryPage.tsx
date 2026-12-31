@@ -32,16 +32,16 @@ export default function EventsGalleryPage() {
       setItems(galList)
       const combined = [...pubEvs.upcoming, ...pubEvs.past]
       setEvents(combined)
-      if (!eventId && combined.length > 0) setEventId((combined.find((e) => e.is_active) ?? combined[0]).id)
+      setEventId((prev) => prev || (combined.length > 0 ? (combined.find((e) => e.is_active) ?? combined[0]).id : ''))
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to load gallery', 'err')
     } finally {
       setFetching(false)
     }
-  }, [activeRealm, eventId, notify])
+  }, [activeRealm, notify])
 
   useEffect(() => {
-    loadAll()
+    void loadAll()
   }, [loadAll])
 
   const handleAdd = async (e: FormEvent) => {

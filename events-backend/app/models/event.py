@@ -56,6 +56,7 @@ class Event(Base):
 
     upi_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     upi_qr_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    registration_tiers: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
     coordinators: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     custom_fields: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
@@ -67,6 +68,7 @@ class Event(Base):
     registrations_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     allow_cancellation: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     allow_payment_resubmit: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    feedback_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)

@@ -5,11 +5,38 @@ import SiteHeader from '../../home/components/SiteHeader'
 import '../../home/styles/home.css'
 import '../styles/manitRegister.css'
 import { eventsApiUrl, eventsRequest, eventsUploadForm } from '../lib/eventsApi'
+import { isDuplicateBuiltInField } from '../lib/customFields'
 import type {
   CouponValidateResponse,
   EventRecord,
   PublicRegisterResponse,
+  RegistrationTier,
 } from '../lib/eventsTypes'
+
+function getEventTiers(ev: EventRecord | null): RegistrationTier[] {
+  if (!ev) return []
+  if (ev.registration_tiers && ev.registration_tiers.length > 0) return ev.registration_tiers
+  const tiers: RegistrationTier[] = [
+    {
+      key: 'size_1',
+      label: 'Individual',
+      team_size: 1,
+      fee_inr: ev.is_paid ? ev.fee_inr : 0,
+      qr_url: ev.upi_qr_url,
+    },
+  ]
+  if (ev.team_registration_enabled) {
+    const sz = Math.max(2, ev.max_team_size || 3)
+    tiers.push({
+      key: `size_${sz}`,
+      label: `Team of ${sz}`,
+      team_size: sz,
+      fee_inr: ev.is_paid ? (ev.team_fee_inr > 0 ? ev.team_fee_inr : ev.fee_inr) : 0,
+      qr_url: ev.upi_qr_url,
+    })
+  }
+  return tiers
+}
 
 interface TeamMemberDraft {
   name: string
@@ -28,10 +55,8 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
 
-  // Non-MANIT Single vs Team slider state
-  const [selectedType, setSelectedType] = useState<'individual' | 'team'>(
-    forceMode === 'team' ? 'team' : 'individual',
-  )
+  // Multi-tier registration selection (Individual, Team of 3, Team of 5, etc.)
+  const [selectedTierKey, setSelectedTierKey] = useState<string>('')
 
   // Member 1 (Leader / Single registrant)
   const [fullName, setFullName] = useState('')
@@ -66,8 +91,15 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
         if (!active) return
         setEvent(ev)
         setLoadError('')
-        const extraCount = Math.max(0, (ev.max_team_size || 1) - 1)
-        setTeamMembers(Array.from({ length: extraCount }, () => ({ name: '', email: '', phone: '' })))
+        const tiers = getEventTiers(ev)
+        const initialTier =
+          (forceMode === 'team' ? tiers.find((t) => t.team_size >= 2) : tiers.find((t) => t.team_size === 1)) ??
+          tiers[0]
+        if (initialTier) {
+          setSelectedTierKey(initialTier.key)
+          const extraCount = Math.max(0, initialTier.team_size - 1)
+          setTeamMembers(Array.from({ length: extraCount }, () => ({ name: '', email: '', phone: '' })))
+        }
       })
       .catch((err) => {
         if (!active) return
@@ -85,12 +117,19 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
     return () => {
       active = false
     }
-  }, [eventId])
+  }, [eventId, forceMode])
 
+  const tiers = getEventTiers(event)
+  const activeTier = tiers.find((t) => t.key === selectedTierKey) ?? tiers[0] ?? null
   const isClosed =
-    !event || !event.registrations_enabled || event.is_archived || event.status === 'closed'
-  const teamEnabled = Boolean(event?.team_registration_enabled)
-  const isTeamMode = Boolean(teamEnabled && selectedType === 'team')
+    !event ||
+    !event.registrations_enabled ||
+    event.is_archived ||
+    event.is_completed === true ||
+    event.is_reg_open === false ||
+    event.status === 'closed'
+  const teamEnabled = tiers.some((t) => t.team_size >= 2)
+  const isTeamMode = Boolean(activeTier && activeTier.team_size >= 2)
   const teamUnavailable = Boolean(forceMode === 'team' && event && !teamEnabled)
 
   // Show MANIT vs Non-MANIT chooser when landing on /events/:id/register or /events/register
@@ -98,24 +137,27 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
     event && !isClosed && !receipt && !forceMode && event.free_for_manit,
   )
 
-  const switchRegistrationType = (nextType: 'individual' | 'team') => {
-    if (nextType === selectedType) return
-    setSelectedType(nextType)
+  const selectTier = (tier: RegistrationTier) => {
+    if (tier.key === activeTier?.key) return
+    setSelectedTierKey(tier.key)
+    const extraCount = Math.max(0, tier.team_size - 1)
+    setTeamMembers((prev) =>
+      Array.from({ length: extraCount }, (_, i) => prev[i] ?? { name: '', email: '', phone: '' }),
+    )
     setCouponResult(null)
     setError('')
   }
 
-  const teamSize = Math.max(2, event?.max_team_size || 3)
-  const extraMembersNeeded = teamSize - 1
-  const singleFee = event?.is_paid ? event.fee_inr : 0
-  const teamFee = event?.is_paid
-    ? event.team_fee_inr > 0
-      ? event.team_fee_inr
-      : event.fee_inr
-    : 0
-  const baseAmount = isTeamMode ? teamFee : singleFee
+  const teamSize = Math.max(1, activeTier?.team_size ?? 1)
+  const extraMembersNeeded = Math.max(0, teamSize - 1)
+  const baseAmount = event?.is_paid ? Math.max(0, activeTier?.fee_inr ?? event.fee_inr) : 0
   const appliedCouponCode = couponResult?.valid && couponResult.code ? couponResult.code : ''
   const payableAmount = couponResult?.valid ? couponResult.final_amount_inr : baseAmount
+  const activeQrUrl =
+    couponResult?.valid && couponResult.qr_url
+      ? couponResult.qr_url
+      : activeTier?.qr_url ?? event?.upi_qr_url ?? null
+  const usingCouponQr = Boolean(couponResult?.valid && couponResult.qr_url)
   const requiresScreenshot = Boolean(event?.is_paid && payableAmount > 0)
 
   const handleApplyCoupon = async () => {
@@ -134,6 +176,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
           event_id: event.id,
           code,
           registration_type: isTeamMode ? 'team' : 'individual',
+          tier_key: activeTier?.key ?? null,
         }),
       })
       setCouponResult(res)
@@ -144,6 +187,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
         base_amount_inr: baseAmount,
         discount_amount_inr: 0,
         final_amount_inr: baseAmount,
+        qr_url: null,
         message: err instanceof Error ? err.message : 'Could not validate coupon.',
       })
     } finally {
@@ -196,6 +240,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
 
     const form = new FormData()
     form.append('registration_type', isTeamMode ? 'team' : 'individual')
+    if (activeTier?.key) form.append('tier_key', activeTier.key)
     form.append('full_name', fullName.trim())
     form.append('email', email.trim())
     form.append('phone', phone.trim())
@@ -342,8 +387,9 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
 
             {isClosed ? (
               <div className="vc-card vc-manit-card">
-                <h2>Registrations Closed</h2>
+                <h2>{event?.is_completed ? 'Event Completed' : event?.reg_status_message ? 'Registrations Not Open' : 'Registrations Closed'}</h2>
                 <div className="vc-admin-alert is-error">
+                  {event?.reg_status_message || 'Registrations are currently closed for this event.'}
                   Registrations are currently closed for {event.title}.
                 </div>
                 <div>
@@ -401,15 +447,15 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                     <h3>Non-MANIT Student</h3>
                     <div className="vc-reg-choice-price">
                       {event.is_paid
-                        ? teamEnabled
-                          ? `₹${singleFee} · Team ₹${teamFee}`
-                          : `₹${singleFee}`
+                        ? tiers.length > 0
+                          ? tiers.map((t) => `${t.label} ₹${t.fee_inr}`).join(' · ')
+                          : `₹${baseAmount}`
                         : 'Free'}
                     </div>
                     <p>
                       {teamEnabled
-                        ? `Students from other colleges — choose Single or Team of ${teamSize} inside the form.`
-                        : singleFee > 0
+                        ? 'Students from other colleges — choose your registration tier (Single / Team sizes) inside the form.'
+                        : baseAmount > 0
                           ? 'Students from other colleges — pay via UPI QR and upload your payment screenshot.'
                           : 'Students from other colleges — register directly with your college email.'}
                     </p>
@@ -452,45 +498,46 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
             ) : (
               <>
                 <section className="vc-card vc-manit-card">
-                  {teamEnabled && (
-                    <div className="vc-reg-slider" role="tablist" aria-label="Single or Team registration">
-                      <span
-                        className="vc-reg-slider-thumb"
-                        style={{ transform: isTeamMode ? 'translateX(100%)' : 'translateX(0%)' }}
-                        aria-hidden="true"
-                      />
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={!isTeamMode}
-                        className={`vc-reg-slider-btn ${!isTeamMode ? 'is-active' : ''}`}
-                        onClick={() => switchRegistrationType('individual')}
-                      >
-                        Single{singleFee > 0 ? ` · ₹${singleFee}` : ' · Free'}
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={isTeamMode}
-                        className={`vc-reg-slider-btn ${isTeamMode ? 'is-active' : ''}`}
-                        onClick={() => switchRegistrationType('team')}
-                      >
-                        Team of {teamSize}{teamFee > 0 ? ` · ₹${teamFee}` : ' · Free'}
-                      </button>
+                  {tiers.length > 1 && (
+                    <div
+                      role="tablist"
+                      aria-label="Registration tier selector"
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: `repeat(${Math.min(tiers.length, 4)}, minmax(0, 1fr))`,
+                        gap: 8,
+                      }}
+                    >
+                      {tiers.map((t) => {
+                        const selected = t.key === activeTier?.key
+                        return (
+                          <button
+                            key={t.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={selected}
+                            className={`vc-btn ${selected ? 'vc-btn-primary' : 'vc-btn-ghost'}`}
+                            style={{ width: '100%', padding: '10px 12px', fontSize: '0.82rem', justifyContent: 'center' }}
+                            onClick={() => selectTier(t)}
+                          >
+                            {t.label}{event.is_paid && t.fee_inr > 0 ? ` · ₹${t.fee_inr}` : ' · Free'}
+                          </button>
+                        )
+                      })}
                     </div>
                   )}
 
                   <div>
                     <h2>
                       {isTeamMode
-                        ? `Team Registration (All ${teamSize} Members)`
+                        ? `${activeTier?.label || `Team of ${teamSize}`} Registration (All ${teamSize} Members)`
                         : 'Non-MANIT — Single Registration'}
                     </h2>
                     <p className="vc-manit-hint" style={{ marginTop: 6 }}>
                       {isTeamMode
-                        ? `Enter your team name and complete details for all ${teamSize} members below.${teamFee > 0 ? ` Flat team fee: ₹${teamFee}.` : ''}`
-                        : singleFee > 0
-                          ? `Fill in your details, apply a coupon if you have one, pay ₹${singleFee} via UPI, and upload the payment screenshot.`
+                        ? `Enter your team name and complete details for all ${teamSize} members below.${baseAmount > 0 ? ` Flat tier fee: ₹${baseAmount}.` : ''}`
+                        : baseAmount > 0
+                          ? `Fill in your details, apply a coupon if you have one, pay ₹${baseAmount} via UPI, and upload the payment screenshot.`
                           : 'Fill in your details below to confirm your seat.'}
                     </p>
                   </div>
@@ -660,7 +707,9 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                       </>
                     )}
 
-                    {event.custom_fields.filter((cf) => !cf.audience || cf.audience === 'all' || cf.audience === 'outside').map((cf) => (
+                    {event.custom_fields
+                      .filter((cf) => !cf.audience || cf.audience === 'all' || cf.audience === 'outside')
+                      .map((cf) => (
                       <div className="vc-field" key={cf.key}>
                         <label htmlFor={`vc-out-cf-${cf.key}`}>
                           {cf.label.toLowerCase()} {cf.required && <b>*</b>}
@@ -768,6 +817,18 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                             >
                               {couponBusy ? 'Checking...' : 'Apply'}
                             </button>
+                            {couponResult?.valid && (
+                              <button
+                                type="button"
+                                className="vc-btn vc-btn-ghost vc-btn-sm"
+                                onClick={() => {
+                                  setCouponInput('')
+                                  setCouponResult(null)
+                                }}
+                              >
+                                Remove
+                              </button>
+                            )}
                           </div>
                           {couponResult && (
                             <div
@@ -830,6 +891,8 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                               </div>
                             )}
                           </div>
+
+
                         </div>
 
                         {requiresScreenshot && (

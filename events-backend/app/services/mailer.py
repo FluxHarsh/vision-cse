@@ -127,23 +127,45 @@ def render_html_email(
 </html>"""
 
 
+NOREPLY_EMAIL_TYPES = frozenset({
+    "manit_email_verification",
+    "certificate_ready",
+    "password_reset",
+})
+
+
+def resolve_sender(email_type: str, from_email: str | None = None) -> str:
+    """Route OTP, password reset, and certificate emails through the noreply sender."""
+    if from_email and from_email.strip():
+        return from_email.strip()
+    default_from = settings.mail_from.strip() or "Vision CSE Events <event@visioncse.in>"
+    if "onboarding@resend.dev" in default_from.lower():
+        return default_from
+    if email_type in NOREPLY_EMAIL_TYPES:
+        return settings.mail_noreply_from.strip() or default_from
+    return default_from
+
+
 def _send_via_resend(
     *,
     to_email: str,
     subject: str,
     body_text: str,
     body_html: str,
+    from_email: str,
+    reply_to: str | None = None,
 ) -> tuple[str, str]:
     """Send email through Resend REST API using httpx. Returns (mode, error_message)."""
     payload: dict = {
-        "from": settings.mail_from.strip() or "Vision CSE Events <onboarding@resend.dev>",
+        "from": from_email,
         "to": [to_email],
         "subject": subject,
         "text": body_text,
         "html": body_html,
     }
-    if settings.mail_reply_to.strip():
-        payload["reply_to"] = settings.mail_reply_to.strip()
+    resolved_reply_to = (reply_to or settings.mail_reply_to).strip()
+    if resolved_reply_to:
+        payload["reply_to"] = resolved_reply_to
 
     try:
         resp = httpx.post(
@@ -175,13 +197,16 @@ def _send_via_smtp(
     subject: str,
     body_text: str,
     body_html: str,
+    from_email: str,
+    reply_to: str | None = None,
 ) -> tuple[str, str]:
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = settings.smtp_from_email or settings.mail_from
+    msg["From"] = from_email or settings.smtp_from_email or settings.mail_from
     msg["To"] = to_email
-    if settings.mail_reply_to.strip():
-        msg["Reply-To"] = settings.mail_reply_to.strip()
+    resolved_reply_to = (reply_to or settings.mail_reply_to).strip()
+    if resolved_reply_to:
+        msg["Reply-To"] = resolved_reply_to
     msg.set_content(body_text)
     msg.add_alternative(body_html, subtype="html")
     try:
@@ -207,6 +232,8 @@ def send_email(
     contains_secret: bool = False,
     action_url: str | None = None,
     action_label: str | None = None,
+    from_email: str | None = None,
+    reply_to: str | None = None,
 ) -> str:
     """Send an email via Resend (preferred), SMTP fallback, or safe console dev logger.
 
@@ -231,6 +258,7 @@ def send_email(
         action_label=action_label,
     )
 
+    sender = resolve_sender(email_type, from_email)
     mode = "console_dev"
     error_msg = ""
 
@@ -240,6 +268,8 @@ def send_email(
             subject=wire_subject,
             body_text=wire_text,
             body_html=wire_html,
+            from_email=sender,
+            reply_to=reply_to,
         )
         if mode == "failed":
             logger.error("Resend send failed for %s (%s): %s", recipient_email, email_type, error_msg)
@@ -249,6 +279,8 @@ def send_email(
             subject=wire_subject,
             body_text=wire_text,
             body_html=wire_html,
+            from_email=sender,
+            reply_to=reply_to,
         )
         if mode == "failed":
             logger.error("SMTP send failed for %s (%s): %s", recipient_email, email_type, error_msg)
@@ -286,6 +318,7 @@ def get_mailer_status(db: Session) -> dict:
         "provider": resolve_mail_provider(),
         "resend_configured": bool(settings.resend_api_key.strip()),
         "mail_from": settings.mail_from,
+        "mail_noreply_from": settings.mail_noreply_from,
         "mail_reply_to": settings.mail_reply_to or None,
         "test_override_active": bool(settings.mail_test_override_to.strip()),
         "test_override_to": settings.mail_test_override_to.strip() or None,

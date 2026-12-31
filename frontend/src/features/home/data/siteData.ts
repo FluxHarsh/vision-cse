@@ -1,6 +1,6 @@
 export interface VisionEvent {
   id: string
-  galleryKey: 'codecrux2' | 'webwizards' | 'codecrux1'
+  galleryKey: 'codecrux2' | 'webwizards' | 'codecrux1' | 'maffick'
   title: string
   kind: 'upcoming' | 'completed'
   type: string
@@ -16,12 +16,17 @@ export interface VisionEvent {
 
 export interface GalleryPhoto {
   id: string
-  event: 'codecrux2' | 'webwizards' | 'codecrux1'
+  event: 'codecrux2' | 'webwizards' | 'codecrux1' | 'maffick' | 'vision-party'
   eventLabel: string
   date: string
   title: string
-  /** Set a real path (e.g. "/photos/codecrux-1.jpg") to display the photo */
+  /** Set a real path (e.g. "/photos/...") to display the photo */
   src: string
+  /** Whether this photo appears in the main /gallery page (default: true).
+   * Event-specific pages (/events/:id/gallery) always show ALL photos for that event. */
+  showInGeneral?: boolean
+  /** Use 'contain' for posters so titles/logos are never cropped. */
+  fit?: 'cover' | 'contain'
 }
 
 export interface TeamMember {
@@ -45,7 +50,7 @@ export const EVENTS: VisionEvent[] = [
   {
     id: 'WEBWIZ-2027',
     galleryKey: 'webwizards',
-    title: 'WebWizards — Web Development Workshop',
+    title: 'WebVision — Web Development Workshop',
     kind: 'upcoming',
     type: 'WORKSHOP · UPCOMING',
     status: 'UPCOMING · JAN 30–31',
@@ -60,7 +65,7 @@ export const EVENTS: VisionEvent[] = [
   {
     id: 'WEBWIZARDS-2026',
     galleryKey: 'webwizards',
-    title: 'WebWizards — 2-Day Web Development Workshop',
+    title: 'WebVision — 2-Day Web Development Workshop',
     kind: 'completed',
     type: 'WORKSHOP · COMPLETED',
     status: 'COMPLETED · FEB 21–22',
@@ -88,6 +93,21 @@ export const EVENTS: VisionEvent[] = [
     note: 'Click below to view event photos & highlights',
   },
   {
+    id: 'MAFFICK-2026',
+    galleryKey: 'maffick',
+    title: 'Maffick — Tech & Gaming Arena',
+    kind: 'completed',
+    type: 'FEST EVENT · COMPLETED',
+    status: 'COMPLETED · JAN 23–24',
+    statusClass: 'status-soon',
+    date: '23–24 January, 2026',
+    time: '10:00 AM Onwards',
+    venue: 'LRC, MANIT Bhopal',
+    desc: 'Vision CSE flagship Maffick showcase featuring Binary Bets (team quiz betting), Prompt Heist (AI challenge), Console Clash (gaming arena), and live bot arena action.',
+    tags: ['Binary Bets', 'Prompt Heist', 'Console Clash', 'Maffick'],
+    note: 'Click below to view posters & event highlights',
+  },
+  {
     id: 'CODECRUX-1',
     galleryKey: 'codecrux1',
     title: 'CodeCrux — First Edition',
@@ -100,20 +120,47 @@ export const EVENTS: VisionEvent[] = [
     venue: 'Auditorium, MANIT Bhopal',
     desc: 'Our inaugural CP & DSA workshop introducing MANIT Bhopal students to competitive programming foundations, algorithmic thinking, and live problem-solving practice.',
     tags: ['CP', 'DSA', 'Foundations', '2025 Edition'],
-    note: 'View photos from our 2025 edition',
+    note: 'Click below to view event photos & highlights',
   },
 ]
 
-/* Drop real .jpg/.png files into frontend/public/photos/ and set `src` below */
+/* Curated Vision CSE photos (WebP) stored in frontend/public/photos/.
+   - `showInGeneral: true` → appears in /gallery (General Gallery)
+   - Event pages (/events/:id/gallery) always show ALL photos for that event */
 export const GALLERY_PHOTOS: GalleryPhoto[] = [
-  { id: 'p1', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'Opening Keynote — Auditorium', src: '' },
-  { id: 'p2', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'Live CP & DSA Coding Session', src: '' },
-  { id: 'p3', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'Hands-On Mentorship & Debugging', src: '' },
-  { id: 'p4', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'Winners & Group Snapshot', src: '' },
-  { id: 'p5', event: 'webwizards', eventLabel: 'WebWizards', date: '21–22 Feb 2026', title: 'Frontend Build Session — HTML/CSS/JS', src: '' },
-  { id: 'p6', event: 'webwizards', eventLabel: 'WebWizards', date: '21–22 Feb 2026', title: 'Full-Stack Demo & Team Photo', src: '' },
-  { id: 'p7', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Inaugural Workshop Hall', src: '' },
-  { id: 'p8', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Algorithm Walkthrough & Q&A', src: '' },
+  // ==================== CODECRUX 2.0 (Event Gallery + General Gallery) ====================
+  { id: 'cc2-1', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: '2nd & 3rd Year', src: '/photos/events/codecrux2/codecrux2-2nd-3rd-year.webp', showInGeneral: true },
+  { id: 'cc2-2', event: 'codecrux2', eventLabel: 'CodeCrux 2.0', date: '10–11 Oct 2026', title: 'Debug Your Thoughts Board', src: '/photos/events/codecrux2/codecrux2-debug-thoughts.webp', showInGeneral: false },
+
+  // ==================== CODECRUX 1.0 (All 5 unique auditorium photos; 1 highlight in /gallery) ====================
+  { id: 'cc1-1', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Vision CSE Team & Full Auditorium', src: '/photos/events/codecrux1/codecrux1-team-auditorium.webp', showInGeneral: true },
+  { id: 'cc1-2', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Live CP & DSA Coding Session', src: '/photos/events/codecrux1/codecrux1-coding-session.webp', showInGeneral: true },
+  { id: 'cc1-3', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Packed Auditorium Crowd', src: '/photos/events/codecrux1/codecrux1-packed-hall.webp', showInGeneral: false },
+  { id: 'cc1-4', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Hands-On Problem Solving Rows', src: '/photos/events/codecrux1/codecrux1-laptop-rows.webp', showInGeneral: false },
+  { id: 'cc1-5', event: 'codecrux1', eventLabel: 'CodeCrux 1.0', date: '11–12 Oct 2025', title: 'Stage & Projector Session', src: '/photos/events/codecrux1/codecrux1-stage-angle.webp', showInGeneral: false },
+
+  // ==================== WEBVISION FEB 2026 (All 6 unique photos; 1 highlight in /gallery) ====================
+  { id: 'wv-1', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Participants & Team on Stage', src: '/photos/events/webvision/webvision-stage-group.webp', showInGeneral: true },
+  { id: 'wv-2', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Live Web Dev Demo Session', src: '/photos/events/webvision/webvision-live-demo.webp', showInGeneral: true },
+  { id: 'wv-3', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Hands-On Frontend Build', src: '/photos/events/webvision/webvision-hands-on.webp', showInGeneral: false },
+  { id: 'wv-4', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Drop Your Thoughts Board', src: '/photos/events/webvision/webvision-thoughts-board.webp', showInGeneral: false },
+  { id: 'wv-5', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Auditorium Walkthrough View', src: '/photos/events/webvision/webvision-projector-view.webp', showInGeneral: false },
+  { id: 'wv-6', event: 'webwizards', eventLabel: 'WebVision', date: '21–22 Feb 2026', title: 'Full Workshop Hall', src: '/photos/events/webvision/webvision-auditorium-wide.webp', showInGeneral: false },
+
+  // ==================== MAFFICK 2026 (All 6 unique items — Past Event Gallery ONLY) ====================
+  { id: 'mf-1', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'Binary Bets — Quiz Betting', src: '/photos/events/maffick/maffick-binary-bets.webp', showInGeneral: false, fit: 'contain' },
+  { id: 'mf-2', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'Prompt Heist — AI Challenge', src: '/photos/events/maffick/maffick-prompt-heist.webp', showInGeneral: false, fit: 'contain' },
+  { id: 'mf-3', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'Console Clash — Gaming Arena', src: '/photos/events/maffick/maffick-console-clash.webp', showInGeneral: false, fit: 'contain' },
+  { id: 'mf-4', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'Live Bot Arena Crowd', src: '/photos/events/maffick/maffick-bot-arena.webp', showInGeneral: false, fit: 'cover' },
+  { id: 'mf-5', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'Console Gaming Desk', src: '/photos/events/maffick/maffick-gaming-desk.webp', showInGeneral: false, fit: 'cover' },
+  { id: 'mf-6', event: 'maffick', eventLabel: 'Maffick', date: '23–24 Jan 2026 · LRC MANIT', title: 'LRC Arena Setup', src: '/photos/events/maffick/maffick-venue-setup.webp', showInGeneral: false, fit: 'cover' },
+
+  // ==================== VISION PARTY (Selected photos in General Gallery) ====================
+  { id: 'vp-1', event: 'vision-party', eventLabel: 'Vision Party', date: 'Vision CSE', title: '3rd & 4th Year', src: '/photos/gallery/vision-party/vision-party-seated-night.webp', showInGeneral: true },
+  { id: 'vp-2', event: 'vision-party', eventLabel: 'Vision Party', date: 'Vision CSE', title: '4th Year', src: '/photos/gallery/vision-party/vision-party-standing-team.webp', showInGeneral: true },
+  { id: 'vp-3', event: 'vision-party', eventLabel: 'Vision Party', date: 'Vision CSE', title: '4th Year', src: '/photos/gallery/vision-party/vision-party-4th-year-lawn.webp', showInGeneral: true },
+  { id: 'vp-4', event: 'vision-party', eventLabel: 'Vision Party', date: 'Vision CSE', title: '2nd & 3rd Year', src: '/photos/gallery/vision-party/vision-party-2nd-3rd-year.webp', showInGeneral: true },
+  { id: 'vp-5', event: 'vision-party', eventLabel: 'Vision Party', date: 'Vision CSE', title: '3rd Year', src: '/photos/gallery/vision-party/vision-party-3rd-year.webp', showInGeneral: true },
 ]
 
 /* Active Vision CSE roster — ordered strictly: 4th Year (Batch '27) then 3rd Year (Batch '28).
@@ -182,12 +229,12 @@ export const VERTICALS = [
 ]
 
 export const FAQS = [
-  { q: 'What are Vision CSE’s main annual events?', a: 'Our two flagship yearly events at Auditorium, MANIT Bhopal are CodeCrux (CP & DSA workshop — CodeCrux 2.0 held 10–11 Oct) and WebWizards (Web Development workshop — upcoming on 30–31 Jan).' },
+  { q: 'What are Vision CSE’s main annual events?', a: 'Our two flagship yearly events at Auditorium, MANIT Bhopal are CodeCrux (CP & DSA workshop — CodeCrux 2.0 held 10–11 Oct) and WebVision (Web Development workshop — upcoming on 30–31 Jan).' },
   { q: 'Do you conduct coding contests for MANIT students?', a: 'Yes — going forward, Vision CSE hosts regular coding contests and AI/technical challenges for MANIT Bhopal students to sharpen DSA, logical thinking, and internship/placement readiness.' },
   { q: 'How do I get guidance and mentorship on WhatsApp?', a: 'Our WhatsApp guidance community is exclusively for MANIT Bhopal students. For privacy, the invite link is not displayed publicly — it is shared internally through campus groups and society coordinators.' },
   { q: 'How can I see photos from CodeCrux 2.0?', a: "Open the dedicated Gallery page from the top menu to browse all past editions, or click 'View Event Gallery →' directly on the CodeCrux 2.0 card." },
   { q: 'Has Vision CSE recruitment started?', a: 'No — recruitment has not started yet. Visit the Recruitment page to review our verticals, selection flow, and sign up for alerts when forms open.' },
-  { q: 'What is Vision Arena?', a: 'Vision Arena is our platform built for MANIT Bhopal students to host timed coding contests and MCQ assessments with live leaderboards.' },
+  { q: 'What is Vision Arena?', a: 'Vision Arena (arena.visioncse.in) is our live coding and assessment platform for MANIT Bhopal students featuring timed contests with virtual practice, a Monaco editor supporting C++17, Python 3, Java & Node.js, proctored auto-saved MCQ assessments, and live leaderboards.' },
 ]
 
 export const STACK = ['C++', 'PYTHON', 'DSA', 'AI / ML', 'HTML5', 'CSS3', 'JAVASCRIPT', 'REACT', 'NODE.JS', 'FASTAPI', 'POSTGRESQL', 'SYSTEM DESIGN', 'GIT', 'CODEFORCES', 'LEETCODE']
@@ -195,11 +242,11 @@ export const STACK = ['C++', 'PYTHON', 'DSA', 'AI / ML', 'HTML5', 'CSS3', 'JAVAS
 export const CLI_RESPONSES: Record<string, string> = {
   whoami: 'guest@vision-cse — CSE Dept., MANIT Bhopal',
   'ls verticals/': 'technical/   technical+sponsorship/   technical+graphic-designer/',
-  'events --next': 'UPCOMING: WebWizards (30–31 Jan 2027) @ Auditorium, MANIT\nRECENT  : CodeCrux 2.0 (10–11 Oct 2026) — Gallery available\nONGOING : Contests for MANIT students + WhatsApp Guidance',
+  'events --next': 'UPCOMING: WebVision (30–31 Jan 2027) @ Auditorium, MANIT\nRECENT  : CodeCrux 2.0 (10–11 Oct 2026) — Gallery available\nONGOING : Contests for MANIT students + WhatsApp Guidance',
   guidance: 'whatsapp : Active peer & senior mentorship for MANIT students\naccess   : Invite link is shared internally on campus (not posted publicly)',
-  contact: 'email    : manit.visioncse@gmail.com\nlocation : Dept. of CSE, MANIT Bhopal\nsupport  : WhatsApp Guidance Community + /team + /recruitment',
+  contact: 'email    : event@visioncse.in\nlocation : Dept. of CSE, MANIT Bhopal\nsupport  : WhatsApp Guidance Community + /team + /recruitment',
   help: 'Commands: whoami | ls verticals/ | events --next | guidance | contact | sudo make it happen | clear',
-  'sudo make it happen': '[ OK ] permission granted. See you at the next contest & WebWizards!',
+  'sudo make it happen': '[ OK ] permission granted. See you at the next contest & WebVision!',
 }
 
 export const ARENA_STANDINGS = [

@@ -52,17 +52,27 @@ def ensure_schema_migrations(target_engine=None) -> None:
     bool_true = "1" if is_sqlite else "TRUE"
     bool_false = "0" if is_sqlite else "FALSE"
 
+    json_type = "JSON" if is_sqlite else "JSONB"
     additions: dict[str, list[tuple[str, str]]] = {
         "events": [
             ("free_for_manit", f"BOOLEAN NOT NULL DEFAULT {bool_true}"),
             ("team_registration_enabled", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
             ("team_fee_inr", "INTEGER NOT NULL DEFAULT 0"),
+            ("feedback_enabled", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
+            ("registration_tiers", f"{json_type} NOT NULL DEFAULT '[]'"),
+        ],
+        "coupons": [
+            ("tier_key", "VARCHAR(40)"),
+            ("qr_filename", "VARCHAR(255)"),
+            ("tier_qr_filenames", f"{json_type} NOT NULL DEFAULT '{{}}'"),
         ],
         "registrations": [
             ("participant_type", "VARCHAR(16) NOT NULL DEFAULT 'outside'"),
             ("scholar_number", "VARCHAR(32)"),
             ("is_manit_verified", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
             ("email_verified_at", f"{ts_type}"),
+            ("tier_key", "VARCHAR(40)"),
+            ("team_size", "INTEGER NOT NULL DEFAULT 1"),
         ],
     }
 
@@ -76,6 +86,30 @@ def ensure_schema_migrations(target_engine=None) -> None:
             for col_name, col_ddl in cols:
                 if col_name not in existing_cols:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_ddl}"))
+
+        # Expand staff_users.role CHECK constraint on PostgreSQL to include 'superadmin'
+        if not is_sqlite and "staff_users" in existing_tables:
+            conn.execute(
+                text(
+                    """
+                    DO $$
+                    DECLARE cname TEXT;
+                    BEGIN
+                      FOR cname IN
+                        SELECT conname FROM pg_constraint
+                        WHERE conrelid = 'staff_users'::regclass
+                          AND contype = 'c'
+                          AND pg_get_constraintdef(oid) LIKE '%role%'
+                      LOOP
+                        EXECUTE format('ALTER TABLE staff_users DROP CONSTRAINT %I', cname);
+                      END LOOP;
+                      ALTER TABLE staff_users
+                        ADD CONSTRAINT ck_staff_users_role
+                        CHECK (role IN ('superadmin', 'admin', 'moderator'));
+                    END $$;
+                    """
+                )
+            )
 
 
 def get_db() -> Generator[Session, None, None]:

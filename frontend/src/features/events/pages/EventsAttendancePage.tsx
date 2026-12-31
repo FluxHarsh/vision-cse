@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { IconDownload, IconQr } from '../components/Icons'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { IconDownload, IconQr, IconRefresh } from '../components/Icons'
 import { useEventsToast } from '../components/EventAdminLayout'
 import { useEventsStaffAuth } from '../context/EventsAuthContext'
 import { eventsApiUrl, eventsRequest } from '../lib/eventsApi'
@@ -24,6 +24,7 @@ export default function EventsAttendancePage() {
   const [filter, setFilter] = useState<'all' | 'present' | 'absent'>('all')
   const [search, setSearch] = useState('')
   const [fetching, setFetching] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
 
   const [qrInput, setQrInput] = useState('')
   const [scanResult, setScanResult] = useState<{ ok: boolean; text: string } | null>(null)
@@ -33,18 +34,35 @@ export default function EventsAttendancePage() {
   const intervalRef = useRef<number | null>(null)
   const lastScannedRef = useRef<string>('')
 
-  const loadAttendance = useCallback(async (f = filter, q = search) => {
+  const loadAttendance = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setRefreshing(true)
     try {
-      const params = new URLSearchParams({ filter: f })
-      if (q.trim()) params.set('search', q.trim())
-      const res = await eventsRequest<AttendanceSummaryResponse>(`/api/v1/staff/attendance?${params.toString()}`, {}, activeRealm)
+      const res = await eventsRequest<AttendanceSummaryResponse>('/api/v1/staff/attendance?filter=all', {}, activeRealm)
       setSummary(res)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to load attendance', 'err')
     } finally {
       setFetching(false)
+      setRefreshing(false)
     }
-  }, [activeRealm, filter, notify, search])
+  }, [activeRealm, notify])
+
+  const filteredRecords = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return summary.records.filter((r) => {
+      if (filter === 'present' && !r.is_present) return false
+      if (filter === 'absent' && r.is_present) return false
+      if (q) {
+        const hit =
+          r.full_name.toLowerCase().includes(q) ||
+          r.email.toLowerCase().includes(q) ||
+          r.registration_code.toLowerCase().includes(q) ||
+          r.qr_token.toLowerCase().includes(q)
+        if (!hit) return false
+      }
+      return true
+    })
+  }, [filter, search, summary.records])
 
   const stopCamera = useCallback(() => {
     if (intervalRef.current) {
@@ -60,7 +78,7 @@ export default function EventsAttendancePage() {
   }, [])
 
   useEffect(() => {
-    loadAttendance('all', '')
+    void loadAttendance(false)
     return () => stopCamera()
   }, [loadAttendance, stopCamera])
 
@@ -76,7 +94,7 @@ export default function EventsAttendancePage() {
       setScanResult({ ok: true, text: res.message })
       notify(res.message, 'ok')
       setQrInput('')
-      await loadAttendance()
+      await loadAttendance(false)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Scan failed.'
       setScanResult({ ok: false, text: msg })
@@ -133,7 +151,7 @@ export default function EventsAttendancePage() {
       )
       setScanResult({ ok: true, text: res.message })
       notify(res.message, 'ok')
-      await loadAttendance()
+      await loadAttendance(false)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Manual mark failed', 'err')
     }
@@ -143,7 +161,7 @@ export default function EventsAttendancePage() {
     try {
       await eventsRequest(`/api/v1/staff/attendance/${entry.registration_id}`, { method: 'DELETE' }, activeRealm)
       notify(`Unmarked ${entry.full_name}.`, 'warn')
-      await loadAttendance()
+      await loadAttendance(false)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Unmark failed', 'err')
     }
@@ -156,9 +174,14 @@ export default function EventsAttendancePage() {
           <h1 className="vc-ea-title">Attendance (QR Scan)</h1>
           <p className="vc-ea-sub">Scan participant QR passes. Duplicate check-ins are blocked automatically.</p>
         </div>
-        <a href={eventsApiUrl('/api/v1/staff/attendance/export')} className="vc-ea-btn vc-ea-btn-sm">
-          <IconDownload size={13} /> Export CSV
-        </a>
+        <div className="vc-ea-row">
+          <button type="button" className="vc-ea-btn vc-ea-btn-sm" disabled={refreshing} onClick={() => void loadAttendance(true)}>
+            <IconRefresh size={13} /> {refreshing ? 'Refreshing...' : 'Refresh'}
+          </button>
+          <a href={eventsApiUrl('/api/v1/staff/attendance/export')} className="vc-ea-btn vc-ea-btn-sm">
+            <IconDownload size={13} /> Export CSV
+          </a>
+        </div>
       </div>
 
       {scanResult && (
@@ -206,23 +229,23 @@ export default function EventsAttendancePage() {
       <div className="vc-ea-card">
         <div className="vc-ea-card-head">
           <div className="vc-ea-tabs" style={{ border: 0, padding: 0 }}>
-            <button type="button" className={`vc-ea-tab ${filter === 'all' ? 'is-active' : ''}`} onClick={() => { setFilter('all'); loadAttendance('all', search) }}>All ({summary.total_confirmed})</button>
-            <button type="button" className={`vc-ea-tab ${filter === 'present' ? 'is-active' : ''}`} onClick={() => { setFilter('present'); loadAttendance('present', search) }}>Present ({summary.present_count})</button>
-            <button type="button" className={`vc-ea-tab ${filter === 'absent' ? 'is-active' : ''}`} onClick={() => { setFilter('absent'); loadAttendance('absent', search) }}>Absent ({summary.absent_count})</button>
+            <button type="button" className={`vc-ea-tab ${filter === 'all' ? 'is-active' : ''}`} onClick={() => setFilter('all')}>All ({summary.total_confirmed})</button>
+            <button type="button" className={`vc-ea-tab ${filter === 'present' ? 'is-active' : ''}`} onClick={() => setFilter('present')}>Present ({summary.present_count})</button>
+            <button type="button" className={`vc-ea-tab ${filter === 'absent' ? 'is-active' : ''}`} onClick={() => setFilter('absent')}>Absent ({summary.absent_count})</button>
           </div>
-          <input className="vc-ea-input" style={{ maxWidth: 240 }} placeholder="Search name, email, QR..." value={search} onChange={(e) => { setSearch(e.target.value); loadAttendance(filter, e.target.value) }} />
+          <input className="vc-ea-input" style={{ maxWidth: 240 }} placeholder="Search name, email, QR..." value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
 
         {fetching ? (
-          <div className="vc-ea-muted">Loading attendance...</div>
-        ) : summary.records.length === 0 ? (
-          <div className="vc-ea-empty">No confirmed participants in this view.</div>
+          <div className="vc-ea-loading-row"><span className="vc-ea-spin" /> Loading attendance...</div>
+        ) : filteredRecords.length === 0 ? (
+          <div className="vc-ea-empty">No confirmed participants match this view.</div>
         ) : (
           <div className="vc-ea-table-wrap">
             <table>
               <thead><tr><th>Reg ID</th><th>Participant</th><th>QR Token</th><th>Status</th><th>Marked</th><th>Action</th></tr></thead>
               <tbody>
-                {summary.records.map((r) => (
+                {filteredRecords.map((r) => (
                   <tr key={r.registration_id}>
                     <td><code>{r.registration_code}</code></td>
                     <td><strong>{r.full_name}</strong><div className="vc-ea-small vc-ea-muted">{r.email}</div></td>

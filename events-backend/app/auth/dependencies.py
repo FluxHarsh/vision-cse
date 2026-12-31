@@ -53,7 +53,8 @@ def _verify_realm_session(db: Session, token: str, realm: AuthRealm) -> Authenti
         )
 
     if realm in (AuthRealm.ADMIN, AuthRealm.MODERATOR):
-        staff = db.scalar(select(StaffUser).where(StaffUser.id == sub, StaffUser.role == realm.value))
+        allowed_roles = ("admin", "superadmin") if realm == AuthRealm.ADMIN else ("moderator",)
+        staff = db.scalar(select(StaffUser).where(StaffUser.id == sub, StaffUser.role.in_(allowed_roles)))
         if not staff or not staff.is_active:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account inactive or not found.")
         return AuthenticatedPrincipal(
@@ -89,6 +90,12 @@ def require_admin(request: Request, db: Session = Depends(get_db)) -> Authentica
     if not token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Admin authentication required.")
     return _verify_realm_session(db, token, AuthRealm.ADMIN)
+
+
+def require_superadmin(principal: AuthenticatedPrincipal = Depends(require_admin)) -> AuthenticatedPrincipal:
+    if principal.role != "superadmin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Superadmin access required.")
+    return principal
 
 
 def require_moderator(request: Request, db: Session = Depends(get_db)) -> AuthenticatedPrincipal:

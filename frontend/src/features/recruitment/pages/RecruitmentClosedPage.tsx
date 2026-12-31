@@ -1,4 +1,3 @@
-import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL } from '../../../config/siteConfig'
 import { VERTICALS } from '../../home/data/siteData'
@@ -11,16 +10,6 @@ import '../../home/styles/home.css'
  * to switch `/recruitment` straight to the live Supabase `RecruitmentPage`.
  */
 export default function RecruitmentClosedPage() {
-  const [email, setEmail] = useState('')
-  const [receipt, setReceipt] = useState<string | null>(null)
-
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!email.trim()) return
-    setReceipt(`Recruitment alerts aren't active yet for ${email.trim()}. Follow Vision CSE on LinkedIn or Instagram, or email ${SITE_EMAIL} for updates.`)
-    setEmail('')
-  }
-
   return (
     <div className="vc-site">
       <SiteHeader scrolled />
@@ -40,18 +29,6 @@ export default function RecruitmentClosedPage() {
               <a href={SITE_INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--vc-accent)' }}>Instagram</a>
               {' '}for announcements.
             </p>
-            <form className="vc-notify-form" onSubmit={onSubmit}>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="student@manit.ac.in"
-                aria-label="Email for recruitment alert"
-              />
-              <button className="vc-btn vc-btn-primary" type="submit">Notify Me →</button>
-            </form>
-            {receipt && <div className="vc-receipt" role="status">{receipt}</div>}
           </section>
 
           <h2 className="vc-title" style={{ fontSize: '1.55rem', marginBottom: 20 }}>
@@ -78,8 +55,8 @@ export default function RecruitmentClosedPage() {
             </article>
             <article className="vc-card vc-step-card">
               <span className="num">02 // TEST</span>
-              <h3>Task / Assessment</h3>
-              <p>A focused coding, MCQ (via Arena), design, or outreach challenge.</p>
+              <h3>Online Assessment</h3>
+              <p>Online assessment focused on coding and MCQs of logical reasoning, programming, basic WebD, and AI/ML.</p>
             </article>
             <article className="vc-card vc-step-card">
               <span className="num">03 // INTERVIEW</span>
@@ -87,9 +64,14 @@ export default function RecruitmentClosedPage() {
               <p>One-on-one chat on fundamentals, projects, and curiosity.</p>
             </article>
             <article className="vc-card vc-step-card">
-              <span className="num">04 // ONBOARD</span>
+              <span className="num">04 // INTERVIEW</span>
+              <h3>HR Interviews</h3>
+              <p>One-on-one conversation focused on communication, teamwork, commitment, and culture fit.</p>
+            </article>
+            <article className="vc-card vc-step-card">
+              <span className="num">05 // ONBOARD</span>
               <h3>Join Squad</h3>
-              <p>Collaborate on CodeCrux, WebWizards, Arena, and campus initiatives.</p>
+              <p>Collaborate on CodeCrux, WebVision, Arena, and campus initiatives.</p>
             </article>
           </div>
         </div>

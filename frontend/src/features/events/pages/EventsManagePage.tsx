@@ -4,8 +4,23 @@ import StatusPill from '../components/StatusPill'
 import { useEventsToast } from '../components/EventAdminLayout'
 import { useEventsStaffAuth } from '../context/EventsAuthContext'
 import { eventsApiUrl, eventsRequest, eventsUploadFile } from '../lib/eventsApi'
-import type { CustomField, EventRecord, EventStatus, FieldType, FieldAudience, RegMode } from '../lib/eventsTypes'
+import type { CustomField, EventRecord, EventStatus, FieldType, FieldAudience, RegMode, RegistrationTier } from '../lib/eventsTypes'
 
+interface TierDraft {
+  key: string
+  label: string
+  team_size: number
+  fee_inr: number
+  qr_url: string | null
+}
+
+function tierKey(size: number): string {
+  return `size_${Math.max(1, size)}`
+}
+
+function defaultTierLabel(size: number): string {
+  return size <= 1 ? 'Individual' : `Team of ${size}`
+}
 interface FormState {
   title: string
   summary: string
@@ -25,6 +40,7 @@ interface FormState {
   free_for_manit: boolean
   registration_mode: RegMode
   max_team_size: number
+  registration_tiers: TierDraft[]
   upi_id: string
   coordinatorsText: string
   custom_fields: CustomField[]
@@ -34,6 +50,7 @@ interface FormState {
   registrations_enabled: boolean
   allow_cancellation: boolean
   allow_payment_resubmit: boolean
+  feedback_enabled: boolean
 }
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -139,7 +156,10 @@ const EMPTY_FORM: FormState = {
   team_fee_inr: 0,
   free_for_manit: true,
   registration_mode: 'individual',
-  max_team_size: 3,
+  max_team_size: 1,
+  registration_tiers: [
+    { key: 'size_1', label: 'Individual', team_size: 1, fee_inr: 0, qr_url: null },
+  ],
   upi_id: '',
   coordinatorsText: '',
   custom_fields: [],
@@ -149,10 +169,25 @@ const EMPTY_FORM: FormState = {
   registrations_enabled: true,
   allow_cancellation: true,
   allow_payment_resubmit: true,
+  feedback_enabled: false,
 }
 
 function toForm(e: EventRecord): FormState {
   const parsed = parseEventDateRange(e.event_date)
+  const existingTiers: RegistrationTier[] = e.registration_tiers && e.registration_tiers.length > 0
+    ? e.registration_tiers
+    : [
+        { key: 'size_1', label: 'Individual', team_size: 1, fee_inr: e.fee_inr, qr_url: e.upi_qr_url },
+        ...(e.team_registration_enabled
+          ? [{
+              key: tierKey(Math.max(2, e.max_team_size || 3)),
+              label: defaultTierLabel(Math.max(2, e.max_team_size || 3)),
+              team_size: Math.max(2, e.max_team_size || 3),
+              fee_inr: e.team_fee_inr || e.fee_inr,
+              qr_url: e.upi_qr_url,
+            }]
+          : []),
+      ]
   return {
     title: e.title,
     summary: e.summary,
@@ -172,6 +207,13 @@ function toForm(e: EventRecord): FormState {
     free_for_manit: e.free_for_manit ?? true,
     registration_mode: e.registration_mode,
     max_team_size: e.team_registration_enabled ? Math.max(2, e.max_team_size || 3) : e.max_team_size,
+    registration_tiers: existingTiers.map((t) => ({
+      key: t.key,
+      label: t.label,
+      team_size: t.team_size,
+      fee_inr: t.fee_inr,
+      qr_url: t.qr_url,
+    })),
     upi_id: e.upi_id,
     coordinatorsText: e.coordinators.join(', '),
     custom_fields: e.custom_fields,
@@ -181,6 +223,7 @@ function toForm(e: EventRecord): FormState {
     registrations_enabled: e.registrations_enabled,
     allow_cancellation: e.allow_cancellation,
     allow_payment_resubmit: e.allow_payment_resubmit,
+    feedback_enabled: Boolean(e.feedback_enabled),
   }
 }
 
@@ -196,7 +239,8 @@ export default function EventsManagePage() {
   const [saving, setSaving] = useState(false)
 
   const [bannerFile, setBannerFile] = useState<File | null>(null)
-  const [qrFile, setQrFile] = useState<File | null>(null)
+  const [tierQrFiles, setTierQrFiles] = useState<Record<string, File>>({})
+  const [customTeamSize, setCustomTeamSize] = useState(4)
 
   const [cfLabel, setCfLabel] = useState('')
   const [cfType, setCfType] = useState<FieldType>('text')
@@ -229,7 +273,7 @@ export default function EventsManagePage() {
     setEditingId(null)
     setForm(EMPTY_FORM)
     setBannerFile(null)
-    setQrFile(null)
+    setTierQrFiles({})
     setShowForm(true)
   }
 
@@ -237,9 +281,48 @@ export default function EventsManagePage() {
     setEditingId(ev.id)
     setForm(toForm(ev))
     setBannerFile(null)
-    setQrFile(null)
+    setTierQrFiles({})
     setShowForm(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const addTier = (size: number) => {
+    const cleanSize = Math.max(1, Math.min(20, Math.floor(size)))
+    const key = tierKey(cleanSize)
+    if (form.registration_tiers.some((t) => t.team_size === cleanSize)) {
+      notify(`${defaultTierLabel(cleanSize)} already exists.`, 'warn')
+      return
+    }
+    setForm((prev) => ({
+      ...prev,
+      registration_tiers: [
+        ...prev.registration_tiers,
+        { key, label: defaultTierLabel(cleanSize), team_size: cleanSize, fee_inr: prev.is_paid ? 0 : 0, qr_url: null },
+      ].sort((a, b) => a.team_size - b.team_size),
+    }))
+  }
+
+  const removeTier = (key: string) => {
+    if (form.registration_tiers.length <= 1) {
+      notify('At least one registration tier is required.', 'warn')
+      return
+    }
+    setForm((prev) => ({
+      ...prev,
+      registration_tiers: prev.registration_tiers.filter((t) => t.key !== key),
+    }))
+    setTierQrFiles((prev) => {
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }
+
+  const updateTier = (key: string, patch: Partial<TierDraft>) => {
+    setForm((prev) => ({
+      ...prev,
+      registration_tiers: prev.registration_tiers.map((t) => (t.key === key ? { ...t, ...patch } : t)),
+    }))
   }
 
   const addCustomField = () => {
@@ -274,6 +357,33 @@ export default function EventsManagePage() {
     const formattedDate = form.event_start_date
       ? formatEventDateRange(form.event_start_date, form.event_end_date)
       : form.event_date.trim()
+    const normalizedTiers = form.registration_tiers
+      .map((t) => ({
+        key: tierKey(t.team_size),
+        label: t.label.trim() || defaultTierLabel(t.team_size),
+        team_size: Math.max(1, Math.min(20, Number(t.team_size) || 1)),
+        fee_inr: form.is_paid ? Math.max(0, Number(t.fee_inr) || 0) : 0,
+        qr_url: t.qr_url,
+      }))
+      .sort((a, b) => a.team_size - b.team_size)
+
+    if (normalizedTiers.length === 0) {
+      notify('Add at least one registration tier.', 'warn')
+      return
+    }
+
+    if (form.is_paid && form.is_published) {
+      const missingQrTier = normalizedTiers.find(
+        (t) => t.fee_inr > 0 && !t.qr_url && !tierQrFiles[t.key],
+      )
+      if (missingQrTier) {
+        notify(`Please upload a UPI QR code for "${missingQrTier.label}" (₹${missingQrTier.fee_inr}).`, 'warn')
+        return
+      }
+    }
+
+    const singleTier = normalizedTiers.find((t) => t.team_size === 1)
+    const teamTiers = normalizedTiers.filter((t) => t.team_size >= 2)
     setSaving(true)
     try {
       const payload = {
@@ -287,12 +397,18 @@ export default function EventsManagePage() {
         reg_close_at: form.reg_close_at,
         max_capacity: Number(form.max_capacity) || 0,
         is_paid: form.is_paid,
-        fee_inr: form.is_paid ? Number(form.fee_inr) || 0 : 0,
-        team_registration_enabled: form.team_registration_enabled,
-        team_fee_inr: form.is_paid && form.team_registration_enabled ? Number(form.team_fee_inr) || 0 : 0,
+        fee_inr: form.is_paid ? (singleTier?.fee_inr ?? normalizedTiers[0].fee_inr) : 0,
+        team_registration_enabled: teamTiers.length > 0,
+        team_fee_inr: form.is_paid && teamTiers.length > 0 ? teamTiers[0].fee_inr : 0,
         free_for_manit: form.free_for_manit,
-        registration_mode: form.team_registration_enabled ? 'team' : 'individual',
-        max_team_size: form.team_registration_enabled ? Math.max(2, Number(form.max_team_size) || 3) : 1,
+        registration_mode: teamTiers.length > 0 ? 'team' : 'individual',
+        max_team_size: teamTiers.length > 0 ? Math.max(...teamTiers.map((t) => t.team_size)) : 1,
+        registration_tiers: normalizedTiers.map(({ key, label, team_size, fee_inr }) => ({
+          key,
+          label,
+          team_size,
+          fee_inr,
+        })),
         upi_id: form.upi_id,
         coordinators: form.coordinatorsText.split(',').map((s) => s.trim()).filter(Boolean),
         custom_fields: form.custom_fields,
@@ -302,6 +418,7 @@ export default function EventsManagePage() {
         registrations_enabled: form.registrations_enabled,
         allow_cancellation: form.allow_cancellation,
         allow_payment_resubmit: form.allow_payment_resubmit,
+        feedback_enabled: form.feedback_enabled,
       }
 
       let saved: EventRecord
@@ -312,13 +429,18 @@ export default function EventsManagePage() {
       }
 
       if (bannerFile) saved = await eventsUploadFile<EventRecord>(`/api/v1/admin/events/${saved.id}/banner`, bannerFile, 'admin')
-      if (qrFile) saved = await eventsUploadFile<EventRecord>(`/api/v1/admin/events/${saved.id}/upi-qr`, qrFile, 'admin')
+      for (const t of normalizedTiers) {
+        const f = tierQrFiles[t.key]
+        if (f) {
+          saved = await eventsUploadFile<EventRecord>(`/api/v1/admin/events/${saved.id}/tiers/${t.key}/upi-qr`, f, 'admin')
+        }
+      }
 
       notify(editingId ? 'Event updated.' : 'Event created.', 'ok')
       setShowForm(false)
       setEditingId(null)
       setBannerFile(null)
-      setQrFile(null)
+      setTierQrFiles({})
       await loadEvents()
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to save event', 'err')
@@ -356,7 +478,7 @@ export default function EventsManagePage() {
             <div className="vc-ea-form-grid">
               <div className="vc-ea-field vc-ea-span-2">
                 <label>Event Title *</label>
-                <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. WebWizards 2027" />
+                <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. WebVision 2027" />
               </div>
               <div className="vc-ea-field vc-ea-span-2">
                 <label>Short Summary (shown on homepage card)</label>
@@ -450,59 +572,23 @@ export default function EventsManagePage() {
                 <input type="number" min={0} value={form.max_capacity} onChange={(e) => setForm({ ...form, max_capacity: Number(e.target.value) })} />
               </div>
               <div className="vc-ea-field">
-                <label>Outside Registration Options</label>
-                <select
-                  value={form.team_registration_enabled ? 'both' : 'single'}
-                  onChange={(e) => {
-                    const enableTeam = e.target.value === 'both'
-                    setForm({
-                      ...form,
-                      team_registration_enabled: enableTeam,
-                      registration_mode: enableTeam ? 'team' : 'individual',
-                      max_team_size: enableTeam ? Math.max(2, form.max_team_size || 3) : 1,
-                    })
-                  }}
-                >
-                  <option value="single">Single Only</option>
-                  <option value="both">Single + Team (outside only)</option>
-                </select>
-              </div>
-              {form.team_registration_enabled && (
-                <div className="vc-ea-field">
-                  <label>Outside Team Size (exact members)</label>
-                  <input type="number" min={2} max={20} value={form.max_team_size} onChange={(e) => setForm({ ...form, max_team_size: Number(e.target.value) })} />
-                </div>
-              )}
-              <div className="vc-ea-field">
                 <label>Fee Type</label>
-                <select value={form.is_paid ? 'paid' : 'free'} onChange={(e) => setForm({ ...form, is_paid: e.target.value === 'paid', fee_inr: e.target.value === 'paid' ? form.fee_inr : 0, team_fee_inr: e.target.value === 'paid' ? form.team_fee_inr : 0 })}>
+                <select value={form.is_paid ? 'paid' : 'free'} onChange={(e) => setForm({ ...form, is_paid: e.target.value === 'paid' })}>
                   <option value="free">Free</option>
                   <option value="paid">Paid</option>
                 </select>
               </div>
               {form.is_paid && (
-                <>
-                  <div className="vc-ea-field">
-                    <label>Single Fee Amount (₹)</label>
-                    <input type="number" min={0} placeholder="e.g. 399" value={form.fee_inr} onChange={(e) => setForm({ ...form, fee_inr: Number(e.target.value) })} />
-                  </div>
-                  {form.team_registration_enabled && (
-                    <div className="vc-ea-field">
-                      <label>Team of {Math.max(2, form.max_team_size || 3)} Fee (₹)</label>
-                      <input type="number" min={0} placeholder="e.g. 1099" value={form.team_fee_inr} onChange={(e) => setForm({ ...form, team_fee_inr: Number(e.target.value) })} />
-                    </div>
-                  )}
-                  <div className="vc-ea-field">
-                    <label>Club UPI ID</label>
-                    <input placeholder="club@upi" value={form.upi_id} onChange={(e) => setForm({ ...form, upi_id: e.target.value })} />
-                  </div>
-                </>
+                <div className="vc-ea-field">
+                  <label>Club UPI ID</label>
+                  <input placeholder="club@upi" value={form.upi_id} onChange={(e) => setForm({ ...form, upi_id: e.target.value })} />
+                </div>
               )}
               <div className="vc-ea-field vc-ea-span-2">
                 <label>Coordinators (comma-separated)</label>
                 <input value={form.coordinatorsText} onChange={(e) => setForm({ ...form, coordinatorsText: e.target.value })} placeholder="Aarav Sharma, Ishita Patel" />
               </div>
-              <div className="vc-ea-field">
+              <div className="vc-ea-field vc-ea-span-2">
                 <label>Banner Image (PNG/JPG/WEBP ≤ 5 MB)</label>
                 <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setBannerFile(e.target.files?.[0] ?? null)} />
                 {(bannerFile || currentEditing?.banner_url) && (
@@ -511,16 +597,114 @@ export default function EventsManagePage() {
                   </span>
                 )}
               </div>
-              <div className="vc-ea-field">
-                <label>Non-MANIT QR Image (PNG/JPG/WEBP ≤ 5 MB)</label>
-                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setQrFile(e.target.files?.[0] ?? null)} />
-                <span className="vc-ea-small vc-ea-muted">Shown only on the Non-MANIT registration form.</span>
-                {(qrFile || currentEditing?.upi_qr_url) && (
-                  <span className="vc-ea-small vc-ea-muted">
-                    {qrFile ? `Selected: ${qrFile.name}` : <a href={eventsApiUrl(currentEditing?.upi_qr_url)} target="_blank" rel="noreferrer" style={{ color: 'var(--ea-accent)' }}>View current QR</a>}
-                  </span>
-                )}
+            </div>
+
+            <div style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 10, border: '1px solid var(--ea-line)', background: 'rgba(255,255,255,0.02)' }}>
+              <div className="vc-ea-row" style={{ justifyContent: 'space-between' }}>
+                <div>
+                  <strong style={{ fontSize: '0.9rem' }}>Outside Registration Tiers &amp; Per-Price UPI QRs</strong>
+                  <div className="vc-ea-small vc-ea-muted">Configure any team sizes (e.g. Individual, Team of 3, Team of 5). Paid tiers require their own exact-amount UPI QR image.</div>
+                </div>
               </div>
+
+              <div className="vc-ea-row" style={{ gap: 6 }}>
+                {[1, 2, 3, 4, 5].map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    className="vc-ea-btn vc-ea-btn-sm"
+                    disabled={form.registration_tiers.some((t) => t.team_size === sz)}
+                    onClick={() => addTier(sz)}
+                  >
+                    + {defaultTierLabel(sz)}
+                  </button>
+                ))}
+                <input
+                  type="number"
+                  min={2}
+                  max={20}
+                  value={customTeamSize}
+                  onChange={(e) => setCustomTeamSize(Number(e.target.value))}
+                  style={{ width: 68, height: 32, borderRadius: 8, border: '1px solid var(--ea-line)', background: 'var(--ea-surface-2)', color: 'var(--ea-pure)', padding: '0 8px' }}
+                />
+                <button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={() => addTier(customTeamSize)}>
+                  + Custom Size
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gap: 10 }}>
+                {form.registration_tiers.map((tier) => {
+                  const stagedQr = tierQrFiles[tier.key]
+                  const hasQr = Boolean(stagedQr || tier.qr_url)
+                  return (
+                    <div
+                      key={tier.key}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: form.is_paid ? '1.1fr 90px 120px 1.3fr auto' : '1.4fr 110px auto',
+                        gap: 10,
+                        alignItems: 'end',
+                        padding: 12,
+                        borderRadius: 8,
+                        border: `1px solid ${form.is_paid && tier.fee_inr > 0 && !hasQr ? 'rgba(248, 113, 113, 0.5)' : 'var(--ea-line)'}`,
+                      }}
+                    >
+                      <div className="vc-ea-field">
+                        <label>Tier Label</label>
+                        <input value={tier.label} onChange={(e) => updateTier(tier.key, { label: e.target.value })} placeholder={defaultTierLabel(tier.team_size)} />
+                      </div>
+                      <div className="vc-ea-field">
+                        <label>Members</label>
+                        <input type="number" readOnly value={tier.team_size} />
+                      </div>
+                      {form.is_paid && (
+                        <>
+                          <div className="vc-ea-field">
+                            <label>Fee (₹)</label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={tier.fee_inr}
+                              onChange={(e) => updateTier(tier.key, { fee_inr: Number(e.target.value) })}
+                            />
+                          </div>
+                          <div className="vc-ea-field">
+                            <label>
+                              UPI QR for ₹{tier.fee_inr}{' '}
+                              {tier.fee_inr > 0 && (
+                                <span className={`vc-ea-pill ${hasQr ? 'is-green' : 'is-red'}`} style={{ marginLeft: 4 }}>
+                                  {hasQr ? 'QR Ready' : 'Required'}
+                                </span>
+                              )}
+                            </label>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0]
+                                if (!f) return
+                                setTierQrFiles((prev) => ({ ...prev, [tier.key]: f }))
+                              }}
+                            />
+                            {(stagedQr || tier.qr_url) && (
+                              <span className="vc-ea-small vc-ea-muted">
+                                {stagedQr ? `New: ${stagedQr.name}` : <a href={eventsApiUrl(tier.qr_url)} target="_blank" rel="noreferrer" style={{ color: 'var(--ea-accent)' }}>View uploaded QR</a>}
+                              </span>
+                            )}
+                          </div>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        className="vc-ea-btn vc-ea-btn-sm vc-ea-btn-danger"
+                        disabled={form.registration_tiers.length <= 1}
+                        onClick={() => removeTier(tier.key)}
+                      >
+                        <IconTrash size={13} />
+                      </button>
+                    </div>
+                  )
+                })}              </div>
             </div>
 
             <div className="vc-ea-row" style={{ gap: 18 }}>
@@ -530,14 +714,14 @@ export default function EventsManagePage() {
               <label className="vc-ea-check"><input type="checkbox" checked={form.registrations_enabled} onChange={(e) => setForm({ ...form, registrations_enabled: e.target.checked })} /> Registrations Enabled</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.allow_cancellation} onChange={(e) => setForm({ ...form, allow_cancellation: e.target.checked })} /> Allow Cancellation</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.allow_payment_resubmit} onChange={(e) => setForm({ ...form, allow_payment_resubmit: e.target.checked })} /> Allow Screenshot Resubmit</label>
+              <label className="vc-ea-check"><input type="checkbox" checked={form.feedback_enabled} onChange={(e) => setForm({ ...form, feedback_enabled: e.target.checked })} /> Open Feedback Form Now (auto-opens after event ends)</label>
             </div>
           </div>
 
           <div className="vc-ea-card">
             <h2 className="vc-ea-card-title">Custom Registration Fields ({form.custom_fields.length})</h2>
             <p className="vc-ea-muted">Choose who sees each field. Common fields appear on both forms.</p>
-            <p className="vc-ea-muted"><strong>Always required for everyone:</strong> Name, Email, Mobile number. MANIT students also provide their scholar number during verification.</p>
-            {form.custom_fields.length > 0 && (
+            <p className="vc-ea-muted"><strong>Always required for everyone:</strong> Name, Email, Mobile number. MANIT students also provide their scholar number during verification.</p>            {form.custom_fields.length > 0 && (
               <div className="vc-ea-table-wrap">
                 <table>
                   <thead><tr><th>Key</th><th>Label</th><th>Type</th><th>Audience</th><th>Required</th><th /></tr></thead>
@@ -632,6 +816,7 @@ export default function EventsManagePage() {
                       <div className="vc-ea-row">
                         <StatusPill status={ev.status} />
                         {ev.is_active && <span className="vc-ea-pill is-blue">Active</span>}
+                        {ev.feedback_enabled && <span className="vc-ea-pill is-green">Feedback Open</span>}
                         {!ev.is_published && <span className="vc-ea-pill">Hidden</span>}
                       </div>
                     </td>
@@ -675,7 +860,28 @@ export default function EventsManagePage() {
                           <button type="button" className="vc-ea-btn vc-ea-btn-sm vc-ea-btn-primary" onClick={() => doAction(`/api/v1/admin/events/${ev.id}/activate`, 'POST', 'Event activated.')}>Activate</button>
                         )}
                         {!ev.is_archived && (
-                          <button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={() => doAction(`/api/v1/admin/events/${ev.id}/archive`, 'POST', 'Event archived.')}>Archive</button>
+                          <button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={() => doAction(`/api/v1/admin/events/${ev.id}/archive`, 'POST', 'Event marked completed.')}>Mark Completed</button>
+                        )}
+                        {!ev.is_completed && (
+                          <button
+                            type="button"
+                            className="vc-ea-btn vc-ea-btn-sm"
+                            onClick={async () => {
+                              try {
+                                await eventsRequest(
+                                  `/api/v1/admin/events/${ev.id}`,
+                                  { method: 'PATCH', body: JSON.stringify({ feedback_enabled: !ev.feedback_enabled }) },
+                                  'admin',
+                                )
+                                notify(!ev.feedback_enabled ? 'Feedback opened for participants.' : 'Feedback locked to post-event.', 'ok')
+                                await loadEvents()
+                              } catch (err) {
+                                notify(err instanceof Error ? err.message : 'Failed to toggle feedback', 'err')
+                              }
+                            }}
+                          >
+                            {ev.feedback_enabled ? 'Close Feedback' : 'Open Feedback'}
+                          </button>
                         )}
                         <button
                           type="button"

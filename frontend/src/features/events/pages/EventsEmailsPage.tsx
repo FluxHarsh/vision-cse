@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { IconMail, IconRefresh, IconTrash } from '../components/Icons'
 import StatusPill from '../components/StatusPill'
 import { useEventsToast } from '../components/EventAdminLayout'
@@ -51,36 +51,42 @@ export default function EventsEmailsPage() {
   const loadAll = useCallback(async () => {
     setLoading(true)
     try {
-      const logParams = new URLSearchParams()
-      if (logModeFilter) logParams.set('delivery_mode', logModeFilter)
-      if (logTypeFilter) logParams.set('email_type', logTypeFilter)
-      const q = logParams.toString()
-
       const [st, evs, anns, lg] = await Promise.all([
         eventsRequest<MailerStatus>('/api/v1/staff/emails/status', {}, activeRealm),
         isAdmin
           ? eventsRequest<EventRecord[]>('/api/v1/admin/events', {}, activeRealm).catch(() => [])
           : eventsRequest<{ upcoming: EventRecord[]; past: EventRecord[] }>('/api/v1/public/events').then((r) => [...r.upcoming, ...r.past]).catch(() => []),
         eventsRequest<AnnouncementRecord[]>('/api/v1/staff/announcements', {}, activeRealm),
-        eventsRequest<EmailLogRecord[]>(`/api/v1/staff/emails/logs${q ? `?${q}` : ''}`, {}, activeRealm),
+        eventsRequest<EmailLogRecord[]>('/api/v1/staff/emails/logs', {}, activeRealm),
       ])
       setStatus(st)
       setEvents(evs)
       setAnnouncements(anns)
       setLogs(lg)
-      if (st.test_override_to && !testTo) setTestTo(st.test_override_to)
-      if (evs.length > 0 && !annEventId) setAnnEventId(evs[0].id)
-      if (evs.length > 0 && !bcEventId) setBcEventId(evs[0].id)
+      if (st.test_override_to) setTestTo((prev) => prev || st.test_override_to || '')
+      if (evs.length > 0) {
+        setAnnEventId((prev) => prev || evs[0].id)
+        setBcEventId((prev) => prev || evs[0].id)
+      }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to load email center', 'err')
     } finally {
       setLoading(false)
     }
-  }, [activeRealm, annEventId, bcEventId, isAdmin, logModeFilter, logTypeFilter, notify, testTo])
+  }, [activeRealm, isAdmin, notify])
 
   useEffect(() => {
-    loadAll()
+    void loadAll()
   }, [loadAll])
+
+  const filteredLogs = useMemo(() => {
+    const typeQ = logTypeFilter.trim().toLowerCase()
+    return logs.filter((l) => {
+      if (logModeFilter && l.delivery_mode !== logModeFilter) return false
+      if (typeQ && !l.email_type.toLowerCase().includes(typeQ)) return false
+      return true
+    })
+  }, [logModeFilter, logTypeFilter, logs])
 
   const handleTestEmail = async (e: FormEvent) => {
     e.preventDefault()
@@ -177,6 +183,10 @@ export default function EventsEmailsPage() {
                 </span>
               </div>
               <div className="vc-ea-small vc-ea-muted">From: <code>{status.mail_from}</code></div>
+              <div className="vc-ea-small vc-ea-muted">No-Reply (OTP &amp; Certificates): <code>{status.mail_noreply_from}</code></div>
+              {status.mail_reply_to && (
+                <div className="vc-ea-small vc-ea-muted">Reply-To Inbox: <code>{status.mail_reply_to}</code></div>
+              )}
             </div>
             <div style={{ minWidth: 210, display: 'grid', gap: 4 }}>
               <div className="vc-ea-row vc-ea-small" style={{ justifyContent: 'space-between' }}>
@@ -295,7 +305,7 @@ export default function EventsEmailsPage() {
 
       <div className="vc-ea-card">
         <div className="vc-ea-card-head">
-          <h2 className="vc-ea-card-title">Delivery Logs ({logs.length})</h2>
+          <h2 className="vc-ea-card-title">Delivery Logs ({filteredLogs.length})</h2>
           <div className="vc-ea-row">
             <select className="vc-ea-select" style={{ width: 150 }} value={logModeFilter} onChange={(e) => setLogModeFilter(e.target.value)}>
               <option value="">All modes</option>
@@ -311,10 +321,10 @@ export default function EventsEmailsPage() {
           <table>
             <thead><tr><th>Time</th><th>Recipient</th><th>Type</th><th>Subject</th><th>Mode</th><th>Error</th></tr></thead>
             <tbody>
-              {logs.length === 0 ? (
-                <tr><td colSpan={6} className="vc-ea-muted" style={{ textAlign: 'center', padding: 18 }}>No email logs yet.</td></tr>
+              {filteredLogs.length === 0 ? (
+                <tr><td colSpan={6} className="vc-ea-muted" style={{ textAlign: 'center', padding: 18 }}>{logs.length === 0 ? 'No email logs yet.' : 'No logs match the selected filter.'}</td></tr>
               ) : (
-                logs.map((l) => (
+                filteredLogs.map((l) => (
                   <tr key={l.id}>
                     <td className="vc-ea-small vc-ea-muted">{new Date(l.created_at).toLocaleString()}</td>
                     <td className="vc-ea-small">{l.recipient_email}</td>
