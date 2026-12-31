@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { SITE_EMAIL } from '../../../config/siteConfig'
+import { usePageSeo } from '../../../utils/usePageSeo'
 import { TEAM, type TeamMember } from '../data/siteData'
 import SiteHeader from '../components/SiteHeader'
 import '../styles/home.css'
@@ -88,6 +89,12 @@ function MemberCard({ member: m }: { member: TeamMember }) {
 }
 
 export default function TeamPage() {
+  usePageSeo({
+    title: 'Team — Vision CSE | MANIT Bhopal',
+    description:
+      'Meet the 3rd and 4th year core team of Vision CSE, the official Computer Science & Engineering technical society of MANIT Bhopal.',
+    path: '/team',
+  })
   const [filter, setFilter] = useState<'all' | '4th Year' | '3rd Year'>('all')
   const fourthYear = TEAM.filter((m) => m.year === '4th Year')
   const thirdYear = TEAM.filter((m) => m.year === '3rd Year')

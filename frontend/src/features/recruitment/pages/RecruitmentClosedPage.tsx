@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL } from '../../../config/siteConfig'
+import { usePageSeo } from '../../../utils/usePageSeo'
 import { VERTICALS } from '../../home/data/siteData'
 import SiteHeader from '../../home/components/SiteHeader'
 import '../../home/styles/home.css'
@@ -10,6 +11,12 @@ import '../../home/styles/home.css'
  * to switch `/recruitment` straight to the live Supabase `RecruitmentPage`.
  */
 export default function RecruitmentClosedPage() {
+  usePageSeo({
+    title: 'Recruitment — Vision CSE | MANIT Bhopal',
+    description:
+      'Join Vision CSE at MANIT Bhopal. View our technical verticals, selection process, and recruitment updates for CSE and MDS students.',
+    path: '/recruitment',
+  })
   return (
     <div className="vc-site">
       <SiteHeader scrolled />

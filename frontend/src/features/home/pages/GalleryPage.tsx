@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { SITE_EMAIL } from '../../../config/siteConfig'
+import { usePageSeo } from '../../../utils/usePageSeo'
 import { GALLERY_PHOTOS, type GalleryPhoto } from '../data/siteData'
 import SiteHeader from '../components/SiteHeader'
 import '../styles/home.css'
@@ -18,6 +19,12 @@ const FILTER_OPTIONS: ReadonlyArray<readonly [GalleryFilter, string]> = [
 ]
 
 export default function GalleryPage() {
+  usePageSeo({
+    title: 'Gallery — Vision CSE | MANIT Bhopal',
+    description:
+      'Photos and highlights from Vision CSE at MANIT Bhopal — CodeCrux, WebVision, Recruitment 2026, farewell party, and society moments.',
+    path: '/gallery',
+  })
   const [searchParams, setSearchParams] = useSearchParams()
   const initialParam = searchParams.get('event')
   const validInitial: GalleryFilter =

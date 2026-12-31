@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { SITE_EMAIL } from '../../../config/siteConfig'
+import { usePageSeo } from '../../../utils/usePageSeo'
 import { eventsApiUrl, eventsRequest } from '../../events/lib/eventsApi'
 import type { PublicEventCard, PublicEventsResponse } from '../../events/lib/eventsTypes'
 import { EVENTS, type VisionEvent } from '../data/siteData'
@@ -53,6 +54,12 @@ function mapPastBackendEvent(card: PublicEventCard): PastDisplayEvent {
 }
 
 export default function PastEventsPage() {
+  usePageSeo({
+    title: 'Past Events — Vision CSE | MANIT Bhopal',
+    description:
+      'Explore past workshops, hackathons, and coding competitions hosted by Vision CSE at MANIT Bhopal including CodeCrux 2.0, CodeCrux 1.0, WebVision, and Maffick.',
+    path: '/past-events',
+  })
   const navigate = useNavigate()
   const [backendEvents, setBackendEvents] = useState<PublicEventsResponse | null>(null)
   const [eventsFeedState, setEventsFeedState] = useState<'loading' | 'live' | 'offline'>('loading')
