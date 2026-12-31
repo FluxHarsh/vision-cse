@@ -62,8 +62,8 @@ def test_feedback_anonymous_duplicate_block_and_analytics(client):
     ev_id = ev["id"]
     tc.post("/api/v1/admin/auth/logout")
 
-    tc.post(f"/api/v1/public/events/{ev_id}/register", data={"full_name": "Ananya", "email": "ananya@manit.edu"})
-    tc.post(f"/api/v1/public/events/{ev_id}/register", data={"full_name": "Kabir", "email": "kabir@manit.edu"})
+    tc.post(f"/api/v1/public/events/{ev_id}/register", data={"full_name": "Ananya", "email": "ananya@manit.edu", "phone": "9876543210"})
+    tc.post(f"/api/v1/public/events/{ev_id}/register", data={"full_name": "Kabir", "email": "kabir@manit.edu", "phone": "9876543211"})
 
     with Session() as db:
         for em in ("ananya@manit.edu", "kabir@manit.edu"):

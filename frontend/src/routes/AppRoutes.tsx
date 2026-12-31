@@ -90,7 +90,7 @@ export default function AppRoutes() {
           <Route path="/events/:eventId/gallery" element={<EventGalleryPage />} />
 
           {/* Event Admin Panel (direct /admin login required; no public links) */}
-          <Route path="/events/admin" element={<EventAdminLayout />}>
+          <Route path="/event/admin" element={<EventAdminLayout />}>
             <Route index element={<EventsOverviewPage />} />
             <Route path="events" element={<EventsManagePage />} />
             <Route path="staff" element={<EventsStaffPage />} />
@@ -105,6 +105,8 @@ export default function AppRoutes() {
             <Route path="feedback" element={<EventsFeedbackPage />} />
             <Route path="emails" element={<EventsEmailsPage />} />
           </Route>
+          <Route path="/events/admin/*" element={<Navigate to="/event/admin" replace />} />
+          <Route path="/events/admin" element={<Navigate to="/event/admin" replace />} />
 
           <Route
             path="/recruitment"

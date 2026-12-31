@@ -68,6 +68,7 @@ class CouponValidateResponse(BaseModel):
     discount_amount_inr: int
     final_amount_inr: int
     qr_url: str | None = None
+    upi_id: str = ""
     message: str
 
 

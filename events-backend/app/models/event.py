@@ -31,6 +31,8 @@ class Event(Base):
         CheckConstraint("fee_inr >= 0", name="ck_events_fee_nonneg"),
         CheckConstraint("team_fee_inr >= 0", name="ck_events_team_fee_nonneg"),
         CheckConstraint("max_capacity >= 0", name="ck_events_capacity_nonneg"),
+        CheckConstraint("manit_capacity >= 0", name="ck_events_manit_capacity_nonneg"),
+        CheckConstraint("outside_capacity >= 0", name="ck_events_outside_capacity_nonneg"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
@@ -45,7 +47,9 @@ class Event(Base):
     reg_open_at: Mapped[str] = mapped_column(String(40), default="", nullable=False)
     reg_close_at: Mapped[str] = mapped_column(String(40), default="", nullable=False)
 
-    max_capacity: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
+    max_capacity: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    manit_capacity: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    outside_capacity: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_paid: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     fee_inr: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     team_registration_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

@@ -53,7 +53,7 @@ def test_end_to_end_qr_attendance_and_duplicate_block(client):
     tc.post("/api/v1/admin/auth/logout")
 
     # Public free registration
-    r1 = tc.post(f"/api/v1/public/events/{ev1['id']}/register", data={"full_name": "Ananya", "email": "ananya@manit.edu"})
+    r1 = tc.post(f"/api/v1/public/events/{ev1['id']}/register", data={"full_name": "Ananya", "email": "ananya@manit.edu", "phone": "9876543210"})
     assert r1.status_code == 201 and r1.json()["status"] == "confirmed"
 
     # Give Ananya a known password for user login test

@@ -75,8 +75,8 @@ def test_admin_only_certificates_png_pdf_and_attendance_eligibility(client):
     ev_id = ev["id"]
 
     # Register 2 participants; mark ONLY Ananya present
-    tc.post(f"/api/v1/public/events/{ev_id}/register", data={"full_name": "Ananya Gupta", "email": "ananya@manit.edu"})
-    tc.post(f"/api/v1/public/events/{ev_id}/register", data={"full_name": "RohanAbsent", "email": "rohan@manit.edu"})
+    tc.post(f"/api/v1/public/events/{ev_id}/register", data={"full_name": "Ananya Gupta", "email": "ananya@manit.edu", "phone": "9876543210"})
+    tc.post(f"/api/v1/public/events/{ev_id}/register", data={"full_name": "RohanAbsent", "email": "rohan@manit.edu", "phone": "9876543211"})
 
     with Session() as db:
         u1 = db.scalar(select(User).where(User.email == "ananya@manit.edu"))

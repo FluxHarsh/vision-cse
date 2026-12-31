@@ -60,6 +60,8 @@ def ensure_schema_migrations(target_engine=None) -> None:
             ("team_fee_inr", "INTEGER NOT NULL DEFAULT 0"),
             ("feedback_enabled", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
             ("registration_tiers", f"{json_type} NOT NULL DEFAULT '[]'"),
+            ("manit_capacity", "INTEGER NOT NULL DEFAULT 0"),
+            ("outside_capacity", "INTEGER NOT NULL DEFAULT 0"),
         ],
         "coupons": [
             ("tier_key", "VARCHAR(40)"),

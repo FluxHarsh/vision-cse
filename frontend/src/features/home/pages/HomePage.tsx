@@ -430,7 +430,7 @@ export default function HomePage() {
             <div className="vc-pl-companies">
               <div className="vc-pl-companies-head">
                 <span>● Where Vision CSE Members Ship</span>
-                <small style={{ fontFamily: 'var(--vc-font-mono)', fontSize: '0.68rem', color: 'var(--vc-muted)' }}>
+                <small style={{ fontFamily: 'var(--vc-font-mono)', fontSize: 'var(--fs-small)', color: 'var(--vc-muted)' }}>
                   Total placements &amp; internships combined
                 </small>
               </div>
@@ -723,7 +723,7 @@ export default function HomePage() {
             <div className="vc-arena-grid">
               <div className="vc-card vc-arena-main">
                 <span className="vc-pill-open">● LIVE · ARENA.VISIONCSE.IN</span>
-                <p style={{ margin: 0, color: 'var(--vc-muted)', fontSize: '0.9rem', lineHeight: 1.7 }}>
+                <p style={{ margin: 0, color: 'var(--vc-muted)', fontSize: 'var(--fs-body)', lineHeight: 1.7 }}>
                   Solve problems in a built-in Monaco workspace, take timed Round-1 MCQ assessments with auto-save and focus checks, and track your rank in real time.
                 </p>
                 <div className="vc-arena-features">

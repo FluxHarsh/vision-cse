@@ -184,7 +184,7 @@ export default function GalleryPage() {
                 ) : (
                   <div className="vc-gallery-art-badge">
                     <span>{currentLbPhoto.eventLabel} · {currentLbPhoto.date}</span>
-                    <strong style={{ fontSize: '1.4rem' }}>{currentLbPhoto.title}</strong>
+                    <strong style={{ fontSize: 'var(--fs-heading)' }}>{currentLbPhoto.title}</strong>
                     <span style={{ color: 'var(--vc-muted-dim)' }}>Photo coming soon</span>
                   </div>
                 )}

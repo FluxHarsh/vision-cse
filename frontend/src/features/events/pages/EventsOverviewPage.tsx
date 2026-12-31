@@ -91,6 +91,8 @@ export default function EventsOverviewPage() {
 
   const activeEvent = events.find((e) => e.is_active) ?? events[0] ?? null
   const confirmedCount = registrations.filter((r) => r.status === 'confirmed').length
+  const manitCount = registrations.filter((r) => r.participant_type === 'manit' && r.status !== 'cancelled').length
+  const outsideCount = registrations.filter((r) => r.participant_type !== 'manit' && r.status !== 'cancelled').length
   const totalTasks = teams.reduce((sum, t) => sum + t.tasks.length, 0)
 
   return (
@@ -103,10 +105,10 @@ export default function EventsOverviewPage() {
         <div className="vc-ea-row">
           {isAdmin && (
             <>
-              <Link to="/events/admin/events" className="vc-ea-btn vc-ea-btn-primary vc-ea-btn-sm">
+              <Link to="/event/admin/events" className="vc-ea-btn vc-ea-btn-primary vc-ea-btn-sm">
                 <IconPlus size={14} /> Manage Events
               </Link>
-              <Link to="/events/admin/teams" className="vc-ea-btn vc-ea-btn-sm">
+              <Link to="/event/admin/teams" className="vc-ea-btn vc-ea-btn-sm">
                 <IconUsers size={14} /> Teams &amp; Tasks
               </Link>
             </>
@@ -153,10 +155,10 @@ export default function EventsOverviewPage() {
                     Copy MANIT Link
                   </button>
                 )}
-                <Link to="/events/admin/payments" className="vc-ea-btn vc-ea-btn-primary vc-ea-btn-sm">
+                <Link to="/event/admin/payments" className="vc-ea-btn vc-ea-btn-primary vc-ea-btn-sm">
                   <IconCard size={14} /> Verify Payments ({payments.pending_count})
                 </Link>
-                <Link to="/events/admin/attendance" className="vc-ea-btn vc-ea-btn-sm">
+                <Link to="/event/admin/attendance" className="vc-ea-btn vc-ea-btn-sm">
                   <IconQr size={14} /> Scan QR
                 </Link>
               </div>
@@ -168,7 +170,7 @@ export default function EventsOverviewPage() {
                 <p className="vc-ea-card-sub">Create your first event to start accepting registrations, payments, and attendance.</p>
               </div>
               {isAdmin && (
-                <Link to="/events/admin/events" className="vc-ea-btn vc-ea-btn-primary">
+                <Link to="/event/admin/events" className="vc-ea-btn vc-ea-btn-primary">
                   <IconPlus size={14} /> Create First Event
                 </Link>
               )}
@@ -179,7 +181,11 @@ export default function EventsOverviewPage() {
             <div className="vc-ea-kpi">
               <div className="vc-ea-kpi-label">Registrations</div>
               <div className="vc-ea-kpi-val">{registrations.length}</div>
-              <div className="vc-ea-kpi-sub">{confirmedCount} confirmed</div>
+              <div className="vc-ea-kpi-sub">
+                {confirmedCount} confirmed · MANIT {manitCount}
+                {activeEvent?.manit_capacity ? `/${activeEvent.manit_capacity}` : ''} · Outside {outsideCount}
+                {activeEvent?.outside_capacity ? `/${activeEvent.outside_capacity}` : ''}
+              </div>
             </div>
             <div className="vc-ea-kpi">
               <div className="vc-ea-kpi-label">Pending Payments</div>
@@ -209,7 +215,7 @@ export default function EventsOverviewPage() {
                   <h2 className="vc-ea-card-title">Pending Payments ({payments.pending_count})</h2>
                   <p className="vc-ea-card-sub">Review payment screenshots to confirm seats.</p>
                 </div>
-                <Link to="/events/admin/payments" className="vc-ea-btn vc-ea-btn-sm">View All</Link>
+                <Link to="/event/admin/payments" className="vc-ea-btn vc-ea-btn-sm">View All</Link>
               </div>
               {payments.payments.length === 0 ? (
                 <div className="vc-ea-empty">No pending payment screenshots right now.</div>
@@ -217,12 +223,12 @@ export default function EventsOverviewPage() {
                 payments.payments.slice(0, 5).map((p) => (
                   <div key={p.id} className="vc-ea-list-item" style={{ alignItems: 'center' }}>
                     <div>
-                      <strong style={{ fontSize: '0.84rem' }}>{p.participant_name}</strong>
+                      <strong style={{ fontSize: 'var(--fs-body)' }}>{p.participant_name}</strong>
                       <div className="vc-ea-small vc-ea-muted" style={{ marginTop: 3 }}>
                         <code>{p.registration_code}</code> · ₹{p.amount_inr} · Attempt #{p.attempt_number}
                       </div>
                     </div>
-                    <Link to="/events/admin/payments" className="vc-ea-btn vc-ea-btn-primary vc-ea-btn-sm">Review</Link>
+                    <Link to="/event/admin/payments" className="vc-ea-btn vc-ea-btn-primary vc-ea-btn-sm">Review</Link>
                   </div>
                 ))
               )}
@@ -234,7 +240,7 @@ export default function EventsOverviewPage() {
                   <h2 className="vc-ea-card-title">Teams &amp; Tasks ({teams.length})</h2>
                   <p className="vc-ea-card-sub">Assigned work teams and leaders.</p>
                 </div>
-                <Link to="/events/admin/teams" className="vc-ea-btn vc-ea-btn-sm">{isAdmin ? 'Manage' : 'View Tasks'}</Link>
+                <Link to="/event/admin/teams" className="vc-ea-btn vc-ea-btn-sm">{isAdmin ? 'Manage' : 'View Tasks'}</Link>
               </div>
               {teams.length === 0 ? (
                 <div className="vc-ea-empty">No teams created yet.</div>
@@ -255,7 +261,7 @@ export default function EventsOverviewPage() {
           <div className="vc-ea-card">
             <div className="vc-ea-card-head">
               <h2 className="vc-ea-card-title">Recent Registrations ({registrations.length})</h2>
-              <Link to="/events/admin/registrations" className="vc-ea-btn vc-ea-btn-sm">View All</Link>
+              <Link to="/event/admin/registrations" className="vc-ea-btn vc-ea-btn-sm">View All</Link>
             </div>
             {registrations.length === 0 ? (
               <div className="vc-ea-empty">No registrations yet.</div>

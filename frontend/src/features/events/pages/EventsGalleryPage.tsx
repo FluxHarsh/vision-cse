@@ -167,7 +167,7 @@ export default function EventsGalleryPage() {
                     <span className="vc-ea-small vc-ea-muted">{g.album}</span>
                     <span className={`vc-ea-pill ${g.is_published ? 'is-green' : ''}`}>{g.is_published ? 'Published' : 'Draft'}</span>
                   </div>
-                  <strong style={{ fontSize: '0.84rem' }}>{g.caption || 'Untitled'}</strong>
+                  <strong style={{ fontSize: 'var(--fs-body)' }}>{g.caption || 'Untitled'}</strong>
                   <div className="vc-ea-small vc-ea-muted">{g.event_title}</div>
                   <div className="vc-ea-row">
                     <button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={() => togglePublish(g)}>{g.is_published ? 'Unpublish' : 'Publish'}</button>

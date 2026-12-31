@@ -6,6 +6,7 @@ import SiteHeader from '../../home/components/SiteHeader'
 import '../../home/styles/home.css'
 import '../styles/manitRegister.css'
 import { eventsApiUrl, eventsRequest } from '../lib/eventsApi'
+import { isDuplicateBuiltInField } from '../lib/customFields'
 import type {
   EventRecord,
   ManitRegisterResponse,
@@ -272,8 +273,6 @@ export default function ManitRegisterPage() {
     }
   }
 
-  const stepIndex = step === 'email' ? 0 : step === 'otp' ? 1 : 2
-
   return (
     <div className="vc-site vc-reg-shell">
       <div className="vc-reg-pcb-layer" aria-hidden="true">
@@ -359,9 +358,9 @@ export default function ManitRegisterPage() {
 
             {manitFreeDisabled ? (
               <div className="vc-card vc-manit-card">
-                <h2>MANIT Waiver Not Enabled</h2>
+                <h2>MANIT Portal Unavailable</h2>
                 <div className="vc-admin-alert is-info">
-                  Free MANIT student registration is not enabled for this event. Please register
+                  MANIT student registration is not enabled for this event. Please register
                   through the standard events portal.
                 </div>
                 <div>
@@ -385,21 +384,17 @@ export default function ManitRegisterPage() {
               </div>
             ) : (
               <>
-                {step !== 'done' && (
+                {step === 'form' && (
                   <div className="vc-manit-steps" aria-label="Registration steps">
-                    <div className={`vc-manit-step ${stepIndex === 0 ? 'is-active' : 'is-done'}`}>
+                    <div className="vc-manit-step is-done">
                       <small>STEP 01</small>
                       <strong>Student Email</strong>
                     </div>
-                    <div
-                      className={`vc-manit-step ${
-                        stepIndex === 1 ? 'is-active' : stepIndex > 1 ? 'is-done' : ''
-                      }`}
-                    >
+                    <div className="vc-manit-step is-done">
                       <small>STEP 02</small>
                       <strong>OTP / Email Link</strong>
                     </div>
-                    <div className={`vc-manit-step ${stepIndex === 2 ? 'is-active' : ''}`}>
+                    <div className="vc-manit-step is-active">
                       <small>STEP 03</small>
                       <strong>Free Seat (₹0)</strong>
                     </div>
@@ -430,10 +425,9 @@ export default function ManitRegisterPage() {
                       <div>
                         <h2>Verify Your MANIT Student ID</h2>
                         <p className="vc-manit-hint" style={{ marginTop: 6 }}>
-                          MANIT Bhopal students register for <strong>₹0</strong> (no payment
-                          screenshot needed). Enter your scholar number to receive a{' '}
-                          <strong>6-digit OTP</strong> and a <strong>direct verification link</strong>{' '}
-                          on your official <code>@{MANIT_DOMAIN}</code> email.
+                          Enter your scholar number to receive a <strong>6-digit OTP</strong> and a{' '}
+                          <strong>direct verification link</strong> on your official{' '}
+                          <code>@{MANIT_DOMAIN}</code> email to continue your registration.
                         </p>
                       </div>
 
@@ -562,9 +556,10 @@ export default function ManitRegisterPage() {
                       {event.custom_fields
                         .filter(
                           (cf) =>
-                            !cf.audience ||
-                            cf.audience === 'all' ||
-                            cf.audience === 'manit',
+                            (!cf.audience ||
+                              cf.audience === 'all' ||
+                              cf.audience === 'manit') &&
+                            !isDuplicateBuiltInField(cf, { isManit: true }),
                         )
                         .map((cf) => (
                           <div className="vc-field" key={cf.key}>
@@ -602,7 +597,7 @@ export default function ManitRegisterPage() {
                                   display: 'flex',
                                   gap: 8,
                                   alignItems: 'center',
-                                  fontSize: '0.84rem',
+                                  fontSize: 'var(--fs-body)',
                                   color: 'var(--vc-text)',
                                 }}
                               >
@@ -647,7 +642,7 @@ export default function ManitRegisterPage() {
                   {step === 'done' && receipt && (
                     <div style={{ display: 'grid', gap: 16 }}>
                       <div className="vc-receipt" style={{ display: 'grid', gap: 8 }}>
-                        <strong style={{ fontSize: '0.92rem' }}>
+                        <strong style={{ fontSize: 'var(--fs-body)' }}>
                           ✓ MANIT FREE REGISTRATION CONFIRMED
                         </strong>
                         <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7 }}>

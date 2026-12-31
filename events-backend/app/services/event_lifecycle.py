@@ -165,8 +165,7 @@ def get_registration_gate(event, now: datetime | None = None) -> tuple[bool, str
 
     close_dt = parse_boundary_dt(getattr(event, "reg_close_at", ""), end_of_day=True)
     if close_dt is not None and ref_now > close_dt:
-        close_str = close_dt.astimezone(IST).strftime("%d %b %Y")
-        return False, f"Registration deadline passed on {close_str}."
+        return False, "Registrations are closed for this event."
 
     return True, ""
 

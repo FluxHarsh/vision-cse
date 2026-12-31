@@ -51,6 +51,7 @@ def _serialize_tiers(event: Event) -> list[RegistrationTierOut]:
             label=t["label"],
             team_size=t["team_size"],
             fee_inr=t["fee_inr"],
+            upi_id=(t.get("upi_id") or event.upi_id or "").strip(),
             qr_url=_pricing_media_url(t.get("qr_filename") or event.upi_qr_filename),
         )
         for t in get_effective_tiers(event)
@@ -79,12 +80,14 @@ def _normalize_incoming_tiers(
         prev = existing_by_key.get(key) or existing_by_size.get(size)
         label = str(data.get("label") or "").strip() or default_tier_label(size)
         fee = max(0, int(data.get("fee_inr") or 0)) if is_paid else 0
+        upi_val = str(data.get("upi_id") if data.get("upi_id") is not None else (prev.get("upi_id") if prev else "")).strip()[:120]
         normalized.append(
             {
                 "key": key,
                 "label": label[:80],
                 "team_size": size,
                 "fee_inr": fee,
+                "upi_id": upi_val,
                 "qr_filename": prev.get("qr_filename") if prev else None,
             }
         )
@@ -111,7 +114,7 @@ def _sync_legacy_fields_from_tiers(event: Event) -> None:
         event.registration_mode = "individual"
 
 
-def _to_event_out(e: Event) -> EventOut:
+def _to_event_out(e: Event, *, public: bool = False) -> EventOut:
     completed = is_event_completed(e)
     started = is_event_started(e)
     reg_open, reg_msg = get_registration_gate(e)
@@ -125,8 +128,10 @@ def _to_event_out(e: Event) -> EventOut:
         event_date=e.event_date,
         event_time=e.event_time,
         reg_open_at=e.reg_open_at,
-        reg_close_at=e.reg_close_at,
-        max_capacity=e.max_capacity,
+        reg_close_at="" if public else e.reg_close_at,
+        max_capacity=0 if public else e.max_capacity,
+        manit_capacity=0 if public else int(getattr(e, "manit_capacity", 0) or 0),
+        outside_capacity=0 if public else int(getattr(e, "outside_capacity", 0) or 0),
         is_paid=e.is_paid,
         fee_inr=e.fee_inr,
         team_registration_enabled=bool(getattr(e, "team_registration_enabled", False)),
@@ -182,7 +187,7 @@ def _to_public_card(e: Event) -> PublicEventCardOut:
         is_active=e.is_active and not completed,
         is_archived=completed,
         reg_open_at=e.reg_open_at,
-        reg_close_at=e.reg_close_at,
+        reg_close_at="",
         feedback_enabled=bool(getattr(e, "feedback_enabled", False)),
         is_completed=completed,
         is_started=started,
@@ -246,7 +251,7 @@ def get_public_active_event(db: Session = Depends(get_db)):
     event = next((e for e in rows if not is_event_completed(e)), None)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No active event found.")
-    return _to_event_out(event)
+    return _to_event_out(event, public=True)
 
 
 @public_router.get("/events/{event_id}", response_model=EventOut)
@@ -254,7 +259,7 @@ def get_public_event_detail(event_id: str, db: Session = Depends(get_db)):
     event = db.scalar(select(Event).where(Event.id == event_id, Event.is_published.is_(True)))
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
-    return _to_event_out(event)
+    return _to_event_out(event, public=True)
 
 
 @public_router.get("/media/{filename}")
@@ -310,6 +315,8 @@ def admin_create_event(
         reg_open_at=body.reg_open_at.strip(),
         reg_close_at=body.reg_close_at.strip(),
         max_capacity=body.max_capacity,
+        manit_capacity=body.manit_capacity,
+        outside_capacity=body.outside_capacity,
         is_paid=body.is_paid,
         fee_inr=body.fee_inr if body.is_paid else 0,
         team_registration_enabled=body.team_registration_enabled,

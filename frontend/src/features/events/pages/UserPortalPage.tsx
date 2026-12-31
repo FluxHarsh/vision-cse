@@ -122,7 +122,7 @@ function QrPassCard({ pass }: { pass: UserPass }) {
             {qrUrl ? (
               <img src={qrUrl} alt={`QR Pass for ${pass.event_title}`} />
             ) : (
-              <span style={{ color: '#111', fontSize: '0.72rem' }}>Generating...</span>
+              <span style={{ color: '#111', fontSize: 'var(--fs-small)' }}>Generating...</span>
             )}
           </div>
           <div className="vc-pass-qr-info">
@@ -142,7 +142,7 @@ function QrPassCard({ pass }: { pass: UserPass }) {
           </div>
         </div>
       ) : (
-        <div className="vc-pass-qr-row" style={{ fontSize: '0.84rem', color: 'var(--vc-muted)' }}>
+        <div className="vc-pass-qr-row" style={{ fontSize: 'var(--fs-body)', color: 'var(--vc-muted)' }}>
           <span>
             Registration Code: <code style={{ color: 'var(--vc-text-pure)' }}>{pass.registration_code}</code>
             <br />

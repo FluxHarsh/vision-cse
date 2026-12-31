@@ -42,6 +42,18 @@ export default function RegistrationStatusPage() {
   const [screenshot, setScreenshot] = useState<File | null>(null)
   const [reuploadBusy, setReuploadBusy] = useState(false)
   const [reuploadMsg, setReuploadMsg] = useState('')
+  const [copiedUpi, setCopiedUpi] = useState(false)
+
+  const copyUpi = async () => {
+    if (!result?.upi_id) return
+    try {
+      await navigator.clipboard.writeText(result.upi_id)
+      setCopiedUpi(true)
+      window.setTimeout(() => setCopiedUpi(false), 1800)
+    } catch {
+      // ignore clipboard errors
+    }
+  }
 
   const handleLookup = async (e: FormEvent) => {
     e.preventDefault()
@@ -170,7 +182,7 @@ export default function RegistrationStatusPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <div>
                     <span className="vc-portal-tag">{result.event_title}</span>
-                    <div style={{ fontFamily: 'var(--vc-font-mono)', fontSize: '0.88rem', color: 'var(--vc-text-pure)' }}>
+                    <div style={{ fontFamily: 'var(--vc-font-mono)', fontSize: 'var(--fs-body)', color: 'var(--vc-text-pure)' }}>
                       {result.registration_code} · ₹{result.final_amount_inr}
                     </div>
                   </div>
@@ -200,11 +212,20 @@ export default function RegistrationStatusPage() {
                           <div className="vc-reg-upi-box">
                             <div style={{ display: 'grid', gap: 4 }}>
                               <span className="vc-manit-hint">PAYABLE AMOUNT</span>
-                              <strong style={{ color: 'var(--vc-accent)', fontSize: '1.25rem' }}>
+                              <strong style={{ color: 'var(--vc-accent)', fontSize: 'var(--fs-heading)' }}>
                                 ₹{result.final_amount_inr}
                               </strong>
                               {result.upi_id && (
-                                <span className="vc-manit-hint">UPI ID: <code>{result.upi_id}</code></span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                  <span className="vc-manit-hint">UPI ID: <code>{result.upi_id}</code></span>
+                                  <button
+                                    type="button"
+                                    className="vc-btn vc-btn-ghost vc-btn-sm"
+                                    onClick={() => void copyUpi()}
+                                  >
+                                    {copiedUpi ? 'Copied ✓' : 'Copy UPI'}
+                                  </button>
+                                </div>
                               )}
                             </div>
                             {result.upi_qr_url && (
@@ -249,7 +270,7 @@ export default function RegistrationStatusPage() {
               </div>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: '0.8rem', color: 'var(--vc-muted)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: 'var(--fs-small)', color: 'var(--vc-muted)' }}>
               <Link to="/login" style={{ color: 'var(--vc-accent)' }}>Already confirmed? Login →</Link>
               <Link to="/">← Back to Home</Link>
             </div>

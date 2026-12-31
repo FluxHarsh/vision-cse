@@ -47,6 +47,7 @@ export interface RegistrationTier {
   label: string
   team_size: number
   fee_inr: number
+  upi_id?: string
   qr_url: string | null
 }
 
@@ -72,6 +73,8 @@ export interface EventRecord {
   reg_open_at: string
   reg_close_at: string
   max_capacity: number
+  manit_capacity?: number
+  outside_capacity?: number
   is_paid: boolean
   fee_inr: number
   team_registration_enabled: boolean

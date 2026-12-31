@@ -21,6 +21,7 @@ class RegistrationTierIn(BaseModel):
     label: str = Field(default="", max_length=80)
     team_size: int = Field(ge=1, le=20)
     fee_inr: int = Field(default=0, ge=0, le=1000000)
+    upi_id: str = Field(default="", max_length=120)
 
 
 class RegistrationTierOut(BaseModel):
@@ -28,6 +29,7 @@ class RegistrationTierOut(BaseModel):
     label: str
     team_size: int
     fee_inr: int
+    upi_id: str = ""
     qr_url: str | None = None
 
 
@@ -41,7 +43,9 @@ class EventCreateRequest(BaseModel):
     reg_open_at: str = Field(default="", max_length=40)
     reg_close_at: str = Field(default="", max_length=40)
 
-    max_capacity: int = Field(default=100, ge=0, le=100000)
+    max_capacity: int = Field(default=0, ge=0, le=100000)
+    manit_capacity: int = Field(default=0, ge=0, le=100000)
+    outside_capacity: int = Field(default=0, ge=0, le=100000)
     is_paid: bool = False
     fee_inr: int = Field(default=0, ge=0, le=1000000)
     team_registration_enabled: bool = False
@@ -90,6 +94,8 @@ class EventUpdateRequest(BaseModel):
     reg_close_at: str | None = Field(default=None, max_length=40)
 
     max_capacity: int | None = Field(default=None, ge=0, le=100000)
+    manit_capacity: int | None = Field(default=None, ge=0, le=100000)
+    outside_capacity: int | None = Field(default=None, ge=0, le=100000)
     is_paid: bool | None = None
     fee_inr: int | None = Field(default=None, ge=0, le=1000000)
     team_registration_enabled: bool | None = None
@@ -125,6 +131,8 @@ class EventOut(BaseModel):
     reg_open_at: str
     reg_close_at: str
     max_capacity: int
+    manit_capacity: int = 0
+    outside_capacity: int = 0
     is_paid: bool
     fee_inr: int
     team_registration_enabled: bool = False

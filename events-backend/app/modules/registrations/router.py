@@ -53,6 +53,7 @@ from app.services.pricing import (
     get_base_fee_inr,
     get_coupon_qr_url,
     get_tier_qr_url,
+    get_tier_upi_id,
     resolve_tier,
 )
 
@@ -128,20 +129,42 @@ def _to_reg_out(
     )
 
 
-def _ensure_event_open_for_registration(db: Session, event: Event) -> None:
+def _ensure_event_open_for_registration(db: Session, event: Event, participant_type: str | None = None) -> None:
     reg_open, reg_msg = get_registration_gate(event)
     if not reg_open:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=reg_msg)
 
-    # Capacity check
-    active_count = db.scalar(
-        select(func.count(Registration.id)).where(
-            Registration.event_id == event.id,
-            Registration.status != "cancelled",
-        )
-    ) or 0
-    if event.max_capacity > 0 and active_count >= event.max_capacity:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Event capacity has been reached.")
+    # Separate classroom capacities (NO overall cap; numbers never exposed publicly)
+    if participant_type == "manit":
+        manit_cap = int(getattr(event, "manit_capacity", 0) or 0)
+        if manit_cap > 0:
+            manit_count = db.scalar(
+                select(func.count(Registration.id)).where(
+                    Registration.event_id == event.id,
+                    Registration.participant_type == "manit",
+                    Registration.status != "cancelled",
+                )
+            ) or 0
+            if manit_count >= manit_cap:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Registrations are currently full for MANIT students.",
+                )
+    elif participant_type == "outside":
+        outside_cap = int(getattr(event, "outside_capacity", 0) or 0)
+        if outside_cap > 0:
+            outside_count = db.scalar(
+                select(func.count(Registration.id)).where(
+                    Registration.event_id == event.id,
+                    Registration.participant_type == "outside",
+                    Registration.status != "cancelled",
+                )
+            ) or 0
+            if outside_count >= outside_cap:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Registrations are currently full for this event.",
+                )
 
 
 _BUILTIN_CUSTOM_KEYS = {
@@ -168,12 +191,6 @@ def _validate_required_custom_fields(event: Event, custom_answers: dict, partici
         if key in _BUILTIN_CUSTOM_KEYS or label in _BUILTIN_CUSTOM_KEYS:
             continue
         if is_manit and (key in _MANIT_BUILTIN_KEYS or label in _MANIT_BUILTIN_KEYS):
-            continue
-        if field.get("required") and not custom_answers.get(field.get("key")):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Required field missing: {field.get('label')}",
-            )
             continue
         if field.get("required") and not custom_answers.get(field.get("key")):
             raise HTTPException(
@@ -299,7 +316,7 @@ def public_register_for_event(
     event = db.scalar(select(Event).where(Event.id == event_id, Event.is_published.is_(True)))
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
-    _ensure_event_open_for_registration(db, event)
+    _ensure_event_open_for_registration(db, event, "outside")
 
     normalized_email = email.strip().lower()
     if len(re.sub(r"\D", "", phone)) < 7:
@@ -467,9 +484,9 @@ def manit_request_verification(
     if not bool(getattr(event, "free_for_manit", True)):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Free MANIT student registration is not enabled for this event.",
+            detail="MANIT student registration is not enabled for this event.",
         )
-    _ensure_event_open_for_registration(db, event)
+    _ensure_event_open_for_registration(db, event, "manit")
 
     scholar_no, normalized_email = normalize_and_validate_manit_identity(
         raw_email=body.email,
@@ -604,7 +621,7 @@ def manit_verify_otp(
     if not bool(getattr(event, "free_for_manit", True)):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Free MANIT student registration is not enabled for this event.",
+            detail="MANIT student registration is not enabled for this event.",
         )
 
     scholar_no, normalized_email = normalize_and_validate_manit_identity(
@@ -678,7 +695,7 @@ def manit_verify_link(
     if not bool(getattr(event, "free_for_manit", True)):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Free MANIT student registration is not enabled for this event.",
+            detail="MANIT student registration is not enabled for this event.",
         )
 
     now = datetime.now(timezone.utc)
@@ -730,9 +747,9 @@ def manit_complete_registration(
     if not bool(getattr(event, "free_for_manit", True)):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Free MANIT student registration is not enabled for this event.",
+            detail="MANIT student registration is not enabled for this event.",
         )
-    _ensure_event_open_for_registration(db, event)
+    _ensure_event_open_for_registration(db, event, "manit")
 
     now = datetime.now(timezone.utc)
     proof_hash = hash_opaque_token(body.verification_token)
@@ -870,12 +887,14 @@ def public_lookup_registration_status(
         .limit(1)
     )
     resolved_qr: str | None = None
+    resolved_upi = ev.upi_id if ev else ""
     if ev and reg.final_amount_inr > 0:
+        tier_obj = resolve_tier(ev, tier_key=getattr(reg, "tier_key", None), registration_type=reg.registration_mode)
+        resolved_upi = get_tier_upi_id(ev, tier_obj)
         if reg.coupon_id:
             cp = db.scalar(select(Coupon).where(Coupon.id == reg.coupon_id))
             resolved_qr = get_coupon_qr_url(cp, getattr(reg, "tier_key", None))
         if not resolved_qr:
-            tier_obj = resolve_tier(ev, tier_key=getattr(reg, "tier_key", None), registration_type=reg.registration_mode)
             resolved_qr = get_tier_qr_url(ev, tier_obj)
     return PublicStatusLookupResponse(
         registration_id=reg.id,
@@ -890,7 +909,7 @@ def public_lookup_registration_status(
         latest_payment_status=latest.status if latest else None,
         latest_rejection_reason=latest.rejection_reason if latest else "",
         latest_attempt=latest.attempt_number if latest else 0,
-        upi_id=ev.upi_id if ev else "",
+        upi_id=resolved_upi,
         upi_qr_url=resolved_qr,
     )
 

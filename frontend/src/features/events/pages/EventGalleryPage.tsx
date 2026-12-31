@@ -372,7 +372,7 @@ export default function EventGalleryPage() {
                     <span>
                       {activePhoto.album} · {activePhoto.date}
                     </span>
-                    <strong style={{ fontSize: '1.4rem' }}>{activePhoto.caption}</strong>
+                    <strong style={{ fontSize: 'var(--fs-heading)' }}>{activePhoto.caption}</strong>
                     <span style={{ color: 'var(--vc-muted-dim)' }}>Photo coming soon</span>
                   </div>
                 )}

@@ -157,6 +157,10 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
     couponResult?.valid && couponResult.qr_url
       ? couponResult.qr_url
       : activeTier?.qr_url ?? event?.upi_qr_url ?? null
+  const activeUpiId =
+    (activeTier?.upi_id && activeTier.upi_id.trim()) ||
+    event?.upi_id?.trim() ||
+    ''
   const usingCouponQr = Boolean(couponResult?.valid && couponResult.qr_url)
   const requiresScreenshot = Boolean(event?.is_paid && payableAmount > 0)
 
@@ -271,9 +275,9 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
   }
 
   const copyUpi = async () => {
-    if (!event?.upi_id) return
+    if (!activeUpiId) return
     try {
-      await navigator.clipboard.writeText(event.upi_id)
+      await navigator.clipboard.writeText(activeUpiId)
       setCopiedUpi(true)
       window.setTimeout(() => setCopiedUpi(false), 1800)
     } catch {
@@ -472,7 +476,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
             ) : receipt ? (
               <section className="vc-card vc-manit-card">
                 <div className="vc-receipt" style={{ display: 'grid', gap: 8 }}>
-                  <strong style={{ fontSize: '0.92rem' }}>
+                  <strong style={{ fontSize: 'var(--fs-body)' }}>
                     ✓ {receipt.status === 'confirmed' ? 'REGISTRATION CONFIRMED' : 'REGISTRATION SUBMITTED'}
                   </strong>
                   <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7 }}>
@@ -517,7 +521,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                             role="tab"
                             aria-selected={selected}
                             className={`vc-btn ${selected ? 'vc-btn-primary' : 'vc-btn-ghost'}`}
-                            style={{ width: '100%', padding: '10px 12px', fontSize: '0.82rem', justifyContent: 'center' }}
+                            style={{ width: '100%', padding: '10px 12px', fontSize: 'var(--fs-small)', justifyContent: 'center' }}
                             onClick={() => selectTier(t)}
                           >
                             {t.label}{event.is_paid && t.fee_inr > 0 ? ` · ₹${t.fee_inr}` : ' · Free'}
@@ -708,7 +712,11 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                     )}
 
                     {event.custom_fields
-                      .filter((cf) => !cf.audience || cf.audience === 'all' || cf.audience === 'outside')
+                      .filter(
+                        (cf) =>
+                          (!cf.audience || cf.audience === 'all' || cf.audience === 'outside') &&
+                          !isDuplicateBuiltInField(cf),
+                      )
                       .map((cf) => (
                       <div className="vc-field" key={cf.key}>
                         <label htmlFor={`vc-out-cf-${cf.key}`}>
@@ -745,7 +753,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                               display: 'flex',
                               gap: 8,
                               alignItems: 'center',
-                              fontSize: '0.84rem',
+                              fontSize: 'var(--fs-body)',
                               color: 'var(--vc-text)',
                             }}
                           >
@@ -780,19 +788,6 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                         )}
                       </div>
                     ))}
-
-                    {event.upi_qr_url && (
-                      <div className="vc-reg-upi-box">
-                        <div style={{ display: 'grid', gap: 8 }}>
-                          <div className="vc-manit-hint">NON-MANIT EVENT QR</div>
-                          <img
-                            className="vc-reg-upi-qr"
-                            src={eventsApiUrl(event.upi_qr_url)}
-                            alt="Non-MANIT event QR code"
-                          />
-                        </div>
-                      </div>
-                    )}
 
                     {event.is_paid && baseAmount > 0 && (
                       <>
@@ -850,7 +845,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                             <div
                               style={{
                                 fontFamily: 'var(--vc-font-display)',
-                                fontSize: '1.6rem',
+                                fontSize: 'var(--fs-display)',
                                 fontWeight: 700,
                                 color: 'var(--vc-accent)',
                               }}
@@ -860,7 +855,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                                 <span
                                   style={{
                                     marginLeft: 10,
-                                    fontSize: '0.88rem',
+                                    fontSize: 'var(--fs-body)',
                                     color: 'var(--vc-muted)',
                                     textDecoration: 'line-through',
                                   }}
@@ -869,7 +864,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                                 </span>
                               )}
                             </div>
-                            {requiresScreenshot && event.upi_id && (
+                            {requiresScreenshot && activeUpiId && (
                               <div
                                 style={{
                                   display: 'flex',
@@ -879,7 +874,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                                 }}
                               >
                                 <span className="vc-manit-hint">
-                                  UPI ID: <code>{event.upi_id}</code>
+                                  UPI ID: <code>{activeUpiId}</code>
                                 </span>
                                 <button
                                   type="button"
@@ -891,8 +886,27 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                               </div>
                             )}
                           </div>
-
-
+                          {requiresScreenshot && activeQrUrl && (
+                            <div style={{ display: 'grid', justifyItems: 'center', gap: 6 }}>
+                              <img
+                                key={activeQrUrl}
+                                className="vc-reg-upi-qr"
+                                src={eventsApiUrl(activeQrUrl)}
+                                alt={`UPI QR code for ₹${payableAmount}`}
+                              />
+                              <span
+                                className="vc-manit-hint"
+                                style={{
+                                  color: usingCouponQr ? 'var(--vc-accent)' : 'var(--vc-muted)',
+                                  textAlign: 'center',
+                                }}
+                              >
+                                {usingCouponQr
+                                  ? `QR updated for ${appliedCouponCode} (₹${payableAmount})`
+                                  : `Scan to pay ₹${payableAmount}`}
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         {requiresScreenshot && (
