@@ -2,6 +2,11 @@ export type Student = {
   id: string; application_code: string; full_name: string; email: string; contact: string
   scholar_number: string; branch: string; section: string; vertical: string
   resume: string | null; leetcode: string | null; codechef: string | null; codeforces: string | null
+  selection_status?: 'pending' | 'selected' | 'rejected'
+  round_2_status?: 'pending' | 'selected' | 'rejected'
+  round_3_status?: 'pending' | 'selected' | 'rejected'
+  round_2_marks?: number | null; round_3_marks?: number | null
+  round_2_admin_email?: string | null; round_3_admin_email?: string | null
   created_at: string
 }
 export const branches = ['CSE', 'MDS']
