@@ -12,8 +12,8 @@
   --ea-line-strong: rgba(255, 255, 255, 0.16);
   --ea-accent: #14dc6a;
   --ea-accent-bright: #18f276;
-  --ea-accent-dim: rgba(20, 220, 106, 0.1);
-  --ea-accent-line: rgba(20, 220, 106, 0.34);
+  --ea-accent-dim: rgba(20, 220, 106, 0.06);
+  --ea-accent-line: rgba(20, 220, 106, 0.2);
   --ea-text: #e9f2ea;
   --ea-pure: #f8fbf8;
   --ea-muted: #98a89a;
@@ -245,11 +245,9 @@
 .vc-ea-card-sub { margin: 3px 0 0; font-size: var(--fs-small); color: var(--ea-muted); }
 
 .vc-ea-hero {
-  border: 1px solid var(--ea-accent-line);
+  border: 1px solid var(--ea-line-strong);
   border-radius: var(--ea-radius-lg);
-  background:
-    radial-gradient(ellipse 60% 100% at 100% 0%, rgba(20, 220, 106, 0.14), transparent 65%),
-    linear-gradient(135deg, #0b140d 0%, #070d08 100%);
+  background: var(--ea-surface);
   padding: 22px 24px;
   display: flex;
   align-items: center;
@@ -557,8 +555,8 @@
   --ea-line-strong: rgba(15, 23, 42, 0.18);
   --ea-accent: #059669;
   --ea-accent-bright: #047857;
-  --ea-accent-dim: rgba(5, 150, 105, 0.1);
-  --ea-accent-line: rgba(5, 150, 105, 0.32);
+  --ea-accent-dim: rgba(5, 150, 105, 0.06);
+  --ea-accent-line: rgba(5, 150, 105, 0.2);
   --ea-text: #1e293b;
   --ea-pure: #0f172a;
   --ea-muted: #475569;
@@ -590,9 +588,8 @@
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 .vc-ea[data-theme='light'] .vc-ea-hero {
-  background:
-    radial-gradient(ellipse 60% 100% at 100% 0%, rgba(5, 150, 105, 0.12), transparent 65%),
-    linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
+  background: #ffffff;
+  border-color: var(--ea-line-strong);
 }
 .vc-ea[data-theme='light'] .vc-ea-btn {
   background: #ffffff;
@@ -607,17 +604,17 @@
 .vc-ea[data-theme='light'] a.vc-ea-btn-primary,
 .vc-ea[data-theme='light'] button.vc-ea-btn-primary,
 .vc-ea[data-theme='light'] .vc-ea-btn-primary {
-  background: #14dc6a;
-  border-color: #14dc6a;
-  color: #03150a !important;
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff !important;
   box-shadow: none;
 }
 .vc-ea[data-theme='light'] a.vc-ea-btn-primary:hover:not(:disabled),
 .vc-ea[data-theme='light'] button.vc-ea-btn-primary:hover:not(:disabled),
 .vc-ea[data-theme='light'] .vc-ea-btn-primary:hover:not(:disabled) {
-  background: #1de876;
-  border-color: #14dc6a;
-  color: #021108 !important;
+  background: #047857;
+  border-color: #047857;
+  color: #ffffff !important;
   box-shadow: none;
 }
 .vc-ea[data-theme='light'] a.vc-ea-btn-danger,

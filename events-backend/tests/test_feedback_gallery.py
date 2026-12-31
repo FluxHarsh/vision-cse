@@ -158,3 +158,55 @@ def test_gallery_draft_hiding_publish_and_video_link(client):
     vid = tc.post("/api/v1/staff/gallery/link", json={"event_id": ev_id, "album": "Highlights", "external_url": "https://youtube.com/watch?v=demo", "caption": "Recap Video", "is_published": True})
     assert vid.status_code == 201
     assert len(tc.get("/api/v1/public/gallery").json()) == 2
+
+
+def test_gallery_batch_upload_optional_caption_and_google_drive(client):
+    tc, _ = client
+    tc.post("/api/v1/admin/auth/login", json={"email": "admin1@visioncse.in", "password": "AdminOne@2026"})
+    ev = tc.post("/api/v1/admin/events", json={"title": "Drive Gallery Event", "is_paid": False, "is_active": True, "status": "open"}).json()
+    ev_id = ev["id"]
+
+    # Batch upload 2 photos with blank caption (optional)
+    batch = tc.post(
+        "/api/v1/staff/gallery/upload-batch",
+        data={"event_id": ev_id, "album": "Day 1", "caption": "", "is_published": "true"},
+        files=[
+            ("files", ("p1.png", _png(), "image/png")),
+            ("files", ("p2.png", _png(), "image/png")),
+        ],
+    )
+    assert batch.status_code == 201, batch.text
+    assert len(batch.json()) == 2
+    assert all(item["caption"] == "" and item["media_type"] == "photo" for item in batch.json())
+
+    # Google Drive single photo link -> normalized to thumbnail photo URL
+    d_photo = tc.post(
+        "/api/v1/staff/gallery/link",
+        json={
+            "event_id": ev_id,
+            "album": "Drive Photos",
+            "external_url": "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=sharing",
+            "caption": "",
+            "is_published": True,
+        },
+    )
+    assert d_photo.status_code == 201, d_photo.text
+    assert d_photo.json()["media_type"] == "photo"
+    assert "drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQr" in d_photo.json()["external_url"]
+
+    # Google Drive folder link -> preserved as video_link album URL
+    d_folder = tc.post(
+        "/api/v1/staff/gallery/link",
+        json={
+            "event_id": ev_id,
+            "album": "Full Album",
+            "external_url": "https://drive.google.com/drive/folders/1ZyXwVuTsRqPoNmLkJi?usp=sharing",
+            "caption": "",
+            "is_published": True,
+        },
+    )
+    assert d_folder.status_code == 201, d_folder.text
+    assert d_folder.json()["media_type"] == "video_link"
+    assert "/drive/folders/1ZyXwVuTsRqPoNmLkJi" in d_folder.json()["external_url"]
+
+    assert len(tc.get(f"/api/v1/public/gallery?event_id={ev_id}").json()) == 4
