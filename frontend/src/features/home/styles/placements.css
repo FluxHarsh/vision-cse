@@ -26,7 +26,7 @@
 
 .vc-pl-kpi strong {
   font-family: var(--vc-font-display);
-  font-size: clamp(2rem, 3.6vw, 2.75rem);
+  font-size: var(--fs-display);
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1;
@@ -39,14 +39,14 @@
 }
 
 .vc-pl-kpi b {
-  font-size: 0.88rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--vc-text);
 }
 
 .vc-pl-kpi small {
   font-family: var(--vc-font-mono);
-  font-size: 0.68rem;
+  font-size: var(--fs-small);
   color: var(--vc-muted);
   letter-spacing: 0.04em;
 }
@@ -72,7 +72,7 @@
 
 .vc-pl-companies-head span {
   font-family: var(--vc-font-mono);
-  font-size: 0.7rem;
+  font-size: var(--fs-small);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--vc-accent);
@@ -93,7 +93,7 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.03);
   font-family: var(--vc-font-display);
-  font-size: 0.84rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--vc-text-pure);
   transition: border-color 0.18s ease, background 0.18s ease;
@@ -106,7 +106,7 @@
 
 .vc-pl-count {
   font-family: var(--vc-font-mono);
-  font-size: 0.66rem;
+  font-size: var(--fs-small);
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
@@ -131,7 +131,7 @@
 
 .vc-pl-spot small {
   font-family: var(--vc-font-mono);
-  font-size: 0.68rem;
+  font-size: var(--fs-small);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--vc-accent);
@@ -140,13 +140,13 @@
 .vc-pl-spot h3 {
   margin: 0;
   font-family: var(--vc-font-display);
-  font-size: 1.06rem;
+  font-size: var(--fs-heading);
   color: var(--vc-text-pure);
 }
 
 .vc-pl-spot p {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: var(--fs-body);
   line-height: 1.62;
   color: var(--vc-muted);
 }
@@ -162,7 +162,7 @@
 .vc-pl-spot-list li {
   position: relative;
   padding-left: 14px;
-  font-size: 0.83rem;
+  font-size: var(--fs-body);
   line-height: 1.55;
   color: var(--vc-muted);
 }
@@ -211,13 +211,13 @@
     border-radius: 16px;
   }
   .vc-pl-kpi strong {
-    font-size: clamp(1.55rem, 7vw, 2.05rem);
+    font-size: var(--fs-display);
   }
   .vc-pl-kpi b {
-    font-size: 0.8rem;
+    font-size: var(--fs-small);
   }
   .vc-pl-kpi small {
-    font-size: 0.62rem;
+    font-size: var(--fs-small);
     word-break: break-word;
   }
   .vc-pl-companies {
@@ -225,7 +225,7 @@
   }
   .vc-pl-company {
     padding: 7px 12px;
-    font-size: 0.78rem;
+    font-size: var(--fs-small);
   }
   .vc-pl-spot {
     padding: 18px 16px;

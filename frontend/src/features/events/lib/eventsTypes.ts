@@ -1,4 +1,4 @@
-export type EventsAuthRole = 'admin' | 'moderator' | 'user'
+export type EventsAuthRole = 'superadmin' | 'admin' | 'moderator' | 'user'
 export type StaffRealm = 'admin' | 'moderator'
 export type EventStatus = 'upcoming' | 'open' | 'closing_soon' | 'closed' | 'archived'
 export type RegMode = 'individual' | 'team'
@@ -42,6 +42,25 @@ export interface CustomField {
   options: string[]
 }
 
+export interface RegistrationTier {
+  key: string
+  label: string
+  team_size: number
+  fee_inr: number
+  upi_id?: string
+  qr_url: string | null
+}
+
+export interface StaffMemberRecord {
+  id: string
+  full_name: string
+  email: string
+  role: 'superadmin' | 'admin' | 'moderator'
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
 export interface EventRecord {
   id: string
   title: string
@@ -54,14 +73,21 @@ export interface EventRecord {
   reg_open_at: string
   reg_close_at: string
   max_capacity: number
+  manit_capacity?: number
+  outside_capacity?: number
   is_paid: boolean
   fee_inr: number
   team_registration_enabled: boolean
   team_fee_inr: number
   free_for_manit: boolean
+  manit_is_paid?: boolean
+  manit_fee_inr?: number
+  manit_upi_id?: string
+  manit_upi_qr_url?: string | null
   manit_register_path: string
   registration_mode: RegMode
   max_team_size: number
+  registration_tiers?: RegistrationTier[]
   upi_id: string
   upi_qr_url: string | null
   coordinators: string[]
@@ -73,6 +99,11 @@ export interface EventRecord {
   registrations_enabled: boolean
   allow_cancellation: boolean
   allow_payment_resubmit: boolean
+  feedback_enabled?: boolean
+  is_completed?: boolean
+  is_started?: boolean
+  is_reg_open?: boolean
+  reg_status_message?: string
   created_at: string
   updated_at: string
 }
@@ -90,12 +121,24 @@ export interface PublicEventCard {
   team_registration_enabled: boolean
   team_fee_inr: number
   free_for_manit: boolean
+  manit_is_paid?: boolean
+  manit_fee_inr?: number
+  manit_upi_id?: string
+  manit_upi_qr_url?: string | null
   manit_register_path: string
   registration_mode: RegMode
   max_team_size: number
+  registration_tiers?: RegistrationTier[]
   status: EventStatus
   is_active: boolean
   is_archived: boolean
+  reg_open_at?: string
+  reg_close_at?: string
+  feedback_enabled?: boolean
+  is_completed?: boolean
+  is_started?: boolean
+  is_reg_open?: boolean
+  reg_status_message?: string
 }
 
 export interface PublicEventsResponse {
@@ -147,6 +190,10 @@ export interface CouponRecord {
   valid_from: string
   valid_until: string
   rule_note: string
+  tier_key?: string | null
+  tier_label?: string
+  qr_url?: string | null
+  tier_qr_urls?: Record<string, string>
   is_active: boolean
   created_at: string
 }
@@ -165,6 +212,8 @@ export interface RegistrationRecord {
   is_manit_verified: boolean
   email_verified_at: string | null
   registration_mode: RegMode
+  tier_key?: string | null
+  team_size?: number
   team_name: string | null
   team_members: Array<{ name?: string; email?: string; phone?: string }>
   custom_answers: Record<string, string | boolean>
@@ -208,6 +257,12 @@ export interface PaymentSummaryResponse {
   payments: PaymentRecord[]
 }
 
+export interface EventDayInfo {
+  day_number: number
+  date: string
+  label: string
+}
+
 export interface AttendanceEntry {
   registration_id: string
   registration_code: string
@@ -216,11 +271,18 @@ export interface AttendanceEntry {
   full_name: string
   email: string
   phone: string
+  participant_type?: ParticipantType
+  scholar_number?: string | null
   qr_token: string
   is_present: boolean
+  attendance_date?: string | null
   method: 'qr' | 'manual' | null
   marked_by_name: string | null
   marked_at: string | null
+  days_attended?: string[]
+  days_present_count?: number
+  total_event_days?: number
+  attended_all_days?: boolean
 }
 
 export interface AttendanceActionResponse {
@@ -229,10 +291,21 @@ export interface AttendanceActionResponse {
 }
 
 export interface AttendanceSummaryResponse {
+  event_id?: string | null
+  event_title?: string
+  event_days?: EventDayInfo[]
+  selected_date?: string
+  today_date?: string
+  gate_open?: boolean
+  gate_state?: 'open' | 'not_started' | 'ended' | 'no_date' | string
+  gate_message?: string
   total_confirmed: number
   present_count: number
   absent_count: number
   attendance_rate_pct: number
+  manit_count?: number
+  outside_count?: number
+  all_days_present_count?: number
   records: AttendanceEntry[]
 }
 
@@ -275,6 +348,9 @@ export interface AdminCertificateOverview {
   event_id: string
   template: CertificateTemplate | null
   eligible_count: number
+  eligible_any_day_count?: number
+  eligible_all_days_count?: number
+  total_event_days?: number
   certificates: CertificateRecord[]
 }
 
@@ -342,6 +418,7 @@ export interface MailerStatus {
   provider: string
   resend_configured: boolean
   mail_from: string
+  mail_noreply_from: string
   mail_reply_to: string | null
   test_override_active: boolean
   test_override_to: string | null
@@ -398,6 +475,10 @@ export interface ManitVerificationConfirmedResponse {
   email: string
   scholar_number: string
   expires_in_seconds: number
+  manit_is_paid?: boolean
+  manit_fee_inr?: number
+  manit_upi_id?: string
+  manit_upi_qr_url?: string | null
 }
 
 export interface ManitRegisterResponse {
@@ -414,9 +495,11 @@ export interface ManitRegisterResponse {
 export interface CouponValidateResponse {
   valid: boolean
   code: string | null
+  tier_key?: string | null
   base_amount_inr: number
   discount_amount_inr: number
   final_amount_inr: number
+  qr_url?: string | null
   message: string
 }
 

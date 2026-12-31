@@ -26,6 +26,7 @@ from app.schemas.certificate import (
     NameLayoutSchema,
 )
 from app.services.certificate_renderer import render_certificate_pdf, render_template_to_png_bytes
+from app.services.event_lifecycle import get_event_days
 from app.services.mailer import send_email
 
 CERT_BASE_DIR = Path(__file__).resolve().parents[3] / "uploads" / "private_certificates"
@@ -79,20 +80,51 @@ def _to_cert_out(db: Session, c: Certificate, *, admin_link: bool = True) -> Cer
     )
 
 
-def _eligible_registrations(db: Session, event_id: str) -> list[Registration]:
-    """Eligibility rule: every confirmed participant who attended AT LEAST ONCE."""
-    attended_reg_ids = (
-        select(AttendanceRecord.registration_id)
-        .where(AttendanceRecord.event_id == event_id)
-        .distinct()
-    )
+def _eligible_registrations(db: Session, event_id: str, *, require_all_days: bool = False) -> list[Registration]:
+    """Eligibility rule: confirmed participants attending >= 1 day (or ALL event days when toggled)."""
+    if not require_all_days:
+        attended_reg_ids = (
+            select(AttendanceRecord.registration_id)
+            .where(AttendanceRecord.event_id == event_id)
+            .distinct()
+        )
+        return list(
+            db.scalars(
+                select(Registration)
+                .where(
+                    Registration.event_id == event_id,
+                    Registration.status == "confirmed",
+                    Registration.id.in_(attended_reg_ids),
+                )
+                .order_by(Registration.full_name.asc())
+            ).all()
+        )
+
+    ev = db.scalar(select(Event).where(Event.id == event_id))
+    event_day_strs = {d.isoformat() for d in get_event_days(ev)} if ev else set()
+    total_days = len(event_day_strs)
+    att_rows = db.scalars(
+        select(AttendanceRecord).where(AttendanceRecord.event_id == event_id)
+    ).all()
+    dates_by_reg: dict[str, set[str]] = {}
+    for a in att_rows:
+        if not event_day_strs or a.attendance_date in event_day_strs:
+            dates_by_reg.setdefault(a.registration_id, set()).add(a.attendance_date)
+
+    if total_days == 0:
+        qualified_ids = set(dates_by_reg.keys())
+    else:
+        qualified_ids = {rid for rid, dset in dates_by_reg.items() if len(dset) >= total_days}
+
+    if not qualified_ids:
+        return []
     return list(
         db.scalars(
             select(Registration)
             .where(
                 Registration.event_id == event_id,
                 Registration.status == "confirmed",
-                Registration.id.in_(attended_reg_ids),
+                Registration.id.in_(qualified_ids),
             )
             .order_by(Registration.full_name.asc())
         ).all()
@@ -106,11 +138,16 @@ admin_certs_router = APIRouter(prefix="/api/v1/admin/certificates", tags=["Admin
 @admin_certs_router.get("", response_model=AdminCertificateOverview)
 def admin_certificate_overview(
     event_id: str = Query(...),
+    require_all_days: bool = Query(default=False),
     _admin: AuthenticatedPrincipal = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    ev = db.scalar(select(Event).where(Event.id == event_id))
+    total_days = len(get_event_days(ev)) if ev else 0
     tpl = db.scalar(select(CertificateTemplate).where(CertificateTemplate.event_id == event_id))
-    eligible = _eligible_registrations(db, event_id)
+    eligible_any = _eligible_registrations(db, event_id, require_all_days=False)
+    eligible_all = _eligible_registrations(db, event_id, require_all_days=True)
+    eligible = eligible_all if require_all_days else eligible_any
     issued = db.scalars(
         select(Certificate).where(Certificate.event_id == event_id).order_by(Certificate.issued_at.desc())
     ).all()
@@ -118,6 +155,9 @@ def admin_certificate_overview(
         event_id=event_id,
         template=_to_template_out(tpl) if tpl else None,
         eligible_count=len(eligible),
+        eligible_any_day_count=len(eligible_any),
+        eligible_all_days_count=len(eligible_all),
+        total_event_days=total_days,
         certificates=[_to_cert_out(db, c, admin_link=True) for c in issued],
     )
 
@@ -230,10 +270,15 @@ def admin_generate_certificates(
     if not tpl_path.exists():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template image file is missing.")
 
-    eligible = _eligible_registrations(db, body.event_id)
+    eligible = _eligible_registrations(db, body.event_id, require_all_days=body.require_all_days)
     if not eligible:
+        msg = (
+            "No participants have attended all event days yet."
+            if body.require_all_days
+            else "No participants have been marked Present for this event yet."
+        )
         return CertificateGenerateResponse(
-            message="No participants have been marked Present for this event yet.",
+            message=msg,
             generated_count=0,
             skipped_count=0,
             total_eligible=0,

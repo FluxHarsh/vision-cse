@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { RECRUITMENT_OPEN, SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL } from '../../../config/siteConfig'
+import { RECRUITMENT_OPEN, SITE_ARENA_URL, SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL } from '../../../config/siteConfig'
 import { eventsApiUrl, eventsRequest } from '../../events/lib/eventsApi'
 import { useEventsUserAuth } from '../../events/context/EventsUserAuthContext'
 import type { PublicEventCard, PublicEventsResponse } from '../../events/lib/eventsTypes'
@@ -35,10 +35,11 @@ interface DisplayEvent extends VisionEvent {
   manitRegisterPath?: string
   registrationMode?: 'individual' | 'team'
   registrationsAllowed?: boolean
+  regState?: 'open' | 'not_started' | 'closed'
 }
 
 const STATIC_PAST_EVENTS: DisplayEvent[] = EVENTS.filter(
-  (ev) => ev.id === 'WEBWIZARDS-2026' || ev.id === 'CODECRUX-2' || ev.id === 'CODECRUX-1',
+  (ev) => ev.id === 'WEBWIZARDS-2026' || ev.id === 'CODECRUX-2' || ev.id === 'MAFFICK-2026' || ev.id === 'CODECRUX-1',
 ).map((ev) => ({ ...ev, source: 'static' }))
 
 function isStaticPastDuplicate(title: string): boolean {
@@ -46,7 +47,8 @@ function isStaticPastDuplicate(title: string): boolean {
   if (t.includes('codecrux')) {
     return /\b(1\.?0|2\.?0|first\s+edition|second\s+edition)\b/.test(t) || t.trim() === 'codecrux'
   }
-  if (t.includes('webwizards') && t.includes('2026')) return true
+  if ((t.includes('webwizards') || t.includes('webvision')) && t.includes('2026')) return true
+  if (t.includes('maffick')) return true
   return false
 }
 
@@ -57,17 +59,25 @@ function mapStatusBadge(card: PublicEventCard): { label: string; cls: DisplayEve
     case 'closing_soon':
       return { label: 'CLOSING SOON', cls: 'status-fast' }
     case 'upcoming':
-      return { label: 'UPCOMING', cls: 'status-open' }
+      return { label: 'STARTING SOON', cls: 'status-soon' }
     case 'closed':
       return { label: 'CLOSED', cls: 'status-soon' }
     case 'archived':
     default:
-      return { label: 'ARCHIVED', cls: 'status-fast' }
+      return { label: 'COMPLETED', cls: 'status-soon' }
   }
 }
 
 function mapBackendEvent(card: PublicEventCard, isPast: boolean): DisplayEvent {
   const badge = mapStatusBadge(card)
+  const msgLower = (card.reg_status_message || '').toLowerCase()
+  const isNotStarted = !isPast && (card.status === 'upcoming' || msgLower.startsWith('registrations open'))
+  const regState: DisplayEvent['regState'] = isNotStarted
+    ? 'not_started'
+    : !isPast && card.status !== 'closed' && card.is_reg_open !== false
+      ? 'open'
+      : 'closed'
+  const regAllowed = regState === 'open'
   const tags: string[] = [
     card.is_paid ? `₹${card.fee_inr}` : 'Free',
     card.team_registration_enabled ? `Team of ${Math.max(2, card.max_team_size || 3)}` : 'Individual',
@@ -81,19 +91,27 @@ function mapBackendEvent(card: PublicEventCard, isPast: boolean): DisplayEvent {
     galleryKey: 'codecrux2',
     title: card.title,
     kind: isPast ? 'completed' : 'upcoming',
-    type: isPast ? 'PAST EVENT' : card.status.replace('_', ' ').toUpperCase(),
-    status: badge.label,
-    statusClass: badge.cls,
+    type: isPast ? 'COMPLETED EVENT' : card.status.replace('_', ' ').toUpperCase(),
+    status: isNotStarted
+      ? card.reg_status_message
+        ? card.reg_status_message.toUpperCase().replace(/\.$/, '')
+        : 'STARTING SOON'
+      : !regAllowed && card.reg_status_message && !isPast
+        ? card.reg_status_message.toUpperCase().replace(/\.$/, '')
+        : badge.label,
+    statusClass: isNotStarted ? 'status-soon' : badge.cls,
     date: card.event_date || 'Date TBA',
     time: card.event_time || 'Time TBA',
     venue: card.venue || 'MANIT Bhopal',
     desc: card.summary || 'Official Vision CSE event — open details to register or view highlights.',
     tags,
-    note: card.is_paid
-      ? card.team_registration_enabled
-        ? `Single: ₹${card.fee_inr} · Team(${Math.max(2, card.max_team_size || 3)}): ₹${card.team_fee_inr > 0 ? card.team_fee_inr : card.fee_inr}`
-        : `Fee: ₹${card.fee_inr}`
-      : 'Free entry',
+    note: !regAllowed && card.reg_status_message && !isPast
+      ? card.reg_status_message
+      : card.is_paid
+        ? card.team_registration_enabled
+          ? `Single: ₹${card.fee_inr} · Team(${Math.max(2, card.max_team_size || 3)}): ₹${card.team_fee_inr > 0 ? card.team_fee_inr : card.fee_inr}`
+          : `Fee: ₹${card.fee_inr}`
+        : 'Free entry',
     bannerUrl: card.banner_url ? eventsApiUrl(card.banner_url) : null,
     isPaid: card.is_paid,
     feeInr: card.fee_inr,
@@ -103,7 +121,8 @@ function mapBackendEvent(card: PublicEventCard, isPast: boolean): DisplayEvent {
     freeForManit: card.free_for_manit,
     manitRegisterPath: card.manit_register_path || `/events/${card.id}/register/manit`,
     registrationMode: card.registration_mode,
-    registrationsAllowed: !isPast && card.status !== 'closed',
+    registrationsAllowed: regAllowed,
+    regState,
   }
 }
 
@@ -129,6 +148,8 @@ export default function HomePage() {
   const [offlineEventTitle, setOfflineEventTitle] = useState<string | null>(null)
 
   const [contactReceipt, setContactReceipt] = useState<string | null>(null)
+  const [contactError, setContactError] = useState<string | null>(null)
+  const [contactSending, setContactSending] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
   const notify = (msg: string) => {
@@ -284,19 +305,35 @@ export default function HomePage() {
     setCliEntries((prev) => [...prev, { cmd, res }])
   }
 
-  const handleContactSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleContactSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const fd = new FormData(e.currentTarget)
+    const formEl = e.currentTarget
+    const fd = new FormData(formEl)
     const name = String(fd.get('name') ?? '').trim()
     const email = String(fd.get('email') ?? '').trim()
     const topic = String(fd.get('topic') ?? 'General Inquiry').trim()
     const message = String(fd.get('message') ?? '').trim()
-    const subject = encodeURIComponent(`[Vision CSE] ${topic} — ${name}`)
-    const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nTopic: ${topic}\n\n${message}`)
-    window.location.href = `mailto:${SITE_EMAIL}?subject=${subject}&body=${body}`
-    setContactReceipt(`Opening your email app addressed to ${SITE_EMAIL}. If it didn't open, copy the email address above and send us your message directly.`)
-    e.currentTarget.reset()
-    notify(`Draft ready for ${SITE_EMAIL}`)
+
+    setContactSending(true)
+    setContactReceipt(null)
+    setContactError(null)
+    try {
+      const res = await eventsRequest<{ message: string }>('/api/v1/public/contact', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, topic, message }),
+      })
+      setContactReceipt(res.message)
+      formEl.reset()
+      notify('Message sent to Vision CSE!')
+    } catch (err) {
+      setContactError(
+        err instanceof Error
+          ? err.message
+          : `Could not send message right now. Please email ${SITE_EMAIL} directly.`,
+      )
+    } finally {
+      setContactSending(false)
+    }
   }
 
   const copyEmail = async () => {
@@ -408,7 +445,7 @@ export default function HomePage() {
             <div className="vc-pl-companies">
               <div className="vc-pl-companies-head">
                 <span>● Where Vision CSE Members Ship</span>
-                <small style={{ fontFamily: 'var(--vc-font-mono)', fontSize: '0.68rem', color: 'var(--vc-muted)' }}>
+                <small style={{ fontFamily: 'var(--vc-font-mono)', fontSize: 'var(--fs-small)', color: 'var(--vc-muted)' }}>
                   Total placements &amp; internships combined
                 </small>
               </div>
@@ -463,7 +500,7 @@ export default function HomePage() {
                 <h2 className="vc-title">What’s Coming <span className="accent">Next.</span></h2>
                 <p className="vc-sub">Hands-on workshops, hackathons, and coding competitions — open for MANIT and outside college students.</p>
               </div>
-              <Link to="/gallery" className="vc-btn vc-btn-ghost vc-btn-sm">View Past Events &amp; Gallery →</Link>
+              <Link to="/past-events" className="vc-btn vc-btn-ghost vc-btn-sm">View Past Events →</Link>
             </div>
             <div className="vc-events-grid">
               {upcomingEvents.length === 0 ? (
@@ -496,14 +533,19 @@ export default function HomePage() {
                       >
                         {portalUser ? 'My Events →' : 'Already Registered? Login'}
                       </Link>
-                      <button
-                        className="vc-btn vc-btn-primary vc-btn-sm"
-                        type="button"
-                        disabled={ev.source === 'backend' && ev.registrationsAllowed === false}
-                        onClick={() => openRegisterModal(ev)}
-                      >
-                        {ev.source === 'backend' && ev.registrationsAllowed === false ? 'Closed' : 'Register →'}
-                      </button>
+                      {ev.source === 'backend' && ev.regState === 'not_started' ? (
+                        <span className="vc-event-static-status">Starting Soon</span>
+                      ) : ev.source === 'backend' && ev.regState === 'closed' ? (
+                        <span className="vc-event-static-status is-closed">Closed</span>
+                      ) : (
+                        <button
+                          className="vc-btn vc-btn-primary vc-btn-sm"
+                          type="button"
+                          onClick={() => openRegisterModal(ev)}
+                        >
+                          Register →
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -666,8 +708,11 @@ export default function HomePage() {
               <article className="vc-card vc-portal-card" id="gallery">
                 <span className="vc-pill-open">● ARCHIVE &amp; PHOTOS</span>
                 <h3>Past Events &amp; Gallery</h3>
-                <p>Browse CodeCrux 2.0, WebWizards, CodeCrux 1.0, and event photo highlights on a dedicated full-screen gallery page.</p>
-                <Link to="/gallery" className="vc-btn vc-btn-ghost">Open Gallery Page →</Link>
+                <p>Explore dedicated past event archives (WebVision, CodeCrux, Maffick) or browse club highlights in the photo gallery.</p>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <Link to="/past-events" className="vc-btn vc-btn-ghost">Past Events →</Link>
+                  <Link to="/gallery" className="vc-btn vc-btn-ghost">Open Gallery →</Link>
+                </div>
               </article>
               <article className="vc-card vc-portal-card">
                 <span className={RECRUITMENT_OPEN ? 'vc-pill-open' : 'vc-pill-warn'}>
@@ -690,26 +735,26 @@ export default function HomePage() {
           <div className="vc-container">
             <div className="vc-section-head">
               <div>
-                <div className="vc-kicker">contests &amp; guidance</div>
-                <h2 className="vc-title">Regular Contests &amp; <span className="accent">WhatsApp Guidance.</span></h2>
-                <p className="vc-sub">From now on, Vision CSE conducts coding contests for MANIT Bhopal students and provides active mentorship right on WhatsApp.</p>
+                <div className="vc-kicker">vision arena</div>
+                <h2 className="vc-title">Compete, Practice &amp; <span className="accent">Level Up.</span></h2>
+                <p className="vc-sub">Vision Arena is live at arena.visioncse.in — built for MANIT Bhopal students with timed coding contests, proctored MCQ assessments, and active WhatsApp mentorship.</p>
               </div>
             </div>
             <div className="vc-arena-grid">
               <div className="vc-card vc-arena-main">
-                <span className="vc-pill-open">● COMING SOON</span>
-                <p style={{ margin: 0, color: 'var(--vc-muted)', fontSize: '0.9rem', lineHeight: 1.7 }}>
-                  Vision Arena brings timed algorithmic contests, objective CS assessments, and instant leaderboards together on one unified platform built for MANIT Bhopal students.
+                <span className="vc-pill-open">● LIVE · ARENA.VISIONCSE.IN</span>
+                <p style={{ margin: 0, color: 'var(--vc-muted)', fontSize: 'var(--fs-body)', lineHeight: 1.7 }}>
+                  Solve problems in a built-in Monaco workspace, take timed Round-1 MCQ assessments with auto-save and focus checks, and track your rank in real time.
                 </p>
                 <div className="vc-arena-features">
-                  <div className="vc-arena-feat"><strong>Coding Contests</strong><span>Timed ICPC-style rounds testing DSA, graphs, DP, and problem-solving speed.</span></div>
-                  <div className="vc-arena-feat"><strong>MCQ Assessments</strong><span>Core CS quizzes and structured Round-1 technical screening evaluations.</span></div>
-                  <div className="vc-arena-feat"><strong>Multi-Language Judge</strong><span>Planned support for C++, Python, Java, and JavaScript submissions.</span></div>
-                  <div className="vc-arena-feat"><strong>Live Leaderboards</strong><span>Real-time rank tracking, scoreboards, and post-contest editorials.</span></div>
+                  <div className="vc-arena-feat"><strong>Contests &amp; Virtual Mode</strong><span>Live and upcoming timed rounds with countdowns, past contest archives, and virtual practice.</span></div>
+                  <div className="vc-arena-feat"><strong>Monaco Code Workspace</strong><span>Code in C++17, Python 3, Java, and Node.js with sample runs and instant AC / WA / TLE verdicts.</span></div>
+                  <div className="vc-arena-feat"><strong>Proctored MCQ Assessments</strong><span>Shuffled questions and options, auto-saved answers, keyboard shortcuts (1–4, N/P), and server timers.</span></div>
+                  <div className="vc-arena-feat"><strong>Leaderboards &amp; Profiles</strong><span>Real-time contest standings, personal submission history, and integrity-checked attempts.</span></div>
                 </div>
                 <div style={{ marginTop: 'auto', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  <button className="vc-btn vc-btn-primary" type="button" onClick={() => notify('Vision Arena contests for MANIT students launching soon.')}>Enter Arena →</button>
-                  <a href="#contact" className="vc-btn vc-btn-ghost">Get Contest Alerts</a>
+                  <a href={SITE_ARENA_URL} target="_blank" rel="noopener noreferrer" className="vc-btn vc-btn-primary">Enter Arena →</a>
+                  <a href={`${SITE_ARENA_URL}/assessments`} target="_blank" rel="noopener noreferrer" className="vc-btn vc-btn-ghost">Open Assessments</a>
                 </div>
               </div>
               <aside className="vc-card vc-arena-board" aria-label="Arena leaderboard preview">
@@ -827,8 +872,11 @@ export default function HomePage() {
                   </select>
                 </div>
                 <div className="vc-field"><label htmlFor="vc-cmsg">message <b>*</b></label><textarea id="vc-cmsg" name="message" required placeholder="Tell us how we can help..." /></div>
-                <button className="vc-btn vc-btn-primary" type="submit">Send Message →</button>
-                {contactReceipt && <div className="vc-receipt" role="status"><strong>✓ ready to send</strong><div>{contactReceipt}</div></div>}
+                <button className="vc-btn vc-btn-primary" type="submit" disabled={contactSending}>
+                  {contactSending ? 'Sending...' : 'Send Message →'}
+                </button>
+                {contactError && <div className="vc-admin-alert is-error" role="alert">{contactError}</div>}
+                {contactReceipt && <div className="vc-receipt" role="status"><strong>✓ message sent</strong><div>{contactReceipt}</div></div>}
               </form>
             </div>
           </div>
@@ -849,7 +897,7 @@ export default function HomePage() {
                 <li><a href="#events">Events</a></li>
                 <li><a href="#about">About</a></li>
                 <li><Link to="/gallery">Photo Gallery</Link></li>
-                <li><a href="#arena">Vision Arena</a></li>
+                <li><a href={SITE_ARENA_URL} target="_blank" rel="noopener noreferrer">Vision Arena</a></li>
                 <li><a href="#faq">FAQ</a></li>
               </ul>
             </div>

@@ -44,6 +44,7 @@ class CertificateGenerateRequest(BaseModel):
     event_id: str
     regenerate_existing: bool = False
     notify_by_email: bool = False
+    require_all_days: bool = False
 
 
 class CertificateGenerateResponse(BaseModel):
@@ -57,4 +58,7 @@ class AdminCertificateOverview(BaseModel):
     event_id: str
     template: CertificateTemplateOut | None
     eligible_count: int
+    eligible_any_day_count: int = 0
+    eligible_all_days_count: int = 0
+    total_event_days: int = 0
     certificates: list[CertificateOut]

@@ -8,8 +8,9 @@ import { eventsRequest } from '../lib/eventsApi'
 import type { EventRecord, StaffSummary, TeamRecord } from '../lib/eventsTypes'
 
 export default function EventsTeamsPage() {
-  const { realm } = useEventsStaffAuth()
+  const { realm, identity } = useEventsStaffAuth()
   const { notify } = useEventsToast()
+  const isAdmin = realm === 'admin'
 
   const [events, setEvents] = useState<EventRecord[]>([])
   const [staff, setStaff] = useState<StaffSummary[]>([])
@@ -30,8 +31,13 @@ export default function EventsTeamsPage() {
   const [membersTeam, setMembersTeam] = useState<TeamRecord | null>(null)
   const [pickedMembers, setPickedMembers] = useState<string[]>([])
 
-  const loadAll = useCallback(async (evFilter = filterEventId) => {
+  const loadAll = useCallback(async (evFilter = '') => {
     try {
+      if (!isAdmin) {
+        const myTeams = await eventsRequest<TeamRecord[]>('/api/v1/moderator/teams', {}, 'moderator')
+        setTeams(myTeams)
+        return
+      }
       const [evList, staffList, teamList] = await Promise.all([
         eventsRequest<EventRecord[]>('/api/v1/admin/events', {}, 'admin'),
         eventsRequest<StaffSummary[]>('/api/v1/admin/staff-users', {}, 'admin'),
@@ -40,21 +46,92 @@ export default function EventsTeamsPage() {
       setEvents(evList)
       setStaff(staffList)
       setTeams(teamList)
-      if (!eventId && evList.length > 0) setEventId((evList.find((e) => e.is_active) ?? evList[0]).id)
-      if (!leaderId && staffList.length > 0) setLeaderId((staffList.find((s) => s.role === 'moderator') ?? staffList[0]).id)
+      setEventId((prev) => prev || (evList.length > 0 ? (evList.find((e) => e.is_active) ?? evList[0]).id : ''))
+      setLeaderId((prev) => prev || (staffList.length > 0 ? (staffList.find((s) => s.role === 'moderator') ?? staffList[0]).id : ''))
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to load teams', 'err')
     } finally {
       setFetching(false)
     }
-  }, [eventId, filterEventId, leaderId, notify])
+  }, [isAdmin, notify])
 
   useEffect(() => {
-    if (realm === 'admin') loadAll('')
-  }, [realm, loadAll])
+    void loadAll('')
+  }, [loadAll])
 
-  if (realm !== 'admin') {
-    return <div className="vc-ea-banner is-err">Admin access required to manage teams.</div>
+  if (!isAdmin) {
+    return (
+      <>
+        <div className="vc-ea-head">
+          <div>
+            <h1 className="vc-ea-title">My Teams &amp; Tasks</h1>
+            <p className="vc-ea-sub">View the teams you belong to, your teammates, and tasks assigned by admins.</p>
+          </div>
+        </div>
+
+        {fetching ? (
+          <div className="vc-ea-card vc-ea-muted">Loading your teams and tasks...</div>
+        ) : teams.length === 0 ? (
+          <div className="vc-ea-card vc-ea-empty">
+            You haven&apos;t been assigned to any team yet. Once an admin adds you to a team, your team details and tasks will appear here.
+          </div>
+        ) : (
+          <div className="vc-ea-grid-2">
+            {teams.map((tm) => {
+              const isLeader = tm.leader.id === identity?.id
+              return (
+                <div className="vc-ea-card" key={tm.id}>
+                  <div className="vc-ea-card-head">
+                    <div>
+                      <div className="vc-ea-small vc-ea-muted">{tm.event_title}</div>
+                      <h2 className="vc-ea-card-title">{tm.name}</h2>
+                      {tm.work_description && <p className="vc-ea-card-sub">{tm.work_description}</p>}
+                    </div>
+                    <span className={`vc-ea-pill ${isLeader ? 'is-green' : 'is-blue'}`}>
+                      {isLeader ? 'Team Leader' : `Leader: ${tm.leader.full_name}`}
+                    </span>
+                  </div>
+
+                  <div className="vc-ea-list-item" style={{ flexDirection: 'column', gap: 8 }}>
+                    <div className="vc-ea-kpi-label">Team Members ({tm.members.length})</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {tm.members.map((m) => {
+                        const lead = m.id === tm.leader.id
+                        const self = m.id === identity?.id
+                        return (
+                          <span key={m.id} className={`vc-ea-pill ${lead ? 'is-blue' : ''}`}>
+                            {m.full_name}{self ? ' (You)' : ''}{lead ? ' · Leader' : ''}
+                          </span>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="vc-ea-row" style={{ justifyContent: 'space-between' }}>
+                    <span className="vc-ea-kpi-label">Assigned Tasks ({tm.tasks.length})</span>
+                  </div>
+
+                  {tm.tasks.length === 0 ? (
+                    <div className="vc-ea-small vc-ea-muted">No tasks assigned to this team yet.</div>
+                  ) : (
+                    tm.tasks.map((tk) => (
+                      <div key={tk.id} className="vc-ea-list-item" style={{ flexDirection: 'column', gap: 4 }}>
+                        <strong style={{ fontSize: 'var(--fs-body)' }}>{tk.title}</strong>
+                        {tk.instructions && (
+                          <div className="vc-ea-small vc-ea-muted" style={{ whiteSpace: 'pre-wrap' }}>
+                            {tk.instructions}
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </>
+    )
   }
 
   const handleCreate = async (e: FormEvent) => {
@@ -70,7 +147,7 @@ export default function EventsTeamsPage() {
       setName('')
       setWorkDesc('')
       notify('Team created.', 'ok')
-      await loadAll()
+      await loadAll(filterEventId)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Create failed', 'err')
     }
@@ -80,7 +157,7 @@ export default function EventsTeamsPage() {
     try {
       await eventsRequest(`/api/v1/admin/teams/${teamId}`, { method: 'PATCH', body: JSON.stringify({ leader_id: newLeaderId }) }, 'admin')
       notify('Leader updated.', 'ok')
-      await loadAll()
+      await loadAll(filterEventId)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Update failed', 'err')
     }
@@ -92,7 +169,7 @@ export default function EventsTeamsPage() {
       await eventsRequest(`/api/v1/admin/teams/${membersTeam.id}/members`, { method: 'PUT', body: JSON.stringify({ member_ids: pickedMembers }) }, 'admin')
       setMembersTeam(null)
       notify('Members updated.', 'ok')
-      await loadAll()
+      await loadAll(filterEventId)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Update failed', 'err')
     }
@@ -111,7 +188,7 @@ export default function EventsTeamsPage() {
       setTaskTitle('')
       setTaskInstructions('')
       notify('Task assigned.', 'ok')
-      await loadAll()
+      await loadAll(filterEventId)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Assign failed', 'err')
     }
@@ -121,7 +198,7 @@ export default function EventsTeamsPage() {
     try {
       await eventsRequest(`/api/v1/admin/teams/${teamId}/tasks/${taskId}`, { method: 'DELETE' }, 'admin')
       notify('Task removed.', 'warn')
-      await loadAll()
+      await loadAll(filterEventId)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Remove failed', 'err')
     }
@@ -132,7 +209,7 @@ export default function EventsTeamsPage() {
     try {
       await eventsRequest(`/api/v1/admin/teams/${tm.id}`, { method: 'DELETE' }, 'admin')
       notify('Team deleted.', 'warn')
-      await loadAll()
+      await loadAll(filterEventId)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Delete failed', 'err')
     }
@@ -163,7 +240,7 @@ export default function EventsTeamsPage() {
       {fetching ? (
         <div className="vc-ea-card vc-ea-muted">Loading teams...</div>
       ) : events.length === 0 ? (
-        <div className="vc-ea-card vc-ea-muted">Create an event first in <Link to="/events/admin/events" style={{ color: 'var(--ea-accent)' }}>Events</Link>.</div>
+        <div className="vc-ea-card vc-ea-muted"><p style={{ margin: 0 }}>Create an event first in <Link to="/event/admin/events" style={{ color: 'var(--ea-accent)' }}>Events</Link>.</p></div>
       ) : teams.length === 0 ? (
         <div className="vc-ea-empty">No teams created yet.</div>
       ) : (
@@ -207,7 +284,7 @@ export default function EventsTeamsPage() {
                 tm.tasks.map((tk) => (
                   <div key={tk.id} className="vc-ea-list-item">
                     <div>
-                      <strong style={{ fontSize: '0.84rem' }}>{tk.title}</strong>
+                      <strong style={{ fontSize: 'var(--fs-body)' }}>{tk.title}</strong>
                       {tk.instructions && <div className="vc-ea-small vc-ea-muted">{tk.instructions}</div>}
                     </div>
                     <button type="button" className="vc-ea-btn vc-ea-btn-sm vc-ea-btn-danger" onClick={() => handleRemoveTask(tm.id, tk.id)}>

@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.models.engagement import FeedbackResponse, FeedbackSubmissionLock
 from app.models.event import Event
 from app.models.registration import Registration
+from app.services.event_lifecycle import is_feedback_open
 from app.schemas.engagement import (
     FeedbackAnalyticsOut,
     FeedbackEligibilityOut,
@@ -20,12 +21,19 @@ from app.schemas.engagement import (
 )
 
 
-def _to_item_out(db: Session, f: FeedbackResponse) -> FeedbackItemOut:
-    ev = db.scalar(select(Event).where(Event.id == f.event_id))
+def _to_item_out(
+    db: Session,
+    f: FeedbackResponse,
+    *,
+    event_title: str | None = None,
+) -> FeedbackItemOut:
+    if event_title is None:
+        ev = db.scalar(select(Event).where(Event.id == f.event_id))
+        event_title = ev.title if ev else "Event"
     return FeedbackItemOut(
         id=f.id,
         event_id=f.event_id,
-        event_title=ev.title if ev else "Event",
+        event_title=event_title,
         is_anonymous=f.is_anonymous,
         participant_name=None if f.is_anonymous else f.participant_name,
         overall_rating=f.overall_rating,
@@ -63,13 +71,20 @@ def user_feedback_eligibility(
     for r in regs:
         ev = db.scalar(select(Event).where(Event.id == r.event_id))
         already = (r.event_id, r.id) in locked_keys
+        open_now = is_feedback_open(ev) if ev else False
+        blocked_reason = ""
+        if not already and not open_now:
+            when = f" after {ev.event_date}" if (ev and ev.event_date) else " after the event ends"
+            blocked_reason = f"Feedback opens{when} (or once enabled by organizers)."
         out.append(
             FeedbackEligibilityOut(
                 registration_id=r.id,
                 event_id=r.event_id,
                 event_title=ev.title if ev else "Event",
                 already_submitted=already,
-                can_submit=not already,
+                can_submit=(not already) and open_now,
+                feedback_open=open_now,
+                blocked_reason=blocked_reason,
             )
         )
     return out
@@ -91,6 +106,13 @@ def user_submit_feedback(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Registration not found.")
     if reg.status != "confirmed":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only confirmed participants can submit feedback.")
+
+    ev = db.scalar(select(Event).where(Event.id == reg.event_id))
+    if not ev or not is_feedback_open(ev):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Feedback opens after the event ends (or once enabled by organizers).",
+        )
 
     existing_lock = db.scalar(
         select(FeedbackSubmissionLock).where(
@@ -144,6 +166,10 @@ def staff_feedback_analytics(
         return round(sum(getattr(r, attr) for r in rows) / total, 2) if total > 0 else 0.0
 
     dist = {str(star): sum(1 for r in rows if r.overall_rating == star) for star in (5, 4, 3, 2, 1)}
+    events_map = (
+        {e.id: e.title for e in db.scalars(select(Event).where(Event.id.in_({r.event_id for r in rows}))).all()}
+        if rows else {}
+    )
     return FeedbackAnalyticsOut(
         total_responses=total,
         avg_overall=avg("overall_rating"),
@@ -151,7 +177,7 @@ def staff_feedback_analytics(
         avg_content=avg("content_rating"),
         avg_organization=avg("organization_rating"),
         overall_distribution=dist,
-        responses=[_to_item_out(db, r) for r in rows],
+        responses=[_to_item_out(db, r, event_title=events_map.get(r.event_id, "Event")) for r in rows],
     )
 
 

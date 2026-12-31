@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import PcbBackground from '../../home/components/PcbBackground'
 import SiteHeader from '../../home/components/SiteHeader'
-import { eventsRequest, eventsUploadForm } from '../lib/eventsApi'
+import { eventsApiUrl, eventsRequest, eventsUploadForm } from '../lib/eventsApi'
 import '../../home/styles/home.css'
 import '../styles/manitRegister.css'
 import '../styles/userPortal.css'
@@ -20,6 +20,8 @@ interface StatusLookup {
   latest_payment_status: string | null
   latest_rejection_reason: string
   latest_attempt: number
+  upi_id?: string
+  upi_qr_url?: string | null
 }
 
 function statusPillClass(status: string): string {
@@ -40,6 +42,18 @@ export default function RegistrationStatusPage() {
   const [screenshot, setScreenshot] = useState<File | null>(null)
   const [reuploadBusy, setReuploadBusy] = useState(false)
   const [reuploadMsg, setReuploadMsg] = useState('')
+  const [copiedUpi, setCopiedUpi] = useState(false)
+
+  const copyUpi = async () => {
+    if (!result?.upi_id) return
+    try {
+      await navigator.clipboard.writeText(result.upi_id)
+      setCopiedUpi(true)
+      window.setTimeout(() => setCopiedUpi(false), 1800)
+    } catch {
+      // ignore clipboard errors
+    }
+  }
 
   const handleLookup = async (e: FormEvent) => {
     e.preventDefault()
@@ -168,7 +182,7 @@ export default function RegistrationStatusPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <div>
                     <span className="vc-portal-tag">{result.event_title}</span>
-                    <div style={{ fontFamily: 'var(--vc-font-mono)', fontSize: '0.88rem', color: 'var(--vc-text-pure)' }}>
+                    <div style={{ fontFamily: 'var(--vc-font-mono)', fontSize: 'var(--fs-body)', color: 'var(--vc-text-pure)' }}>
                       {result.registration_code} · ₹{result.final_amount_inr}
                     </div>
                   </div>
@@ -194,6 +208,35 @@ export default function RegistrationStatusPage() {
                     </div>
                     {result.allow_payment_resubmit ? (
                       <form onSubmit={handleResubmit} style={{ display: 'grid', gap: 12 }}>
+                        {result.final_amount_inr > 0 && (result.upi_qr_url || result.upi_id) && (
+                          <div className="vc-reg-upi-box">
+                            <div style={{ display: 'grid', gap: 4 }}>
+                              <span className="vc-manit-hint">PAYABLE AMOUNT</span>
+                              <strong style={{ color: 'var(--vc-accent)', fontSize: 'var(--fs-heading)' }}>
+                                ₹{result.final_amount_inr}
+                              </strong>
+                              {result.upi_id && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                  <span className="vc-manit-hint">UPI ID: <code>{result.upi_id}</code></span>
+                                  <button
+                                    type="button"
+                                    className="vc-btn vc-btn-ghost vc-btn-sm"
+                                    onClick={() => void copyUpi()}
+                                  >
+                                    {copiedUpi ? 'Copied ✓' : 'Copy UPI'}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                            {result.upi_qr_url && (
+                              <img
+                                className="vc-reg-upi-qr"
+                                src={eventsApiUrl(result.upi_qr_url)}
+                                alt={`UPI QR for ₹${result.final_amount_inr}`}
+                              />
+                            )}
+                          </div>
+                        )}
                         <div className="vc-field">
                           <label htmlFor="vc-st-file">
                             new_payment_screenshot (PNG/JPG/WEBP ≤ 5 MB) <b>*</b>
@@ -227,7 +270,7 @@ export default function RegistrationStatusPage() {
               </div>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: '0.8rem', color: 'var(--vc-muted)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: 'var(--fs-small)', color: 'var(--vc-muted)' }}>
               <Link to="/login" style={{ color: 'var(--vc-accent)' }}>Already confirmed? Login →</Link>
               <Link to="/">← Back to Home</Link>
             </div>

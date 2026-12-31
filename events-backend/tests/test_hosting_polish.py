@@ -167,13 +167,14 @@ def test_reg_close_at_announcements_and_broadcast_limit(monkeypatch):
             db.commit()
             ev_id = ev.id
 
-        # Registration past reg_close_at is blocked
+        # Registration past reg_close_at is blocked (without leaking closing date publicly)
         reg_r = client.post(
             f"/api/v1/public/events/{ev_id}/register",
-            data={"full_name": "Late User", "email": "late@vcse.example"},
+            data={"full_name": "Late User", "email": "late@vcse.example", "phone": "9876543210"},
         )
         assert reg_r.status_code == 400
-        assert "deadline" in reg_r.json()["detail"].lower()
+        assert "closed" in reg_r.json()["detail"].lower()
+        assert yesterday not in reg_r.json()["detail"]
 
         # Moderator cannot email announcements
         assert client.post("/api/v1/moderator/auth/login", json={"email": "mod@vcse.example", "password": "ModPass@123"}).status_code == 200

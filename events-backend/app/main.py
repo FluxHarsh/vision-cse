@@ -40,6 +40,7 @@ from app.modules.coupons.router import admin_coupons_router, public_coupons_rout
 from app.modules.emails.router import (
     admin_emails_router,
     public_announcements_router,
+    public_contact_router,
     staff_emails_router,
     user_announcements_router,
 )
@@ -55,6 +56,7 @@ from app.modules.resources.router import (
     user_resources_router,
 )
 from app.modules.teams.router import admin_teams_router, moderator_teams_router
+from app.modules.staff.router import superadmin_staff_router
 
 
 @asynccontextmanager
@@ -97,6 +99,7 @@ def health_check():
 
 
 app.include_router(public_events_router)
+app.include_router(public_contact_router)
 app.include_router(public_announcements_router)
 app.include_router(public_gallery_router)
 app.include_router(public_resources_router)
@@ -107,6 +110,7 @@ app.include_router(admin_events_router)
 app.include_router(admin_coupons_router)
 app.include_router(admin_teams_router)
 app.include_router(moderator_teams_router)
+app.include_router(superadmin_staff_router)
 app.include_router(staff_reg_router)
 app.include_router(staff_payments_router)
 app.include_router(staff_attendance_router)
