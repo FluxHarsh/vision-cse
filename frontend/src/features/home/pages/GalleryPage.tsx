@@ -6,11 +6,12 @@ import SiteHeader from '../components/SiteHeader'
 import '../styles/home.css'
 import '../styles/placements.css'
 
-type GalleryFilter = 'all' | 'vision-party' | 'webwizards' | 'codecrux1' | 'codecrux2' | 'maffick'
+type GalleryFilter = 'all' | 'vision-party' | 'recruitment-2026' | 'webwizards' | 'codecrux1' | 'codecrux2' | 'maffick'
 
 const FILTER_OPTIONS: ReadonlyArray<readonly [GalleryFilter, string]> = [
   ['all', 'All Highlights'],
   ['vision-party', 'Vision Party'],
+  ['recruitment-2026', 'Recruitment 2026'],
   ['codecrux2', 'CodeCrux 2.0'],
   ['webwizards', 'WebVision'],
   ['codecrux1', 'CodeCrux 1.0'],
@@ -21,6 +22,7 @@ export default function GalleryPage() {
   const initialParam = searchParams.get('event')
   const validInitial: GalleryFilter =
     initialParam === 'vision-party' ||
+    initialParam === 'recruitment-2026' ||
     initialParam === 'webwizards' ||
     initialParam === 'codecrux1' ||
     initialParam === 'codecrux2' ||

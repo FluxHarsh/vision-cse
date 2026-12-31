@@ -16,7 +16,7 @@ export interface VisionEvent {
 
 export interface GalleryPhoto {
   id: string
-  event: 'codecrux2' | 'webwizards' | 'codecrux1' | 'maffick' | 'vision-party'
+  event: 'codecrux2' | 'webwizards' | 'codecrux1' | 'maffick' | 'vision-party' | 'recruitment-2026'
   eventLabel: string
   date: string
   title: string
@@ -163,9 +163,12 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   // ==================== VISION PARTY (Selected photos in General Gallery) ====================
   { id: 'vp-1', event: 'vision-party', eventLabel: 'Vision Party', date: 'Vision CSE', title: '3rd & 4th Year', src: '/photos/gallery/vision-party/vision-party-seated-night.webp', showInGeneral: true },
   { id: 'vp-2', event: 'vision-party', eventLabel: 'Vision Party', date: 'Vision CSE', title: '4th Year', src: '/photos/gallery/vision-party/vision-party-standing-team.webp', showInGeneral: true },
-  { id: 'vp-3', event: 'vision-party', eventLabel: 'Vision Party', date: 'Vision CSE', title: '4th Year', src: '/photos/gallery/vision-party/vision-party-4th-year-lawn.webp', showInGeneral: true },
+  { id: 'vp-3', event: 'vision-party', eventLabel: 'Vision Party', date: 'Vision CSE', title: 'Farewell Party · Pass-out & 4th Year', src: '/photos/gallery/vision-party/vision-party-4th-year-lawn.webp', showInGeneral: true },
   { id: 'vp-4', event: 'vision-party', eventLabel: 'Vision Party', date: 'Vision CSE', title: '2nd & 3rd Year', src: '/photos/gallery/vision-party/vision-party-2nd-3rd-year.webp', showInGeneral: true },
   { id: 'vp-5', event: 'vision-party', eventLabel: 'Vision Party', date: 'Vision CSE', title: '3rd Year', src: '/photos/gallery/vision-party/vision-party-3rd-year.webp', showInGeneral: true },
+
+  // ==================== RECRUITMENT 2026 (General Gallery) ====================
+  { id: 'rec26-1', event: 'recruitment-2026', eventLabel: 'Recruitment 2026', date: '2026', title: '3rd & 4th Year', src: '/photos/gallery/recruitment-2026/recruitment-2026-team.webp', showInGeneral: true },
 ]
 
 /* Active Vision CSE roster — ordered strictly: 4th Year (Batch '27) then 3rd Year (Batch '28).
@@ -197,18 +200,18 @@ export const TEAM: TeamMember[] = [
   { initials: 'SG', name: 'Suyash Gupta', year: '3rd Year', batch: "CSE '28", role: 'Treasurer', photo: '/photos/team/suyash-gupta.webp', photoPosition: '50% 26%' },
   { initials: 'KG', name: 'Krishna Gupta', year: '3rd Year', batch: "CSE '28", role: 'Technical Head', intern: 'Schrödinger', internStipend: '₹1.5L / mo', photo: '/photos/team/krishna-gupta.webp', photoPosition: '48% 36%' },
   { initials: 'AP', name: 'Aditya Patil', year: '3rd Year', batch: "CSE '28", role: 'Sponsorship Head', photo: '/photos/team/aditya-patil.webp', photoPosition: '50% 48%' },
+  { initials: 'MC', name: 'Mahima Chouksey', year: '3rd Year', batch: "CSE '28", role: 'Sponsorship Head', intern: 'HSBC', internStipend: '₹50K / mo', photo: '/photos/team/mahima-chouksey.webp', photoPosition: '50% 34%' },
   { initials: 'MK', name: 'Mustafa Koser', year: '3rd Year', batch: "CSE '28", role: 'Senior Executive', intern: 'Schrödinger', internStipend: '₹1.5L / mo', photo: '/photos/team/mustafa-koser.webp', photoPosition: '46% 44%' },
   { initials: 'AS', name: 'Agrima Soni', year: '3rd Year', batch: "CSE '28", role: 'Technical Head', intern: 'Visa', internStipend: '₹90K / mo', photo: '/photos/team/agrima-soni.webp', photoPosition: '46% 36%' },
   { initials: 'MG', name: 'Mohammad Gagan', year: '3rd Year', batch: "MDS '28", role: 'Technical Executive', intern: 'Barclays', internStipend: '₹75K / mo', achievements: 'Built & deployed ML projects (recommendation systems, computer vision, medical imaging) and mentored ML enthusiasts', photo: '/photos/team/mohammad-gagan.webp', photoPosition: '48% 58%' },
   { initials: 'VR', name: 'Vangala Varshith Reddy', year: '3rd Year', batch: "CSE '28", role: 'Content Head', intern: 'Qualcomm', internStipend: '₹60K / mo', photo: '/photos/team/vangala-varshith-reddy.webp', photoPosition: '46% 30%' },
-  { initials: 'AM', name: 'Aarti Misra', year: '3rd Year', batch: "CSE '28", role: 'Senior Executive', intern: 'Qualcomm', internStipend: '₹60K / mo', photo: '/photos/team/aarti-misra.webp', photoPosition: '50% 24%' },
-  { initials: 'MC', name: 'Mahima Chouksey', year: '3rd Year', batch: "CSE '28", role: 'Sponsorship Head', intern: 'HSBC', internStipend: '₹50K / mo', photo: '/photos/team/mahima-chouksey.webp', photoPosition: '50% 34%' },
+  { initials: 'SD', name: 'Swapni Dubey', year: '3rd Year', batch: "CSE '28", role: 'Design Head', photo: '/photos/team/swapni-dubey.webp', photoPosition: '50% 40%' },
   { initials: 'SN', name: 'Sankalp Gupta', year: '3rd Year', batch: "CSE '28", role: 'Content Head', achievements: "ICPC'26 Regionalist · Codeforces Specialist (1508) · LeetCode Knight (2012) · CodeChef 3★ · CGPA 9.68", photo: '/photos/team/sankalp-gupta.webp', photoPosition: '50% 44%' },
   { initials: 'KV', name: 'Karthik V', year: '3rd Year', batch: "CSE '28", role: 'Promotion Head', achievements: "9.81 CGPA (Highest in 3rd Year) · ICPC'25 Regionalist · Codeforces 1419 · JPMC Hackathon Finalist · 10 SGPA (3rd Sem)", photo: '/photos/team/karthik-v.webp', photoPosition: '47% 46%' },
   { initials: 'TA', name: 'Tanishq Agrawal', year: '3rd Year', batch: "CSE '28", role: 'Event Head', achievements: "ICPC'26 Regionalist · CodeChef 3★ · Codeforces Specialist", photo: '/photos/team/tanishq-agrawal.webp', photoPosition: '48% 48%' },
   { initials: 'DB', name: 'Divyansh Bhuria', year: '3rd Year', batch: "MDS '28", role: 'Senior Executive', achievements: 'LeetCode Max Rating 2095', photo: '/photos/team/divyansh-bhuria.webp', photoPosition: '50% 6%' },
   { initials: 'AM', name: 'Ashish Mishra', year: '3rd Year', batch: "CSE '28", role: 'Promotional Head', achievements: 'CIIS Hackathon Finalist', photo: '/photos/team/ashish-mishra.webp', photoPosition: '46% 38%' },
-  { initials: 'SD', name: 'Swapni Dubey', year: '3rd Year', batch: "CSE '28", role: 'Design Head', photo: '/photos/team/swapni-dubey.webp', photoPosition: '50% 40%' },
+  { initials: 'AM', name: 'Aarti Misra', year: '3rd Year', batch: "CSE '28", role: 'Senior Executive', intern: 'Qualcomm', internStipend: '₹60K / mo', photo: '/photos/team/aarti-misra.webp', photoPosition: '50% 24%' },
   { initials: 'AS', name: 'Ankush Shrivastav', year: '3rd Year', batch: "CSE '28", role: 'Social Media Head', photo: '/photos/team/ankush-shrivastav.webp', photoPosition: '50% 28%' },
 ]
 
