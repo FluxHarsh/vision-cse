@@ -1,0 +1,55 @@
+.rb-cubes-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+}
+
+.rb-cubes-scene {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  transform-style: preserve-3d;
+}
+
+.rb-cube {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transform: rotateX(0deg) rotateY(0deg);
+}
+
+.rb-cube-face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+
+.rb-cube-face--front {
+  transform: translateZ(calc(var(--cube-size, 60px) * 0.5));
+}
+
+.rb-cube-face--back {
+  transform: rotateY(180deg) translateZ(calc(var(--cube-size, 60px) * 0.5));
+}
+
+.rb-cube-face--right {
+  transform: rotateY(90deg) translateZ(calc(var(--cube-size, 60px) * 0.5));
+}
+
+.rb-cube-face--left {
+  transform: rotateY(-90deg) translateZ(calc(var(--cube-size, 60px) * 0.5));
+}
+
+.rb-cube-face--top {
+  transform: rotateX(90deg) translateZ(calc(var(--cube-size, 60px) * 0.5));
+}
+
+.rb-cube-face--bottom {
+  transform: rotateX(-90deg) translateZ(calc(var(--cube-size, 60px) * 0.5));
+}
