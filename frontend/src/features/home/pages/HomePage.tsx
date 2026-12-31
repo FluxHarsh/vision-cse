@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { RECRUITMENT_OPEN, SITE_ARENA_URL, SITE_EMAIL, SITE_INSTAGRAM_URL, SITE_LINKEDIN_URL, SITE_WHATSAPP_CHANNEL_URL } from '../../../config/siteConfig'
+import { usePageSeo } from '../../../utils/usePageSeo'
 import { eventsApiUrl, eventsRequest } from '../../events/lib/eventsApi'
 import { useEventsUserAuth } from '../../events/context/EventsUserAuthContext'
 import type { PublicEventCard, PublicEventsResponse } from '../../events/lib/eventsTypes'
@@ -151,6 +152,13 @@ export default function HomePage() {
   const [contactError, setContactError] = useState<string | null>(null)
   const [contactSending, setContactSending] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+
+  usePageSeo({
+    title: 'Vision CSE — MANIT Bhopal | Official CSE Technical Society',
+    description:
+      'Vision CSE is the official Computer Science & Engineering technical society of MANIT Bhopal. Home to CodeCrux, WebVision, Vision Arena coding contests, workshops, and peer mentorship.',
+    path: '/',
+  })
 
   const notify = (msg: string) => {
     setToast(msg)
