@@ -63,10 +63,12 @@
 }
 
 .vc-team-photo img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 16%;
+  object-position: 50% 30%;
   display: block;
   transition: transform 0.3s ease;
 }

@@ -645,7 +645,7 @@ export default function ManitRegisterPage() {
                         <strong style={{ fontSize: 'var(--fs-body)' }}>
                           ✓ MANIT FREE REGISTRATION CONFIRMED
                         </strong>
-                        <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7 }}>
+                        <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7, overflowX: 'auto', overflowWrap: 'anywhere' }}>
                           {`registration_id: ${receipt.registration_code}\nscholar_number:  ${receipt.scholar_number}\nverified_email:  ${receipt.email}\namount_paid:     ₹0 (MANIT Bhopal Student Waiver)\nstatus:          CONFIRMED\nqr_pass_token:   ${receipt.qr_token}`}
                         </div>
                       </div>

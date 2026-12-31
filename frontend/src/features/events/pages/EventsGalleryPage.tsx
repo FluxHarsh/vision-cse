@@ -162,7 +162,7 @@ export default function EventsGalleryPage() {
                 <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Leave blank for no caption" />
               </div>
               {kind === 'upload' ? (
-                <div className="vc-ea-field vc-ea-span-2">
+                <div key="upload-file" className="vc-ea-field vc-ea-span-2">
                   <label>Photos / Videos — select multiple (PNG/JPG/WEBP ≤ 10 MB or MP4/WEBM ≤ 50 MB, max 25 at once) *</label>
                   <input
                     ref={fileInputRef}
@@ -191,7 +191,7 @@ export default function EventsGalleryPage() {
                   )}
                 </div>
               ) : kind === 'drive' ? (
-                <div className="vc-ea-field vc-ea-span-2">
+                <div key="drive-url" className="vc-ea-field vc-ea-span-2">
                   <label>Google Drive Photo or Folder URL *</label>
                   <input
                     type="url"
@@ -205,7 +205,7 @@ export default function EventsGalleryPage() {
                   </span>
                 </div>
               ) : (
-                <div className="vc-ea-field vc-ea-span-2">
+                <div key="video-url" className="vc-ea-field vc-ea-span-2">
                   <label>External Video URL *</label>
                   <input type="url" required placeholder="https://youtube.com/watch?v=..." value={externalUrl} onChange={(e) => setExternalUrl(e.target.value)} />
                 </div>

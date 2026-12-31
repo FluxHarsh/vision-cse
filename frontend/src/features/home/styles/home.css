@@ -782,10 +782,43 @@
 .vc-notify-form input { flex: 1 1 240px; height: 46px; padding: 0 18px; border: 1px solid var(--vc-line-strong); border-radius: var(--vc-radius-pill); background: #050805; color: var(--vc-text-pure); outline: none; font-size: var(--fs-body); }
 .vc-notify-form input:focus { border-color: var(--vc-accent); }
 .vc-pipeline-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.vc-pipeline-step { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.vc-pipeline-track { display: flex; align-items: center; gap: 10px; }
+.vc-pipeline-node {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(24, 242, 118, 0.48);
+  background: rgba(8, 22, 12, 0.9);
+  color: var(--vc-accent);
+  display: grid;
+  place-items: center;
+}
+.vc-pipeline-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(24, 242, 118, 0.38), rgba(24, 242, 118, 0.16));
+  margin-right: -6px;
+}
+.vc-pipeline-step.is-final .vc-pipeline-node {
+  background: var(--vc-accent);
+  border-color: var(--vc-accent);
+  color: #03150a;
+}
+.vc-pipeline-step .vc-step-card { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.vc-pipeline-step.is-final .vc-step-card {
+  border-color: rgba(24, 242, 118, 0.45);
+  background: linear-gradient(180deg, rgba(16, 48, 24, 0.42) 0%, rgba(7, 16, 10, 0.94) 100%);
+}
 .vc-step-card { padding: 26px 22px; display: grid; gap: 10px; }
 .vc-step-card .num { font-family: var(--vc-font-mono); font-size: var(--fs-small); color: var(--vc-accent); font-weight: 600; letter-spacing: 0.1em; }
 .vc-step-card h3 { margin: 0; font-family: var(--vc-font-display); font-size: var(--fs-heading); color: var(--vc-text-pure); }
 .vc-step-card p { margin: 0; font-size: var(--fs-small); color: var(--vc-muted); line-height: 1.6; }
+.vc-pipeline-step .vc-step-card p { margin-top: 6px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+@media (max-width: 1024px) {
+  .vc-pipeline-line { display: none; }
+}
 
 /* FAQ & Contact */
 .vc-faq-list { display: grid; gap: 12px; max-width: 860px; }

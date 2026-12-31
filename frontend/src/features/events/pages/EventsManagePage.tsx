@@ -689,14 +689,9 @@ export default function EventsManagePage() {
                   return (
                     <div
                       key={tier.key}
+                      className={`vc-ea-tier-row ${form.is_paid ? 'is-paid' : ''}`}
                       style={{
-                        display: 'grid',
-                        gridTemplateColumns: form.is_paid ? '1.1fr 80px 100px 1.1fr 1.2fr auto' : '1.4fr 110px auto',
-                        gap: 10,
-                        alignItems: 'end',
-                        padding: 12,
-                        borderRadius: 8,
-                        border: `1px solid ${form.is_paid && tier.fee_inr > 0 && !hasQr ? 'rgba(248, 113, 113, 0.5)' : 'var(--ea-line)'}`,
+                        borderColor: form.is_paid && tier.fee_inr > 0 && !hasQr ? 'rgba(248, 113, 113, 0.5)' : 'var(--ea-line)',
                       }}
                     >
                       <div className="vc-ea-field">

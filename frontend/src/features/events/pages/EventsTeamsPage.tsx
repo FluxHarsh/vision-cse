@@ -240,7 +240,7 @@ export default function EventsTeamsPage() {
       {fetching ? (
         <div className="vc-ea-card vc-ea-muted">Loading teams...</div>
       ) : events.length === 0 ? (
-        <div className="vc-ea-card vc-ea-muted">Create an event first in <Link to="/event/admin/events" style={{ color: 'var(--ea-accent)' }}>Events</Link>.</div>
+        <div className="vc-ea-card vc-ea-muted"><p style={{ margin: 0 }}>Create an event first in <Link to="/event/admin/events" style={{ color: 'var(--ea-accent)' }}>Events</Link>.</p></div>
       ) : teams.length === 0 ? (
         <div className="vc-ea-empty">No teams created yet.</div>
       ) : (

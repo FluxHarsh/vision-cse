@@ -296,9 +296,12 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
     }
   }
 
-  const participationText = teamEnabled
-    ? `Individual or Team of ${teamSize} (outside)`
-    : 'Individual'
+  const participationText =
+    tiers.length > 0
+      ? tiers.map((t) => t.label).join(' · ')
+      : teamEnabled
+        ? `Individual or Team of ${Math.max(2, ...tiers.map((t) => t.team_size), event?.max_team_size ?? 2)}`
+        : 'Individual'
 
   return (
     <div className="vc-site vc-reg-shell">
@@ -479,7 +482,7 @@ export default function EventRegisterPage({ forceMode }: EventRegisterPageProps)
                   <strong style={{ fontSize: 'var(--fs-body)' }}>
                     ✓ {receipt.status === 'confirmed' ? 'REGISTRATION CONFIRMED' : 'REGISTRATION SUBMITTED'}
                   </strong>
-                  <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7 }}>
+                  <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7, overflowX: 'auto', overflowWrap: 'anywhere' }}>
                     {`registration_id: ${receipt.registration_code}\n` +
                       (isTeamMode ? `team_name:       ${teamName} (${teamSize} members)\n` : '') +
                       `leader:          ${fullName}\nemail:           ${email}\namount:          ₹${receipt.final_amount_inr}\nstatus:          ${receipt.status.replace('_', ' ').toUpperCase()}`}
