@@ -234,3 +234,33 @@
 @media(max-width:600px) {
   .nx-top-actions .nx-theme-switch { flex:none; }
 }
+
+.nx-field textarea { width:100%; resize:vertical; font:inherit; color:var(--nx-text); background:var(--nx-elev); border:1px solid var(--nx-border-strong); border-radius:8px; padding:10px }
+.nx-row-actions { flex-wrap:wrap; min-width:180px }
+
+.nx-recipient-list { color:var(--nx-soft); font-size:13px }
+.nx-recipient-list summary { cursor:pointer; color:var(--nx-neon) }
+.nx-recipient-list ul { max-height:180px; overflow:auto; padding-left:20px; overflow-wrap:anywhere }
+
+/* Round decisions and final status. */
+.nx-app .nx-status-selected,
+.nx-app .nx-select-decision.active {
+  color:#63f59a; background:#103522; border-color:#247844;
+}
+.nx-app .nx-status-rejected,
+.nx-app .nx-reject-decision.active {
+  color:#ff8b9d; background:#3a1720; border-color:#863247;
+}
+.nx-app .nx-status-pending { color:var(--nx-soft); background:var(--nx-surface2); border-color:var(--nx-border-strong) }
+.nx-theme-light .nx-status-selected,
+.nx-theme-light .nx-select-decision.active { color:#086332; background:#def3e5; border-color:#9dcbaa }
+.nx-theme-light .nx-status-rejected,
+.nx-theme-light .nx-reject-decision.active { color:#a51e38; background:#fce4e9; border-color:#e4a3b2 }
+
+.nx-recipient-list li label { display:flex; align-items:center; gap:8px; padding:5px 0; cursor:pointer }
+.nx-recipient-list li input { flex:none }
+
+.nx-table-wrap .nx-review-cell { text-align:center; vertical-align:middle }
+.nx-review-stack { display:flex; flex-direction:column; align-items:center; gap:4px; white-space:nowrap }
+.nx-review-stack>span:first-child { font-family:var(--nx-mono); line-height:1.45 }
+.nx-review-spacer { visibility:hidden }
