@@ -194,6 +194,18 @@ def test_gallery_batch_upload_optional_caption_and_google_drive(client):
     assert d_photo.json()["media_type"] == "photo"
     assert "drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQr" in d_photo.json()["external_url"]
 
+    spoofed_drive = tc.post(
+        "/api/v1/staff/gallery/link",
+        json={
+            "event_id": ev_id,
+            "album": "External Link",
+            "external_url": "https://drive.google.com.evil.example/file/d/1AbCdEfGhIjKlMnOpQr/view",
+        },
+    )
+    assert spoofed_drive.status_code == 201
+    assert spoofed_drive.json()["media_type"] == "video_link"
+    assert spoofed_drive.json()["external_url"].startswith("https://drive.google.com.evil.example/")
+
     # Google Drive folder link -> preserved as video_link album URL
     d_folder = tc.post(
         "/api/v1/staff/gallery/link",

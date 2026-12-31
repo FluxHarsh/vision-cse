@@ -40,8 +40,7 @@ def _classify_external_url(raw: str) -> tuple[str, str]:
     """Classify an external link as a direct image (Google Drive photo) or external link (video / Drive folder)."""
     clean = _validate_http_url(raw)
     parsed = urlparse(clean)
-    host = (parsed.netloc or "").lower()
-    if "drive.google.com" in host:
+    if parsed.hostname and parsed.hostname.lower() == "drive.google.com":
         if DRIVE_FOLDER_RE.search(clean):
             return "video_link", clean
         file_match = DRIVE_FILE_ID_RE.search(clean)
