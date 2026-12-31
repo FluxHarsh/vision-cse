@@ -76,8 +76,12 @@ export default function EventsEmailsPage() {
   }, [activeRealm, isAdmin, notify])
 
   useEffect(() => {
+    if (!isAdmin) {
+      setLoading(false)
+      return
+    }
     void loadAll()
-  }, [loadAll])
+  }, [isAdmin, loadAll])
 
   const filteredLogs = useMemo(() => {
     const typeQ = logTypeFilter.trim().toLowerCase()
@@ -160,6 +164,10 @@ export default function EventsEmailsPage() {
   }
 
   const quotaPct = status && status.daily_soft_limit > 0 ? Math.min(100, Math.round((status.sent_today_utc / status.daily_soft_limit) * 100)) : 0
+
+  if (!isAdmin) {
+    return <div className="vc-ea-banner is-err">Admin access required to access the Email Center and send emails.</div>
+  }
 
   return (
     <>

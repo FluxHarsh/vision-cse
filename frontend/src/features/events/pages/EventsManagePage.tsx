@@ -5,12 +5,14 @@ import { useEventsToast } from '../components/EventAdminLayout'
 import { useEventsStaffAuth } from '../context/EventsAuthContext'
 import { eventsApiUrl, eventsRequest, eventsUploadFile } from '../lib/eventsApi'
 import type { CustomField, EventRecord, EventStatus, FieldType, FieldAudience, RegMode, RegistrationTier } from '../lib/eventsTypes'
+import { isDuplicateBuiltInField, normalizeFieldKey } from '../lib/customFields'
 
 interface TierDraft {
   key: string
   label: string
   team_size: number
   fee_inr: number
+  upi_id: string
   qr_url: string | null
 }
 
@@ -32,12 +34,17 @@ interface FormState {
   event_time: string
   reg_open_at: string
   reg_close_at: string
-  max_capacity: number
+  manit_capacity: number
+  outside_capacity: number
   is_paid: boolean
   fee_inr: number
   team_registration_enabled: boolean
   team_fee_inr: number
   free_for_manit: boolean
+  manit_is_paid: boolean
+  manit_fee_inr: number
+  manit_upi_id: string
+  manit_upi_qr_url: string | null
   registration_mode: RegMode
   max_team_size: number
   registration_tiers: TierDraft[]
@@ -149,16 +156,21 @@ const EMPTY_FORM: FormState = {
   event_time: '',
   reg_open_at: '',
   reg_close_at: '',
-  max_capacity: 100,
+  manit_capacity: 0,
+  outside_capacity: 0,
   is_paid: false,
   fee_inr: 0,
   team_registration_enabled: false,
   team_fee_inr: 0,
   free_for_manit: true,
+  manit_is_paid: false,
+  manit_fee_inr: 0,
+  manit_upi_id: '',
+  manit_upi_qr_url: null,
   registration_mode: 'individual',
   max_team_size: 1,
   registration_tiers: [
-    { key: 'size_1', label: 'Individual', team_size: 1, fee_inr: 0, qr_url: null },
+    { key: 'size_1', label: 'Individual', team_size: 1, fee_inr: 0, upi_id: '', qr_url: null },
   ],
   upi_id: '',
   coordinatorsText: '',
@@ -199,12 +211,17 @@ function toForm(e: EventRecord): FormState {
     event_time: e.event_time,
     reg_open_at: e.reg_open_at,
     reg_close_at: e.reg_close_at,
-    max_capacity: e.max_capacity,
+    manit_capacity: Number(e.manit_capacity ?? 0),
+    outside_capacity: Number(e.outside_capacity ?? 0),
     is_paid: e.is_paid,
     fee_inr: e.fee_inr,
     team_registration_enabled: e.team_registration_enabled ?? false,
     team_fee_inr: e.team_fee_inr ?? 0,
     free_for_manit: e.free_for_manit ?? true,
+    manit_is_paid: Boolean(e.manit_is_paid),
+    manit_fee_inr: Number(e.manit_fee_inr ?? 0),
+    manit_upi_id: e.manit_upi_id ?? '',
+    manit_upi_qr_url: e.manit_upi_qr_url ?? null,
     registration_mode: e.registration_mode,
     max_team_size: e.team_registration_enabled ? Math.max(2, e.max_team_size || 3) : e.max_team_size,
     registration_tiers: existingTiers.map((t) => ({
@@ -212,6 +229,7 @@ function toForm(e: EventRecord): FormState {
       label: t.label,
       team_size: t.team_size,
       fee_inr: t.fee_inr,
+      upi_id: t.upi_id ?? e.upi_id ?? '',
       qr_url: t.qr_url,
     })),
     upi_id: e.upi_id,
@@ -239,14 +257,19 @@ export default function EventsManagePage() {
   const [saving, setSaving] = useState(false)
 
   const [bannerFile, setBannerFile] = useState<File | null>(null)
+  const [manitQrFile, setManitQrFile] = useState<File | null>(null)
   const [tierQrFiles, setTierQrFiles] = useState<Record<string, File>>({})
   const [customTeamSize, setCustomTeamSize] = useState(4)
 
-  const [cfLabel, setCfLabel] = useState('')
-  const [cfType, setCfType] = useState<FieldType>('text')
-  const [cfOptions, setCfOptions] = useState('')
-  const [cfRequired, setCfRequired] = useState(false)
-  const [cfAudience, setCfAudience] = useState<FieldAudience>('all')
+  const [manitCfLabel, setManitCfLabel] = useState('')
+  const [manitCfType, setManitCfType] = useState<FieldType>('text')
+  const [manitCfOptions, setManitCfOptions] = useState('')
+  const [manitCfRequired, setManitCfRequired] = useState(false)
+
+  const [outCfLabel, setOutCfLabel] = useState('')
+  const [outCfType, setOutCfType] = useState<FieldType>('text')
+  const [outCfOptions, setOutCfOptions] = useState('')
+  const [outCfRequired, setOutCfRequired] = useState(false)
 
   const loadEvents = useCallback(async () => {
     try {
@@ -273,6 +296,7 @@ export default function EventsManagePage() {
     setEditingId(null)
     setForm(EMPTY_FORM)
     setBannerFile(null)
+    setManitQrFile(null)
     setTierQrFiles({})
     setShowForm(true)
   }
@@ -281,6 +305,7 @@ export default function EventsManagePage() {
     setEditingId(ev.id)
     setForm(toForm(ev))
     setBannerFile(null)
+    setManitQrFile(null)
     setTierQrFiles({})
     setShowForm(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -297,7 +322,7 @@ export default function EventsManagePage() {
       ...prev,
       registration_tiers: [
         ...prev.registration_tiers,
-        { key, label: defaultTierLabel(cleanSize), team_size: cleanSize, fee_inr: prev.is_paid ? 0 : 0, qr_url: null },
+        { key, label: defaultTierLabel(cleanSize), team_size: cleanSize, fee_inr: 0, upi_id: prev.upi_id, qr_url: null },
       ].sort((a, b) => a.team_size - b.team_size),
     }))
   }
@@ -325,27 +350,43 @@ export default function EventsManagePage() {
     }))
   }
 
-  const addCustomField = () => {
-    const label = cfLabel.trim()
+  const addScopedCustomField = (audience: 'manit' | 'outside') => {
+    const label = (audience === 'manit' ? manitCfLabel : outCfLabel).trim()
     if (!label) return
-    const baseKey = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `field_${Date.now()}`
-    const key = (cfAudience === 'all' ? baseKey : `${cfAudience}_${baseKey}`).slice(0, 64)
+    const type = audience === 'manit' ? manitCfType : outCfType
+    const optionsRaw = audience === 'manit' ? manitCfOptions : outCfOptions
+    const required = audience === 'manit' ? manitCfRequired : outCfRequired
+    const baseKey = normalizeFieldKey(label) || `field_${Date.now()}`
+    if (isDuplicateBuiltInField({ key: baseKey, label }, { isManit: audience === 'manit' })) {
+      notify(
+        `"${label}" is already collected automatically for ${audience === 'manit' ? 'MANIT' : 'Non-MANIT'} students (Name, Email, Mobile${audience === 'manit' ? ', Scholar No.' : ''}). Add only extra fields.`,
+        'warn',
+      )
+      return
+    }
+    const key = `${audience}_${baseKey}`.slice(0, 64)
     if (form.custom_fields.some((f) => f.key === key)) {
-      notify(`Field "${key}" already exists.`, 'warn')
+      notify(`Field "${label}" already exists for ${audience === 'manit' ? 'MANIT' : 'Non-MANIT'}.`, 'warn')
       return
     }
     const next: CustomField = {
-      audience: cfAudience,
+      audience: audience as FieldAudience,
       key,
       label,
-      type: cfType,
-      required: cfRequired,
-      options: cfType === 'select' ? cfOptions.split(',').map((s) => s.trim()).filter(Boolean) : [],
+      type,
+      required,
+      options: type === 'select' ? optionsRaw.split(',').map((s) => s.trim()).filter(Boolean) : [],
     }
     setForm((prev) => ({ ...prev, custom_fields: [...prev.custom_fields, next] }))
-    setCfLabel('')
-    setCfOptions('')
-    setCfRequired(false)
+    if (audience === 'manit') {
+      setManitCfLabel('')
+      setManitCfOptions('')
+      setManitCfRequired(false)
+    } else {
+      setOutCfLabel('')
+      setOutCfOptions('')
+      setOutCfRequired(false)
+    }
   }
 
   const handleSave = async (e: FormEvent) => {
@@ -363,6 +404,7 @@ export default function EventsManagePage() {
         label: t.label.trim() || defaultTierLabel(t.team_size),
         team_size: Math.max(1, Math.min(20, Number(t.team_size) || 1)),
         fee_inr: form.is_paid ? Math.max(0, Number(t.fee_inr) || 0) : 0,
+        upi_id: form.is_paid ? (t.upi_id || form.upi_id || '').trim() : '',
         qr_url: t.qr_url,
       }))
       .sort((a, b) => a.team_size - b.team_size)
@@ -370,6 +412,17 @@ export default function EventsManagePage() {
     if (normalizedTiers.length === 0) {
       notify('Add at least one registration tier.', 'warn')
       return
+    }
+
+    if (form.free_for_manit && form.manit_is_paid && form.is_published) {
+      if (form.manit_fee_inr <= 0) {
+        notify('Enter a valid MANIT fee (₹ > 0) or switch MANIT pricing to Free.', 'warn')
+        return
+      }
+      if (!form.manit_upi_qr_url && !manitQrFile) {
+        notify(`Please upload a MANIT UPI QR code for ₹${form.manit_fee_inr}.`, 'warn')
+        return
+      }
     }
 
     if (form.is_paid && form.is_published) {
@@ -395,19 +448,25 @@ export default function EventsManagePage() {
         event_time: form.event_time,
         reg_open_at: form.reg_open_at,
         reg_close_at: form.reg_close_at,
-        max_capacity: Number(form.max_capacity) || 0,
+        max_capacity: 0,
+        manit_capacity: Math.max(0, Number(form.manit_capacity) || 0),
+        outside_capacity: Math.max(0, Number(form.outside_capacity) || 0),
         is_paid: form.is_paid,
         fee_inr: form.is_paid ? (singleTier?.fee_inr ?? normalizedTiers[0].fee_inr) : 0,
         team_registration_enabled: teamTiers.length > 0,
         team_fee_inr: form.is_paid && teamTiers.length > 0 ? teamTiers[0].fee_inr : 0,
         free_for_manit: form.free_for_manit,
+        manit_is_paid: form.free_for_manit && form.manit_is_paid,
+        manit_fee_inr: form.free_for_manit && form.manit_is_paid ? Math.max(0, Number(form.manit_fee_inr) || 0) : 0,
+        manit_upi_id: form.free_for_manit && form.manit_is_paid ? form.manit_upi_id.trim() : '',
         registration_mode: teamTiers.length > 0 ? 'team' : 'individual',
         max_team_size: teamTiers.length > 0 ? Math.max(...teamTiers.map((t) => t.team_size)) : 1,
-        registration_tiers: normalizedTiers.map(({ key, label, team_size, fee_inr }) => ({
+        registration_tiers: normalizedTiers.map(({ key, label, team_size, fee_inr, upi_id }) => ({
           key,
           label,
           team_size,
           fee_inr,
+          upi_id,
         })),
         upi_id: form.upi_id,
         coordinators: form.coordinatorsText.split(',').map((s) => s.trim()).filter(Boolean),
@@ -429,6 +488,7 @@ export default function EventsManagePage() {
       }
 
       if (bannerFile) saved = await eventsUploadFile<EventRecord>(`/api/v1/admin/events/${saved.id}/banner`, bannerFile, 'admin')
+      if (manitQrFile) saved = await eventsUploadFile<EventRecord>(`/api/v1/admin/events/${saved.id}/manit-upi-qr`, manitQrFile, 'admin')
       for (const t of normalizedTiers) {
         const f = tierQrFiles[t.key]
         if (f) {
@@ -440,6 +500,7 @@ export default function EventsManagePage() {
       setShowForm(false)
       setEditingId(null)
       setBannerFile(null)
+      setManitQrFile(null)
       setTierQrFiles({})
       await loadEvents()
     } catch (err) {
@@ -568,8 +629,28 @@ export default function EventsManagePage() {
                 />
               </div>
               <div className="vc-ea-field">
-                <label>Max Capacity</label>
-                <input type="number" min={0} value={form.max_capacity} onChange={(e) => setForm({ ...form, max_capacity: Number(e.target.value) })} />
+                <label>Registration Close Date (admin only — hidden publicly)</label>
+                <input
+                  type="date"
+                  min={form.reg_open_at || undefined}
+                  value={form.reg_close_at}
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker?.()
+                    } catch {
+                      // ignore browsers blocking programmatic picker
+                    }
+                  }}
+                  onChange={(e) => setForm({ ...form, reg_close_at: e.target.value })}
+                />
+              </div>
+              <div className="vc-ea-field">
+                <label>MANIT Classroom Capacity (0 = unlimited)</label>
+                <input type="number" min={0} value={form.manit_capacity} onChange={(e) => setForm({ ...form, manit_capacity: Number(e.target.value) })} />
+              </div>
+              <div className="vc-ea-field">
+                <label>Non-MANIT Classroom Capacity (0 = unlimited)</label>
+                <input type="number" min={0} value={form.outside_capacity} onChange={(e) => setForm({ ...form, outside_capacity: Number(e.target.value) })} />
               </div>
               <div className="vc-ea-field">
                 <label>Fee Type</label>
@@ -602,7 +683,7 @@ export default function EventsManagePage() {
             <div style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 10, border: '1px solid var(--ea-line)', background: 'rgba(255,255,255,0.02)' }}>
               <div className="vc-ea-row" style={{ justifyContent: 'space-between' }}>
                 <div>
-                  <strong style={{ fontSize: '0.9rem' }}>Outside Registration Tiers &amp; Per-Price UPI QRs</strong>
+                  <strong style={{ fontSize: 'var(--fs-body)' }}>Outside Registration Tiers &amp; Per-Price UPI QRs</strong>
                   <div className="vc-ea-small vc-ea-muted">Configure any team sizes (e.g. Individual, Team of 3, Team of 5). Paid tiers require their own exact-amount UPI QR image.</div>
                 </div>
               </div>
@@ -639,14 +720,9 @@ export default function EventsManagePage() {
                   return (
                     <div
                       key={tier.key}
+                      className={`vc-ea-tier-row ${form.is_paid ? 'is-paid' : ''}`}
                       style={{
-                        display: 'grid',
-                        gridTemplateColumns: form.is_paid ? '1.1fr 90px 120px 1.3fr auto' : '1.4fr 110px auto',
-                        gap: 10,
-                        alignItems: 'end',
-                        padding: 12,
-                        borderRadius: 8,
-                        border: `1px solid ${form.is_paid && tier.fee_inr > 0 && !hasQr ? 'rgba(248, 113, 113, 0.5)' : 'var(--ea-line)'}`,
+                        borderColor: form.is_paid && tier.fee_inr > 0 && !hasQr ? 'rgba(248, 113, 113, 0.5)' : 'var(--ea-line)',
                       }}
                     >
                       <div className="vc-ea-field">
@@ -666,6 +742,14 @@ export default function EventsManagePage() {
                               min={0}
                               value={tier.fee_inr}
                               onChange={(e) => updateTier(tier.key, { fee_inr: Number(e.target.value) })}
+                            />
+                          </div>
+                          <div className="vc-ea-field">
+                            <label>UPI ID (for this tier)</label>
+                            <input
+                              placeholder={form.upi_id || 'tier@upi'}
+                              value={tier.upi_id}
+                              onChange={(e) => updateTier(tier.key, { upi_id: e.target.value })}
                             />
                           </div>
                           <div className="vc-ea-field">
@@ -707,8 +791,74 @@ export default function EventsManagePage() {
                 })}              </div>
             </div>
 
+            <div style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 10, border: '1px solid var(--ea-line)', background: 'rgba(255,255,255,0.02)' }}>
+              <label className="vc-ea-check">
+                <input
+                  type="checkbox"
+                  checked={form.free_for_manit}
+                  onChange={(e) => setForm({ ...form, free_for_manit: e.target.checked })}
+                />
+                <strong>Enable MANIT Student Portal (<code>@stu.manit.ac.in</code> verification)</strong>
+              </label>
+              <div className="vc-ea-small vc-ea-muted">
+                MANIT students always register individually with no team option and no discount coupons. Pricing is kept hidden until after OTP verification.
+              </div>
+              {form.free_for_manit && (
+                <div className="vc-ea-form-grid">
+                  <div className="vc-ea-field">
+                    <label>MANIT Pricing</label>
+                    <select
+                      value={form.manit_is_paid ? 'paid' : 'free'}
+                      onChange={(e) => setForm({ ...form, manit_is_paid: e.target.value === 'paid' })}
+                    >
+                      <option value="free">Free (₹0)</option>
+                      <option value="paid">Paid (Constant Single Fee)</option>
+                    </select>
+                  </div>
+                  {form.manit_is_paid && (
+                    <>
+                      <div className="vc-ea-field">
+                        <label>MANIT Fee (₹, flat single participant)</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={form.manit_fee_inr}
+                          onChange={(e) => setForm({ ...form, manit_fee_inr: Number(e.target.value) })}
+                        />
+                      </div>
+                      <div className="vc-ea-field">
+                        <label>MANIT UPI ID</label>
+                        <input
+                          placeholder={form.upi_id || 'manit-club@upi'}
+                          value={form.manit_upi_id}
+                          onChange={(e) => setForm({ ...form, manit_upi_id: e.target.value })}
+                        />
+                      </div>
+                      <div className="vc-ea-field">
+                        <label>
+                          MANIT UPI QR for ₹{form.manit_fee_inr}{' '}
+                          <span className={`vc-ea-pill ${(manitQrFile || form.manit_upi_qr_url) ? 'is-green' : 'is-red'}`} style={{ marginLeft: 4 }}>
+                            {(manitQrFile || form.manit_upi_qr_url) ? 'QR Ready' : 'Required'}
+                          </span>
+                        </label>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={(e) => setManitQrFile(e.target.files?.[0] ?? null)}
+                        />
+                        {(manitQrFile || form.manit_upi_qr_url) && (
+                          <span className="vc-ea-small vc-ea-muted">
+                            {manitQrFile ? `New: ${manitQrFile.name}` : <a href={eventsApiUrl(form.manit_upi_qr_url)} target="_blank" rel="noreferrer" style={{ color: 'var(--ea-accent)' }}>View uploaded MANIT QR</a>}
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="vc-ea-row" style={{ gap: 18 }}>
-              <label className="vc-ea-check"><input type="checkbox" checked={form.free_for_manit} onChange={(e) => setForm({ ...form, free_for_manit: e.target.checked })} /> Free for MANIT students (<code>@stu.manit.ac.in</code> verification)</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /> Active Event</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} /> Published on site</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.registrations_enabled} onChange={(e) => setForm({ ...form, registrations_enabled: e.target.checked })} /> Registrations Enabled</label>
@@ -719,22 +869,23 @@ export default function EventsManagePage() {
           </div>
 
           <div className="vc-ea-card">
-            <h2 className="vc-ea-card-title">Custom Registration Fields ({form.custom_fields.length})</h2>
-            <p className="vc-ea-muted">Choose who sees each field. Common fields appear on both forms.</p>
-            <p className="vc-ea-muted"><strong>Always required for everyone:</strong> Name, Email, Mobile number. MANIT students also provide their scholar number during verification.</p>            {form.custom_fields.length > 0 && (
+            <h2 className="vc-ea-card-title">MANIT Student Form Fields ({form.custom_fields.filter((f) => f.audience === 'manit').length})</h2>
+            <p className="vc-ea-small vc-ea-muted" style={{ margin: 0 }}>
+              Built-in automatically: <strong>Name</strong>, <strong>Email (@stu.manit.ac.in)</strong>, <strong>Mobile number</strong>, <strong>Scholar Number</strong>. Add only extra MANIT-specific fields below.
+            </p>
+            {form.custom_fields.some((f) => f.audience === 'manit') && (
               <div className="vc-ea-table-wrap">
                 <table>
-                  <thead><tr><th>Key</th><th>Label</th><th>Type</th><th>Audience</th><th>Required</th><th /></tr></thead>
+                  <thead><tr><th>Key</th><th>Label</th><th>Type</th><th>Required</th><th /></tr></thead>
                   <tbody>
-                    {form.custom_fields.map((f, i) => (
+                    {form.custom_fields.filter((f) => f.audience === 'manit').map((f) => (
                       <tr key={f.key}>
                         <td><code>{f.key}</code></td>
                         <td><strong>{f.label}</strong>{f.options.length > 0 && <div className="vc-ea-small vc-ea-muted">{f.options.join(', ')}</div>}</td>
                         <td><span className="vc-ea-pill">{f.type}</span></td>
-                        <td>{f.audience === 'manit' ? 'MANIT' : f.audience === 'outside' ? 'Non-MANIT' : 'Everyone'}</td>
                         <td>{f.required ? 'Yes' : 'No'}</td>
                         <td>
-                          <button type="button" className="vc-ea-btn vc-ea-btn-sm vc-ea-btn-danger" onClick={() => setForm((p) => ({ ...p, custom_fields: p.custom_fields.filter((_, idx) => idx !== i) }))}>
+                          <button type="button" className="vc-ea-btn vc-ea-btn-sm vc-ea-btn-danger" onClick={() => setForm((p) => ({ ...p, custom_fields: p.custom_fields.filter((x) => x.key !== f.key) }))}>
                             <IconTrash size={13} />
                           </button>
                         </td>
@@ -745,11 +896,8 @@ export default function EventsManagePage() {
               </div>
             )}
             <div className="vc-ea-row">
-              <label>Field audience <select className="vc-ea-select" value={cfAudience} onChange={(e) => setCfAudience(e.target.value as FieldAudience)}>
-                <option value="all">Everyone</option><option value="manit">MANIT students</option><option value="outside">Non-MANIT students</option>
-              </select></label>
-              <input className="vc-ea-input" style={{ maxWidth: 220 }} placeholder="Label (e.g. Scholar ID)" value={cfLabel} onChange={(e) => setCfLabel(e.target.value)} />
-              <select className="vc-ea-select" style={{ maxWidth: 140 }} value={cfType} onChange={(e) => setCfType(e.target.value as FieldType)}>
+              <input className="vc-ea-input" style={{ maxWidth: 220 }} placeholder="Label (e.g. Branch / Year)" value={manitCfLabel} onChange={(e) => setManitCfLabel(e.target.value)} />
+              <select className="vc-ea-select" style={{ maxWidth: 140 }} value={manitCfType} onChange={(e) => setManitCfType(e.target.value as FieldType)}>
                 <option value="text">Text</option>
                 <option value="email">Email</option>
                 <option value="number">Number</option>
@@ -758,13 +906,86 @@ export default function EventsManagePage() {
                 <option value="checkbox">Checkbox</option>
                 <option value="textarea">Textarea</option>
               </select>
-              {cfType === 'select' && (
-                <input className="vc-ea-input" style={{ maxWidth: 220 }} placeholder="Options (comma-separated)" value={cfOptions} onChange={(e) => setCfOptions(e.target.value)} />
+              {manitCfType === 'select' && (
+                <input className="vc-ea-input" style={{ maxWidth: 220 }} placeholder="Options (comma-separated)" value={manitCfOptions} onChange={(e) => setManitCfOptions(e.target.value)} />
               )}
-              <label className="vc-ea-check"><input type="checkbox" checked={cfRequired} onChange={(e) => setCfRequired(e.target.checked)} /> Required</label>
-              <button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={addCustomField}>+ Add Field</button>
+              <label className="vc-ea-check"><input type="checkbox" checked={manitCfRequired} onChange={(e) => setManitCfRequired(e.target.checked)} /> Required</label>
+              <button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={() => addScopedCustomField('manit')}>+ Add MANIT Field</button>
             </div>
           </div>
+
+          <div className="vc-ea-card">
+            <h2 className="vc-ea-card-title">Non-MANIT Student Form Fields ({form.custom_fields.filter((f) => f.audience === 'outside').length})</h2>
+            <p className="vc-ea-small vc-ea-muted" style={{ margin: 0 }}>
+              Built-in automatically: <strong>Name</strong>, <strong>Email</strong>, <strong>Mobile number</strong>. Add only extra Non-MANIT fields below (e.g. College Name, City, Year).
+            </p>
+            {form.custom_fields.some((f) => f.audience === 'outside') && (
+              <div className="vc-ea-table-wrap">
+                <table>
+                  <thead><tr><th>Key</th><th>Label</th><th>Type</th><th>Required</th><th /></tr></thead>
+                  <tbody>
+                    {form.custom_fields.filter((f) => f.audience === 'outside').map((f) => (
+                      <tr key={f.key}>
+                        <td><code>{f.key}</code></td>
+                        <td><strong>{f.label}</strong>{f.options.length > 0 && <div className="vc-ea-small vc-ea-muted">{f.options.join(', ')}</div>}</td>
+                        <td><span className="vc-ea-pill">{f.type}</span></td>
+                        <td>{f.required ? 'Yes' : 'No'}</td>
+                        <td>
+                          <button type="button" className="vc-ea-btn vc-ea-btn-sm vc-ea-btn-danger" onClick={() => setForm((p) => ({ ...p, custom_fields: p.custom_fields.filter((x) => x.key !== f.key) }))}>
+                            <IconTrash size={13} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="vc-ea-row">
+              <input className="vc-ea-input" style={{ maxWidth: 220 }} placeholder="Label (e.g. College Name)" value={outCfLabel} onChange={(e) => setOutCfLabel(e.target.value)} />
+              <select className="vc-ea-select" style={{ maxWidth: 140 }} value={outCfType} onChange={(e) => setOutCfType(e.target.value as FieldType)}>
+                <option value="text">Text</option>
+                <option value="email">Email</option>
+                <option value="number">Number</option>
+                <option value="url">URL</option>
+                <option value="select">Select</option>
+                <option value="checkbox">Checkbox</option>
+                <option value="textarea">Textarea</option>
+              </select>
+              {outCfType === 'select' && (
+                <input className="vc-ea-input" style={{ maxWidth: 220 }} placeholder="Options (comma-separated)" value={outCfOptions} onChange={(e) => setOutCfOptions(e.target.value)} />
+              )}
+              <label className="vc-ea-check"><input type="checkbox" checked={outCfRequired} onChange={(e) => setOutCfRequired(e.target.checked)} /> Required</label>
+              <button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={() => addScopedCustomField('outside')}>+ Add Non-MANIT Field</button>
+            </div>
+          </div>
+
+          {form.custom_fields.some((f) => !f.audience || f.audience === 'all') && (
+            <div className="vc-ea-card">
+              <h2 className="vc-ea-card-title">Legacy Shared Fields ({form.custom_fields.filter((f) => !f.audience || f.audience === 'all').length})</h2>
+              <p className="vc-ea-small vc-ea-muted" style={{ margin: 0 }}>These older fields currently appear on both forms. Remove them and re-add above if you want them separate.</p>
+              <div className="vc-ea-table-wrap">
+                <table>
+                  <thead><tr><th>Key</th><th>Label</th><th>Type</th><th>Required</th><th /></tr></thead>
+                  <tbody>
+                    {form.custom_fields.filter((f) => !f.audience || f.audience === 'all').map((f) => (
+                      <tr key={f.key}>
+                        <td><code>{f.key}</code></td>
+                        <td><strong>{f.label}</strong></td>
+                        <td><span className="vc-ea-pill">{f.type}</span></td>
+                        <td>{f.required ? 'Yes' : 'No'}</td>
+                        <td>
+                          <button type="button" className="vc-ea-btn vc-ea-btn-sm vc-ea-btn-danger" onClick={() => setForm((p) => ({ ...p, custom_fields: p.custom_fields.filter((x) => x.key !== f.key) }))}>
+                            <IconTrash size={13} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           <div className="vc-ea-row">
             <button type="submit" disabled={saving} className="vc-ea-btn vc-ea-btn-primary">

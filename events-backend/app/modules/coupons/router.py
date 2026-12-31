@@ -22,6 +22,7 @@ from app.services.pricing import (
     get_base_fee_inr,
     get_coupon_qr_url,
     get_effective_tiers,
+    get_tier_upi_id,
     media_url,
     resolve_tier,
 )
@@ -109,6 +110,7 @@ def validate_coupon_public(body: CouponValidateRequest, db: Session = Depends(ge
         discount_amount_inr=discount,
         final_amount_inr=final_amt,
         qr_url=qr_url,
+        upi_id=get_tier_upi_id(event, tier) if final_amt > 0 else "",
         message=msg,
     )
 

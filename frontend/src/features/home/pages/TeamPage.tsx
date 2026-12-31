@@ -21,7 +21,12 @@ function MemberCard({ member: m }: { member: TeamMember }) {
     <article className="vc-card vc-team-card">
       <div className="vc-team-photo" aria-hidden={m.photo ? undefined : true}>
         {m.photo ? (
-          <img src={m.photo} alt={m.name} loading="lazy" />
+          <img
+            src={m.photo}
+            alt={m.name}
+            loading="lazy"
+            style={m.photoPosition ? { objectPosition: m.photoPosition } : undefined}
+          />
         ) : (
           <span className="vc-team-initials">{m.initials}</span>
         )}

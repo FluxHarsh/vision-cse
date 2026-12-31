@@ -47,6 +47,7 @@ export interface RegistrationTier {
   label: string
   team_size: number
   fee_inr: number
+  upi_id?: string
   qr_url: string | null
 }
 
@@ -72,11 +73,17 @@ export interface EventRecord {
   reg_open_at: string
   reg_close_at: string
   max_capacity: number
+  manit_capacity?: number
+  outside_capacity?: number
   is_paid: boolean
   fee_inr: number
   team_registration_enabled: boolean
   team_fee_inr: number
   free_for_manit: boolean
+  manit_is_paid?: boolean
+  manit_fee_inr?: number
+  manit_upi_id?: string
+  manit_upi_qr_url?: string | null
   manit_register_path: string
   registration_mode: RegMode
   max_team_size: number
@@ -114,6 +121,10 @@ export interface PublicEventCard {
   team_registration_enabled: boolean
   team_fee_inr: number
   free_for_manit: boolean
+  manit_is_paid?: boolean
+  manit_fee_inr?: number
+  manit_upi_id?: string
+  manit_upi_qr_url?: string | null
   manit_register_path: string
   registration_mode: RegMode
   max_team_size: number
@@ -246,6 +257,12 @@ export interface PaymentSummaryResponse {
   payments: PaymentRecord[]
 }
 
+export interface EventDayInfo {
+  day_number: number
+  date: string
+  label: string
+}
+
 export interface AttendanceEntry {
   registration_id: string
   registration_code: string
@@ -254,11 +271,18 @@ export interface AttendanceEntry {
   full_name: string
   email: string
   phone: string
+  participant_type?: ParticipantType
+  scholar_number?: string | null
   qr_token: string
   is_present: boolean
+  attendance_date?: string | null
   method: 'qr' | 'manual' | null
   marked_by_name: string | null
   marked_at: string | null
+  days_attended?: string[]
+  days_present_count?: number
+  total_event_days?: number
+  attended_all_days?: boolean
 }
 
 export interface AttendanceActionResponse {
@@ -267,10 +291,21 @@ export interface AttendanceActionResponse {
 }
 
 export interface AttendanceSummaryResponse {
+  event_id?: string | null
+  event_title?: string
+  event_days?: EventDayInfo[]
+  selected_date?: string
+  today_date?: string
+  gate_open?: boolean
+  gate_state?: 'open' | 'not_started' | 'ended' | 'no_date' | string
+  gate_message?: string
   total_confirmed: number
   present_count: number
   absent_count: number
   attendance_rate_pct: number
+  manit_count?: number
+  outside_count?: number
+  all_days_present_count?: number
   records: AttendanceEntry[]
 }
 
@@ -313,6 +348,9 @@ export interface AdminCertificateOverview {
   event_id: string
   template: CertificateTemplate | null
   eligible_count: number
+  eligible_any_day_count?: number
+  eligible_all_days_count?: number
+  total_event_days?: number
   certificates: CertificateRecord[]
 }
 
@@ -437,6 +475,10 @@ export interface ManitVerificationConfirmedResponse {
   email: string
   scholar_number: string
   expires_in_seconds: number
+  manit_is_paid?: boolean
+  manit_fee_inr?: number
+  manit_upi_id?: string
+  manit_upi_qr_url?: string | null
 }
 
 export interface ManitRegisterResponse {

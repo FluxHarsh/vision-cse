@@ -41,19 +41,19 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/events/admin', label: 'Overview', icon: <IconGrid />, end: true, group: 'Workspace' },
-  { to: '/events/admin/events', label: 'Events', icon: <IconCalendar />, adminOnly: true, group: 'Workspace' },
-  { to: '/events/admin/teams', label: 'Teams & Tasks', icon: <IconUsers />, group: 'Workspace' },
-  { to: '/events/admin/coupons', label: 'Coupons', icon: <IconTag />, adminOnly: true, group: 'Workspace' },
-  { to: '/events/admin/staff', label: 'Admins & Moderators', icon: <IconUsers />, superadminOnly: true, group: 'Workspace' },
-  { to: '/events/admin/registrations', label: 'Registrations', icon: <IconClipboard />, group: 'Operations' },
-  { to: '/events/admin/payments', label: 'Payments', icon: <IconCard />, group: 'Operations' },
-  { to: '/events/admin/attendance', label: 'Attendance (QR)', icon: <IconQr />, group: 'Operations' },
-  { to: '/events/admin/resources', label: 'Resources', icon: <IconFolder />, group: 'Content' },
-  { to: '/events/admin/certificates', label: 'Certificates', icon: <IconAward />, adminOnly: true, group: 'Content' },
-  { to: '/events/admin/gallery', label: 'Gallery', icon: <IconImage />, group: 'Content' },
-  { to: '/events/admin/feedback', label: 'Feedback', icon: <IconStar />, group: 'Content' },
-  { to: '/events/admin/emails', label: 'Emails & Alerts', icon: <IconMail />, group: 'System' },
+  { to: '/event/admin', label: 'Overview', icon: <IconGrid />, end: true, group: 'Workspace' },
+  { to: '/event/admin/events', label: 'Events', icon: <IconCalendar />, adminOnly: true, group: 'Workspace' },
+  { to: '/event/admin/teams', label: 'Teams & Tasks', icon: <IconUsers />, group: 'Workspace' },
+  { to: '/event/admin/coupons', label: 'Coupons', icon: <IconTag />, adminOnly: true, group: 'Workspace' },
+  { to: '/event/admin/staff', label: 'Admins & Moderators', icon: <IconUsers />, superadminOnly: true, group: 'Workspace' },
+  { to: '/event/admin/registrations', label: 'Registrations', icon: <IconClipboard />, group: 'Operations' },
+  { to: '/event/admin/payments', label: 'Payments', icon: <IconCard />, group: 'Operations' },
+  { to: '/event/admin/attendance', label: 'Attendance (QR)', icon: <IconQr />, group: 'Operations' },
+  { to: '/event/admin/resources', label: 'Resources', icon: <IconFolder />, group: 'Content' },
+  { to: '/event/admin/certificates', label: 'Certificates', icon: <IconAward />, adminOnly: true, group: 'Content' },
+  { to: '/event/admin/gallery', label: 'Gallery', icon: <IconImage />, group: 'Content' },
+  { to: '/event/admin/feedback', label: 'Feedback', icon: <IconStar />, group: 'Content' },
+  { to: '/event/admin/emails', label: 'Emails & Alerts', icon: <IconMail />, adminOnly: true, group: 'System' },
 ]
 
 export default function EventAdminLayout() {
@@ -153,7 +153,7 @@ export default function EventAdminLayout() {
                       onClick={() => setDrawerOpen(false)}
                     >
                       {item.icon}
-                      <span>{!isAdmin && item.to === '/events/admin/teams' ? 'My Teams & Tasks' : item.label}</span>
+                      <span>{!isAdmin && item.to === '/event/admin/teams' ? 'My Teams & Tasks' : item.label}</span>
                     </NavLink>
                   ))}
               </div>
@@ -190,7 +190,7 @@ export default function EventAdminLayout() {
             <button type="button" className="vc-ea-btn vc-ea-btn-sm" onClick={() => setDrawerOpen(true)} aria-label="Open menu">
               <IconMenu size={16} /> Menu
             </button>
-            <strong style={{ fontFamily: 'var(--ea-font-display)', fontSize: '0.92rem' }}>
+            <strong style={{ fontFamily: 'var(--ea-font-display)', fontSize: 'var(--fs-body)' }}>
               Event {isAdmin ? 'Admin' : 'Moderator'}
             </strong>
             <div style={{ display: 'flex', gap: 6 }}>

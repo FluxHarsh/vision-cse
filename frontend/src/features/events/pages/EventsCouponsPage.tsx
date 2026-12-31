@@ -193,7 +193,7 @@ export default function EventsCouponsPage() {
       <form className="vc-ea-card" onSubmit={handleCreate}>
         <h2 className="vc-ea-card-title">Create Coupon</h2>
         {events.length === 0 ? (
-          <div className="vc-ea-muted vc-ea-small">Create an event first in <Link to="/events/admin/events" style={{ color: 'var(--ea-accent)' }}>Events</Link>.</div>
+          <div className="vc-ea-muted vc-ea-small">Create an event first in <Link to="/event/admin/events" style={{ color: 'var(--ea-accent)' }}>Events</Link>.</div>
         ) : (
           <>
             <div className="vc-ea-form-grid">
@@ -245,13 +245,13 @@ export default function EventsCouponsPage() {
             {pricedPreviews.length > 0 && (
               <div style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 10, border: '1px solid var(--ea-line)', background: 'rgba(255,255,255,0.02)' }}>
                 <div>
-                  <strong style={{ fontSize: '0.88rem' }}>Required Discounted-Price QR Codes</strong>
+                  <strong style={{ fontSize: 'var(--fs-body)' }}>Required Discounted-Price QR Codes</strong>
                   <div className="vc-ea-small vc-ea-muted">Upload a UPI QR for each exact final amount below. Students automatically see this QR when they apply the coupon.</div>
                 </div>
                 {pricedPreviews.map(({ tier, discount, final }) => (
                   <div key={tier.key} className="vc-ea-row" style={{ justifyContent: 'space-between', padding: 10, borderRadius: 8, border: '1px solid var(--ea-line)' }}>
                     <div style={{ display: 'grid', gap: 2 }}>
-                      <strong style={{ fontSize: '0.86rem' }}>{tier.label}</strong>
+                      <strong style={{ fontSize: 'var(--fs-body)' }}>{tier.label}</strong>
                       <span className="vc-ea-small vc-ea-muted">
                         ₹{tier.fee_inr} − ₹{discount} = <strong style={{ color: 'var(--ea-accent-bright)' }}>₹{final}</strong>
                       </span>

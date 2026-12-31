@@ -179,7 +179,7 @@ export default function UserLoginPage() {
               </form>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: '0.8rem', color: 'var(--vc-muted)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: 'var(--fs-small)', color: 'var(--vc-muted)' }}>
               <Link to="/status" style={{ color: 'var(--vc-accent)' }}>Check Payment Status →</Link>
               <Link to="/events/register" style={{ color: 'var(--vc-accent)' }}>Register for Event →</Link>
               <Link to="/">← Home</Link>

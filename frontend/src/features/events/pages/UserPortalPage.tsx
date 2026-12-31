@@ -21,6 +21,8 @@ interface UserPass {
   status: string
   qr_token: string
   is_present: boolean
+  days_attended?: string[]
+  total_event_days?: number
   marked_at: string | null
   marked_by_name: string | null
 }
@@ -111,7 +113,11 @@ function QrPassCard({ pass }: { pass: UserPass }) {
         <span>
           ▸ Attendance:{' '}
           <strong style={{ color: pass.is_present ? 'var(--vc-accent)' : 'var(--vc-text)' }}>
-            {pass.is_present ? `Present (${formatDate(pass.marked_at)})` : 'Not Checked In Yet'}
+            {pass.is_present
+              ? (pass.days_attended && pass.days_attended.length > 0 && (pass.total_event_days ?? 0) > 1
+                ? `Present ${pass.days_attended.length}/${pass.total_event_days} days (${pass.days_attended.join(', ')})`
+                : `Present (${formatDate(pass.marked_at)})`)
+              : 'Not Checked In Yet'}
           </strong>
         </span>
       </div>
@@ -122,7 +128,7 @@ function QrPassCard({ pass }: { pass: UserPass }) {
             {qrUrl ? (
               <img src={qrUrl} alt={`QR Pass for ${pass.event_title}`} />
             ) : (
-              <span style={{ color: '#111', fontSize: '0.72rem' }}>Generating...</span>
+              <span style={{ color: '#111', fontSize: 'var(--fs-small)' }}>Generating...</span>
             )}
           </div>
           <div className="vc-pass-qr-info">
@@ -142,7 +148,7 @@ function QrPassCard({ pass }: { pass: UserPass }) {
           </div>
         </div>
       ) : (
-        <div className="vc-pass-qr-row" style={{ fontSize: '0.84rem', color: 'var(--vc-muted)' }}>
+        <div className="vc-pass-qr-row" style={{ fontSize: 'var(--fs-body)', color: 'var(--vc-muted)' }}>
           <span>
             Registration Code: <code style={{ color: 'var(--vc-text-pure)' }}>{pass.registration_code}</code>
             <br />

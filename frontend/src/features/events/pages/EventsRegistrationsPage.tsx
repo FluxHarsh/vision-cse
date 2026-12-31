@@ -207,7 +207,7 @@ export default function EventsRegistrationsPage() {
             </>
           }
         >
-          <div style={{ display: 'grid', gap: 6, fontSize: '0.84rem' }}>
+          <div style={{ display: 'grid', gap: 6, fontSize: 'var(--fs-body)' }}>
             <div><strong>Name:</strong> {selected.full_name}</div>
             <div><strong>Email:</strong> {selected.email}</div>
             <div><strong>Phone:</strong> {selected.phone || '—'}</div>

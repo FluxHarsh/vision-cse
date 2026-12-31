@@ -52,6 +52,7 @@ def get_effective_tiers(event: Event) -> list[dict]:
             label = str(item.get("label") or default_tier_label(size)).strip() or default_tier_label(size)
             fee = int(item.get("fee_inr") or 0) if event.is_paid else 0
             qr_filename = item.get("qr_filename") or None
+            upi_id = str(item.get("upi_id") or "").strip()
             tiers.append(
                 {
                     "key": key,
@@ -59,6 +60,7 @@ def get_effective_tiers(event: Event) -> list[dict]:
                     "team_size": size,
                     "fee_inr": max(0, fee),
                     "qr_filename": qr_filename,
+                    "upi_id": upi_id,
                 }
             )
         tiers.sort(key=lambda t: t["team_size"])
@@ -73,6 +75,7 @@ def get_effective_tiers(event: Event) -> list[dict]:
             "team_size": 1,
             "fee_inr": single_fee,
             "qr_filename": event.upi_qr_filename or None,
+            "upi_id": (event.upi_id or "").strip(),
         }
     )
     if bool(getattr(event, "team_registration_enabled", False)):
@@ -89,6 +92,7 @@ def get_effective_tiers(event: Event) -> list[dict]:
                 "team_size": t_size,
                 "fee_inr": max(0, t_fee),
                 "qr_filename": event.upi_qr_filename or None,
+                "upi_id": (event.upi_id or "").strip(),
             }
         )
     return tiers
@@ -123,6 +127,12 @@ def get_tier_qr_url(event: Event, tier: dict | None) -> str | None:
     if tier and tier.get("qr_filename"):
         return media_url(tier["qr_filename"])
     return media_url(event.upi_qr_filename)
+
+
+def get_tier_upi_id(event: Event, tier: dict | None) -> str:
+    if tier and str(tier.get("upi_id") or "").strip():
+        return str(tier.get("upi_id")).strip()
+    return str(event.upi_id or "").strip()
 
 
 def get_coupon_qr_url(coupon: Coupon | None, tier_key: str | None = None) -> str | None:

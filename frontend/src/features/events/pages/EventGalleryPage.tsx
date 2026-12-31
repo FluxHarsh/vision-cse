@@ -32,6 +32,10 @@ interface EventViewMeta {
   coordinators: string[]
 }
 
+function isDriveFolderUrl(url: string | null | undefined): boolean {
+  return Boolean(url && /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\//i.test(url))
+}
+
 export default function EventGalleryPage() {
   const { eventId } = useParams<{ eventId: string }>()
   const decodedId = eventId ?? ''
@@ -104,10 +108,14 @@ export default function EventGalleryPage() {
           gallery.map((g) => ({
             id: g.id,
             album: g.album || 'General',
-            caption: g.caption || ev.title,
+            caption: (g.caption || '').trim(),
             date: new Date(g.created_at).toLocaleDateString(),
             mediaType: g.media_type,
-            src: g.media_url ? eventsApiUrl(g.media_url) : null,
+            src: g.media_url
+              ? eventsApiUrl(g.media_url)
+              : g.media_type === 'photo'
+                ? g.external_url
+                : null,
             externalUrl: g.external_url,
           })),
         )
@@ -285,28 +293,30 @@ export default function EventGalleryPage() {
                           type="button"
                           className={`vc-gallery-tile${item.fit === 'contain' ? ' is-contain' : ''}`}
                           onClick={() => setLightboxIdx(pIdx)}
-                          aria-label={`Open photo: ${item.caption}`}
+                          aria-label={`Open photo: ${item.caption || item.album}`}
                         >
                           <div className="vc-gallery-art">
                             {item.src ? (
                               <img
                                 src={item.src}
-                                alt={item.caption}
+                                alt={item.caption || `${meta.title} photo`}
                                 loading="lazy"
                                 style={item.fit === 'contain' ? { objectFit: 'contain', padding: 8, background: '#050805' } : undefined}
                               />
                             ) : (
                               <div className="vc-gallery-art-badge">
                                 <span>{item.album}</span>
-                                <strong>{item.caption}</strong>
+                                {item.caption && <strong>{item.caption}</strong>}
                                 <span style={{ color: 'var(--vc-muted-dim)' }}>Photo coming soon</span>
                               </div>
                             )}
                           </div>
-                          <div className="vc-gallery-caption">
-                            <strong>{item.caption}</strong>
-                            <small>{item.album}</small>
-                          </div>
+                          {(item.caption || item.album) && (
+                            <div className="vc-gallery-caption">
+                              {item.caption && <strong>{item.caption}</strong>}
+                              <small>{item.album}</small>
+                            </div>
+                          )}
                         </button>
                       )
                     }
@@ -316,13 +326,14 @@ export default function EventGalleryPage() {
                         <div key={item.id} className="vc-gallery-video-card">
                           <video src={item.src} controls preload="metadata" />
                           <div className="vc-gallery-caption">
-                            <strong>{item.caption}</strong>
+                            {item.caption && <strong>{item.caption}</strong>}
                             <small>{item.album} · Video</small>
                           </div>
                         </div>
                       )
                     }
 
+                    const driveFolder = isDriveFolderUrl(item.externalUrl)
                     return (
                       <a
                         key={item.id}
@@ -334,13 +345,15 @@ export default function EventGalleryPage() {
                         <div className="vc-gallery-art">
                           <div className="vc-gallery-art-badge">
                             <span>{item.album}</span>
-                            <strong>{item.caption}</strong>
-                            <span style={{ color: 'var(--vc-accent)' }}>Watch Video ↗</span>
+                            {item.caption && <strong>{item.caption}</strong>}
+                            <span style={{ color: 'var(--vc-accent)' }}>
+                              {driveFolder ? 'Open Google Drive Folder ↗' : 'Watch Video ↗'}
+                            </span>
                           </div>
                         </div>
                         <div className="vc-gallery-caption">
-                          <strong>{item.caption}</strong>
-                          <small>{item.album} · External Video</small>
+                          {item.caption && <strong>{item.caption}</strong>}
+                          <small>{item.album} · {driveFolder ? 'Google Drive Album' : 'External Video'}</small>
                         </div>
                       </a>
                     )
@@ -366,13 +379,13 @@ export default function EventGalleryPage() {
             <div className="vc-lb-stage">
               <div className="vc-gallery-art">
                 {activePhoto.src ? (
-                  <img src={activePhoto.src} alt={activePhoto.caption} />
+                  <img src={activePhoto.src} alt={activePhoto.caption || `${meta?.title ?? 'Event'} photo`} />
                 ) : (
                   <div className="vc-gallery-art-badge">
                     <span>
                       {activePhoto.album} · {activePhoto.date}
                     </span>
-                    <strong style={{ fontSize: '1.4rem' }}>{activePhoto.caption}</strong>
+                    {activePhoto.caption && <strong style={{ fontSize: 'var(--fs-heading)' }}>{activePhoto.caption}</strong>}
                     <span style={{ color: 'var(--vc-muted-dim)' }}>Photo coming soon</span>
                   </div>
                 )}
@@ -380,8 +393,12 @@ export default function EventGalleryPage() {
             </div>
             <div className="vc-lb-bar">
               <div>
-                <strong>{activePhoto.caption}</strong>
-                <br />
+                {activePhoto.caption && (
+                  <>
+                    <strong>{activePhoto.caption}</strong>
+                    <br />
+                  </>
+                )}
                 <span>
                   {activePhoto.album} · {activePhoto.date} ({lightboxIdx + 1} / {photoItems.length})
                 </span>

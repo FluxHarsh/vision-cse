@@ -116,7 +116,7 @@ export default function EventsTeamsPage() {
                   ) : (
                     tm.tasks.map((tk) => (
                       <div key={tk.id} className="vc-ea-list-item" style={{ flexDirection: 'column', gap: 4 }}>
-                        <strong style={{ fontSize: '0.88rem' }}>{tk.title}</strong>
+                        <strong style={{ fontSize: 'var(--fs-body)' }}>{tk.title}</strong>
                         {tk.instructions && (
                           <div className="vc-ea-small vc-ea-muted" style={{ whiteSpace: 'pre-wrap' }}>
                             {tk.instructions}
@@ -240,7 +240,7 @@ export default function EventsTeamsPage() {
       {fetching ? (
         <div className="vc-ea-card vc-ea-muted">Loading teams...</div>
       ) : events.length === 0 ? (
-        <div className="vc-ea-card vc-ea-muted">Create an event first in <Link to="/events/admin/events" style={{ color: 'var(--ea-accent)' }}>Events</Link>.</div>
+        <div className="vc-ea-card vc-ea-muted"><p style={{ margin: 0 }}>Create an event first in <Link to="/event/admin/events" style={{ color: 'var(--ea-accent)' }}>Events</Link>.</p></div>
       ) : teams.length === 0 ? (
         <div className="vc-ea-empty">No teams created yet.</div>
       ) : (
@@ -284,7 +284,7 @@ export default function EventsTeamsPage() {
                 tm.tasks.map((tk) => (
                   <div key={tk.id} className="vc-ea-list-item">
                     <div>
-                      <strong style={{ fontSize: '0.84rem' }}>{tk.title}</strong>
+                      <strong style={{ fontSize: 'var(--fs-body)' }}>{tk.title}</strong>
                       {tk.instructions && <div className="vc-ea-small vc-ea-muted">{tk.instructions}</div>}
                     </div>
                     <button type="button" className="vc-ea-btn vc-ea-btn-sm vc-ea-btn-danger" onClick={() => handleRemoveTask(tm.id, tk.id)}>

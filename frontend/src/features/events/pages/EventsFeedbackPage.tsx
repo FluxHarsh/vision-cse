@@ -108,7 +108,7 @@ export default function EventsFeedbackPage() {
             const count = analytics.overall_distribution[star] ?? 0
             const pct = total > 0 ? Math.round((count / total) * 100) : 0
             return (
-              <div key={star} style={{ display: 'grid', gridTemplateColumns: '42px 1fr 38px', gap: 10, alignItems: 'center', fontSize: '0.82rem' }}>
+              <div key={star} style={{ display: 'grid', gridTemplateColumns: '42px 1fr 38px', gap: 10, alignItems: 'center', fontSize: 'var(--fs-small)' }}>
                 <strong>{star} ★</strong>
                 <div className="vc-ea-bar-bg"><div className="vc-ea-bar-fill" style={{ width: `${pct}%` }} /></div>
                 <span className="vc-ea-muted" style={{ textAlign: 'right' }}>{count}</span>

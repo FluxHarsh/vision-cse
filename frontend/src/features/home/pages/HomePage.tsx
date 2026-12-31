@@ -35,6 +35,7 @@ interface DisplayEvent extends VisionEvent {
   manitRegisterPath?: string
   registrationMode?: 'individual' | 'team'
   registrationsAllowed?: boolean
+  regState?: 'open' | 'not_started' | 'closed'
 }
 
 const STATIC_PAST_EVENTS: DisplayEvent[] = EVENTS.filter(
@@ -58,7 +59,7 @@ function mapStatusBadge(card: PublicEventCard): { label: string; cls: DisplayEve
     case 'closing_soon':
       return { label: 'CLOSING SOON', cls: 'status-fast' }
     case 'upcoming':
-      return { label: 'UPCOMING', cls: 'status-open' }
+      return { label: 'STARTING SOON', cls: 'status-soon' }
     case 'closed':
       return { label: 'CLOSED', cls: 'status-soon' }
     case 'archived':
@@ -69,7 +70,14 @@ function mapStatusBadge(card: PublicEventCard): { label: string; cls: DisplayEve
 
 function mapBackendEvent(card: PublicEventCard, isPast: boolean): DisplayEvent {
   const badge = mapStatusBadge(card)
-  const regAllowed = !isPast && card.status !== 'closed' && card.is_reg_open !== false
+  const msgLower = (card.reg_status_message || '').toLowerCase()
+  const isNotStarted = !isPast && (card.status === 'upcoming' || msgLower.startsWith('registrations open'))
+  const regState: DisplayEvent['regState'] = isNotStarted
+    ? 'not_started'
+    : !isPast && card.status !== 'closed' && card.is_reg_open !== false
+      ? 'open'
+      : 'closed'
+  const regAllowed = regState === 'open'
   const tags: string[] = [
     card.is_paid ? `₹${card.fee_inr}` : 'Free',
     card.team_registration_enabled ? `Team of ${Math.max(2, card.max_team_size || 3)}` : 'Individual',
@@ -84,8 +92,14 @@ function mapBackendEvent(card: PublicEventCard, isPast: boolean): DisplayEvent {
     title: card.title,
     kind: isPast ? 'completed' : 'upcoming',
     type: isPast ? 'COMPLETED EVENT' : card.status.replace('_', ' ').toUpperCase(),
-    status: !regAllowed && card.reg_status_message && !isPast ? card.reg_status_message.toUpperCase().replace(/\.$/, '') : badge.label,
-    statusClass: badge.cls,
+    status: isNotStarted
+      ? card.reg_status_message
+        ? card.reg_status_message.toUpperCase().replace(/\.$/, '')
+        : 'STARTING SOON'
+      : !regAllowed && card.reg_status_message && !isPast
+        ? card.reg_status_message.toUpperCase().replace(/\.$/, '')
+        : badge.label,
+    statusClass: isNotStarted ? 'status-soon' : badge.cls,
     date: card.event_date || 'Date TBA',
     time: card.event_time || 'Time TBA',
     venue: card.venue || 'MANIT Bhopal',
@@ -108,6 +122,7 @@ function mapBackendEvent(card: PublicEventCard, isPast: boolean): DisplayEvent {
     manitRegisterPath: card.manit_register_path || `/events/${card.id}/register/manit`,
     registrationMode: card.registration_mode,
     registrationsAllowed: regAllowed,
+    regState,
   }
 }
 
@@ -430,7 +445,7 @@ export default function HomePage() {
             <div className="vc-pl-companies">
               <div className="vc-pl-companies-head">
                 <span>● Where Vision CSE Members Ship</span>
-                <small style={{ fontFamily: 'var(--vc-font-mono)', fontSize: '0.68rem', color: 'var(--vc-muted)' }}>
+                <small style={{ fontFamily: 'var(--vc-font-mono)', fontSize: 'var(--fs-small)', color: 'var(--vc-muted)' }}>
                   Total placements &amp; internships combined
                 </small>
               </div>
@@ -518,14 +533,19 @@ export default function HomePage() {
                       >
                         {portalUser ? 'My Events →' : 'Already Registered? Login'}
                       </Link>
-                      <button
-                        className="vc-btn vc-btn-primary vc-btn-sm"
-                        type="button"
-                        disabled={ev.source === 'backend' && ev.registrationsAllowed === false}
-                        onClick={() => openRegisterModal(ev)}
-                      >
-                        {ev.source === 'backend' && ev.registrationsAllowed === false ? 'Closed' : 'Register →'}
-                      </button>
+                      {ev.source === 'backend' && ev.regState === 'not_started' ? (
+                        <span className="vc-event-static-status">Starting Soon</span>
+                      ) : ev.source === 'backend' && ev.regState === 'closed' ? (
+                        <span className="vc-event-static-status is-closed">Closed</span>
+                      ) : (
+                        <button
+                          className="vc-btn vc-btn-primary vc-btn-sm"
+                          type="button"
+                          onClick={() => openRegisterModal(ev)}
+                        >
+                          Register →
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -723,7 +743,7 @@ export default function HomePage() {
             <div className="vc-arena-grid">
               <div className="vc-card vc-arena-main">
                 <span className="vc-pill-open">● LIVE · ARENA.VISIONCSE.IN</span>
-                <p style={{ margin: 0, color: 'var(--vc-muted)', fontSize: '0.9rem', lineHeight: 1.7 }}>
+                <p style={{ margin: 0, color: 'var(--vc-muted)', fontSize: 'var(--fs-body)', lineHeight: 1.7 }}>
                   Solve problems in a built-in Monaco workspace, take timed Round-1 MCQ assessments with auto-save and focus checks, and track your rank in real time.
                 </p>
                 <div className="vc-arena-features">

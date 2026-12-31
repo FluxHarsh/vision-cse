@@ -204,7 +204,7 @@ export default function EventsPaymentsPage() {
                 style={{ maxWidth: '100%', maxHeight: 280, borderRadius: 8 }}
               />
             </div>
-            <div style={{ display: 'grid', gap: 8, alignContent: 'start', fontSize: '0.84rem' }}>
+            <div style={{ display: 'grid', gap: 8, alignContent: 'start', fontSize: 'var(--fs-body)' }}>
               <div><strong>Participant:</strong> {reviewing.participant_name}</div>
               <div><strong>Email:</strong> {reviewing.participant_email}</div>
               <div><strong>Expected:</strong> <strong>₹{reviewing.amount_inr}</strong></div>

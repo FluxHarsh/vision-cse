@@ -152,3 +152,67 @@ def test_multi_tier_qr_coupon_qr_swap_and_member_validation(client: TestClient):
 
     status_resp = tc.get("/api/v1/public/registrations/status", params={"code": code, "email": "lead3@college.edu"}).json()
     assert status_resp["upi_qr_url"] == val_t3["qr_url"]
+
+
+def test_separate_capacities_tier_upi_id_and_public_privacy(client: TestClient):
+    tc = client
+    assert tc.post("/api/v1/admin/auth/login", json={"email": "admin@test.in", "password": "AdminPass@1"}).status_code == 200
+
+    ev = tc.post("/api/v1/admin/events", json={
+        "title": "Classroom Split Event",
+        "event_date": "2027-02-20",
+        "reg_close_at": "2027-02-15",
+        "manit_capacity": 1,
+        "outside_capacity": 1,
+        "max_capacity": 1,  # legacy overall cap must NOT block separate classrooms
+        "is_paid": False,
+        "free_for_manit": True,
+        "upi_id": "default@upi",
+        "registration_tiers": [
+            {"label": "Individual", "team_size": 1, "fee_inr": 0, "upi_id": "single@upi"},
+            {"label": "Team of 3", "team_size": 3, "fee_inr": 0, "upi_id": "team3@upi"},
+        ],
+        "status": "open",
+        "is_active": True,
+        "is_published": True,
+    }).json()
+    ev_id = ev["id"]
+
+    # Admin sees real reg_close_at and classroom capacities
+    assert ev["reg_close_at"] == "2027-02-15"
+    assert ev["manit_capacity"] == 1
+    assert ev["outside_capacity"] == 1
+
+    # Public detail & list hide reg_close_at and capacities, while preserving per-tier upi_id
+    pub_detail = tc.get(f"/api/v1/public/events/{ev_id}").json()
+    assert pub_detail["reg_close_at"] == ""
+    assert pub_detail["manit_capacity"] == 0
+    assert pub_detail["outside_capacity"] == 0
+    assert pub_detail["max_capacity"] == 0
+    assert {t["key"]: t["upi_id"] for t in pub_detail["registration_tiers"]} == {
+        "size_1": "single@upi",
+        "size_3": "team3@upi",
+    }
+
+    pub_list = tc.get("/api/v1/public/events").json()
+    card = next(e for e in pub_list["upcoming"] if e["id"] == ev_id)
+    assert card["reg_close_at"] == ""
+
+    # 1st outside registration succeeds
+    r_out1 = tc.post(f"/api/v1/public/events/{ev_id}/register", data={
+        "full_name": "Outside One", "email": "out1@college.edu", "phone": "9999999901",
+    })
+    assert r_out1.status_code == 201
+
+    # 2nd outside registration blocked (outside_capacity=1)
+    r_out2 = tc.post(f"/api/v1/public/events/{ev_id}/register", data={
+        "full_name": "Outside Two", "email": "out2@college.edu", "phone": "9999999902",
+    })
+    assert r_out2.status_code == 400
+    assert "full" in r_out2.json()["detail"].lower()
+
+    # MANIT classroom is still open even though outside is full and legacy max_capacity=1!
+    m_req = tc.post(f"/api/v1/public/events/{ev_id}/manit/request-verification", json={
+        "scholar_number": "231112001",
+    })
+    assert m_req.status_code == 200, m_req.text
