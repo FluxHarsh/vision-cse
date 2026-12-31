@@ -51,6 +51,9 @@ class EventCreateRequest(BaseModel):
     team_registration_enabled: bool = False
     team_fee_inr: int = Field(default=0, ge=0, le=1000000)
     free_for_manit: bool = True
+    manit_is_paid: bool = False
+    manit_fee_inr: int = Field(default=0, ge=0, le=1000000)
+    manit_upi_id: str = Field(default="", max_length=120)
     registration_mode: RegMode = "individual"
     max_team_size: int = Field(default=1, ge=1, le=20)
     registration_tiers: list[RegistrationTierIn] = Field(default_factory=list)
@@ -72,6 +75,8 @@ class EventCreateRequest(BaseModel):
         if not self.is_paid:
             self.fee_inr = 0
             self.team_fee_inr = 0
+        if not self.manit_is_paid:
+            self.manit_fee_inr = 0
         if self.team_registration_enabled:
             if self.max_team_size < 2:
                 self.max_team_size = 3
@@ -101,6 +106,9 @@ class EventUpdateRequest(BaseModel):
     team_registration_enabled: bool | None = None
     team_fee_inr: int | None = Field(default=None, ge=0, le=1000000)
     free_for_manit: bool | None = None
+    manit_is_paid: bool | None = None
+    manit_fee_inr: int | None = Field(default=None, ge=0, le=1000000)
+    manit_upi_id: str | None = Field(default=None, max_length=120)
     registration_mode: RegMode | None = None
     max_team_size: int | None = Field(default=None, ge=1, le=20)
     registration_tiers: list[RegistrationTierIn] | None = None
@@ -138,6 +146,10 @@ class EventOut(BaseModel):
     team_registration_enabled: bool = False
     team_fee_inr: int = 0
     free_for_manit: bool = True
+    manit_is_paid: bool = False
+    manit_fee_inr: int = 0
+    manit_upi_id: str = ""
+    manit_upi_qr_url: str | None = None
     manit_register_path: str = ""
     registration_mode: str
     max_team_size: int
@@ -175,6 +187,10 @@ class PublicEventCardOut(BaseModel):
     team_registration_enabled: bool = False
     team_fee_inr: int = 0
     free_for_manit: bool = True
+    manit_is_paid: bool = False
+    manit_fee_inr: int = 0
+    manit_upi_id: str = ""
+    manit_upi_qr_url: str | None = None
     manit_register_path: str = ""
     registration_mode: str
     max_team_size: int = 1

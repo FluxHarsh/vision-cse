@@ -125,7 +125,7 @@ def _resolve_recipients(db: Session, event_id: str, audience: AudienceType) -> l
     elif audience == "pending":
         stmt = stmt.where(Registration.status.in_(("under_review", "rejected")))
     elif audience == "attended":
-        attended_ids = select(AttendanceRecord.registration_id).where(AttendanceRecord.event_id == event_id)
+        attended_ids = select(AttendanceRecord.registration_id).where(AttendanceRecord.event_id == event_id).distinct()
         stmt = stmt.where(Registration.id.in_(attended_ids))
     regs = db.scalars(stmt).all()
     # Deduplicate by lowercased email while preserving order

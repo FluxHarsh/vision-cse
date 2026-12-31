@@ -5,7 +5,7 @@ import PcbBackground from '../../home/components/PcbBackground'
 import SiteHeader from '../../home/components/SiteHeader'
 import '../../home/styles/home.css'
 import '../styles/manitRegister.css'
-import { eventsApiUrl, eventsRequest } from '../lib/eventsApi'
+import { eventsApiUrl, eventsRequest, eventsUploadForm } from '../lib/eventsApi'
 import { isDuplicateBuiltInField } from '../lib/customFields'
 import type {
   EventRecord,
@@ -48,10 +48,18 @@ export default function ManitRegisterPage() {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
 
-  // Registration form fields (MANIT is always individual; team is outside-only)
+  // Registration form fields (MANIT is always individual; no team, no coupon)
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [customAnswers, setCustomAnswers] = useState<Record<string, string | boolean>>({})
+  const [verifiedPricing, setVerifiedPricing] = useState<{
+    isPaid: boolean
+    feeInr: number
+    upiId: string
+    qrUrl: string | null
+  }>({ isPaid: false, feeInr: 0, upiId: '', qrUrl: null })
+  const [screenshotFile, setScreenshotFile] = useState<File | null>(null)
+  const [copiedUpi, setCopiedUpi] = useState(false)
 
   const [receipt, setReceipt] = useState<ManitRegisterResponse | null>(null)
   const [copiedCode, setCopiedCode] = useState(false)
@@ -115,6 +123,12 @@ export default function ManitRegisterPage() {
         setVerifiedEmail(res.email)
         setVerifiedScholar(res.scholar_number)
         setScholarInput(res.scholar_number)
+        setVerifiedPricing({
+          isPaid: Boolean(res.manit_is_paid && (res.manit_fee_inr ?? 0) > 0),
+          feeInr: Number(res.manit_fee_inr ?? 0),
+          upiId: res.manit_upi_id ?? '',
+          qrUrl: res.manit_upi_qr_url ?? null,
+        })
         setInfo(res.message)
         setStep('form')
       } catch (err) {
@@ -222,6 +236,12 @@ export default function ManitRegisterPage() {
       setVerificationToken(res.verification_token)
       setVerifiedEmail(res.email)
       setVerifiedScholar(res.scholar_number)
+      setVerifiedPricing({
+        isPaid: Boolean(res.manit_is_paid && (res.manit_fee_inr ?? 0) > 0),
+        feeInr: Number(res.manit_fee_inr ?? 0),
+        upiId: res.manit_upi_id ?? '',
+        qrUrl: res.manit_upi_qr_url ?? null,
+      })
       setInfo(res.message)
       setStep('form')
     } catch (err) {
@@ -239,20 +259,39 @@ export default function ManitRegisterPage() {
 
     setBusy(true)
     try {
-      const res = await eventsRequest<ManitRegisterResponse>(
-        `/api/v1/public/events/${encodeURIComponent(event.id)}/manit/register`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            verification_token: verificationToken,
-            full_name: fullName.trim(),
-            phone: phone.trim(),
-            team_name: '',
-            team_members: [],
-            custom_answers: customAnswers,
-          }),
-        },
-      )
+      let res: ManitRegisterResponse
+      if (verifiedPricing.isPaid && verifiedPricing.feeInr > 0) {
+        if (!screenshotFile) {
+          setError('Please upload your payment screenshot to submit your registration.')
+          setBusy(false)
+          return
+        }
+        const form = new FormData()
+        form.append('verification_token', verificationToken)
+        form.append('full_name', fullName.trim())
+        form.append('phone', phone.trim())
+        form.append('custom_answers_json', JSON.stringify(customAnswers))
+        form.append('screenshot', screenshotFile)
+        res = await eventsUploadForm<ManitRegisterResponse>(
+          `/api/v1/public/events/${encodeURIComponent(event.id)}/manit/register-paid`,
+          form,
+        )
+      } else {
+        res = await eventsRequest<ManitRegisterResponse>(
+          `/api/v1/public/events/${encodeURIComponent(event.id)}/manit/register`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              verification_token: verificationToken,
+              full_name: fullName.trim(),
+              phone: phone.trim(),
+              team_name: '',
+              team_members: [],
+              custom_answers: customAnswers,
+            }),
+          },
+        )
+      }
       setReceipt(res)
       setStep('done')
     } catch (err) {
@@ -396,7 +435,7 @@ export default function ManitRegisterPage() {
                     </div>
                     <div className="vc-manit-step is-active">
                       <small>STEP 03</small>
-                      <strong>Free Seat (₹0)</strong>
+                      <strong>{verifiedPricing.isPaid ? `Payment (₹${verifiedPricing.feeInr})` : 'Free Seat (₹0)'}</strong>
                     </div>
                   </div>
                 )}
@@ -527,10 +566,12 @@ export default function ManitRegisterPage() {
                         <span>
                           <strong>✓ VERIFIED:</strong> {verifiedEmail} · Scholar number: {verifiedScholar}
                         </span>
-                        <strong>FEE: ₹0 (FREE)</strong>
+                        <strong>
+                          {verifiedPricing.isPaid ? `FEE: ₹${verifiedPricing.feeInr} (INDIVIDUAL)` : 'FEE: ₹0 (FREE)'}
+                        </strong>
                       </div>
 
-                      <h2>Complete Your Free Registration</h2>
+                      <h2>{verifiedPricing.isPaid ? 'Complete Your Registration & Payment' : 'Complete Your Free Registration'}</h2>
 
                       <div className="vc-form-row-2">
                         <div className="vc-field">
@@ -633,8 +674,60 @@ export default function ManitRegisterPage() {
                           </div>
                         ))}
 
+                      {verifiedPricing.isPaid && (
+                        <div className="vc-receipt" style={{ display: 'grid', gap: 12 }}>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <strong>MANIT Student Fee: ₹{verifiedPricing.feeInr}</strong>
+                            <span className="vc-manit-hint">Individual only · No teams · No coupons</span>
+                          </div>
+                          {verifiedPricing.qrUrl && (
+                            <div style={{ display: 'grid', justifyItems: 'start', gap: 6 }}>
+                              <img
+                                src={eventsApiUrl(verifiedPricing.qrUrl)}
+                                alt={`UPI QR for ₹${verifiedPricing.feeInr}`}
+                                style={{ width: 220, maxWidth: '100%', borderRadius: 10, border: '1px solid var(--vc-border)', background: '#fff', padding: 6 }}
+                              />
+                            </div>
+                          )}
+                          {verifiedPricing.upiId && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                              <span>UPI ID: <code>{verifiedPricing.upiId}</code></span>
+                              <button
+                                type="button"
+                                className="vc-btn vc-btn-ghost vc-btn-sm"
+                                onClick={async () => {
+                                  try {
+                                    await navigator.clipboard.writeText(verifiedPricing.upiId)
+                                    setCopiedUpi(true)
+                                    window.setTimeout(() => setCopiedUpi(false), 1800)
+                                  } catch {
+                                    // ignore clipboard errors
+                                  }
+                                }}
+                              >
+                                {copiedUpi ? 'Copied UPI ✓' : 'Copy UPI ID'}
+                              </button>
+                            </div>
+                          )}
+                          <div className="vc-field">
+                            <label htmlFor="vc-m-screenshot">
+                              payment_screenshot (PNG / JPG / WEBP) <b>*</b>
+                            </label>
+                            <input
+                              id="vc-m-screenshot"
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              required
+                              onChange={(e) => setScreenshotFile(e.target.files?.[0] ?? null)}
+                            />
+                          </div>
+                        </div>
+                      )}
+
                       <button type="submit" className="vc-btn vc-btn-primary" disabled={busy}>
-                        {busy ? 'Confirming Seat...' : 'Confirm FREE MANIT Seat →'}
+                        {busy
+                          ? (verifiedPricing.isPaid ? 'Submitting Payment...' : 'Confirming Seat...')
+                          : (verifiedPricing.isPaid ? `Submit Registration & Payment (₹${verifiedPricing.feeInr}) →` : 'Confirm FREE MANIT Seat →')}
                       </button>
                     </form>
                   )}
@@ -643,16 +736,22 @@ export default function ManitRegisterPage() {
                     <div style={{ display: 'grid', gap: 16 }}>
                       <div className="vc-receipt" style={{ display: 'grid', gap: 8 }}>
                         <strong style={{ fontSize: 'var(--fs-body)' }}>
-                          ✓ MANIT FREE REGISTRATION CONFIRMED
+                          {receipt.status === 'confirmed'
+                            ? '✓ MANIT FREE REGISTRATION CONFIRMED'
+                            : '⏳ REGISTRATION SUBMITTED — UNDER REVIEW'}
                         </strong>
                         <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7, overflowX: 'auto', overflowWrap: 'anywhere' }}>
-                          {`registration_id: ${receipt.registration_code}\nscholar_number:  ${receipt.scholar_number}\nverified_email:  ${receipt.email}\namount_paid:     ₹0 (MANIT Bhopal Student Waiver)\nstatus:          CONFIRMED\nqr_pass_token:   ${receipt.qr_token}`}
+                          {receipt.status === 'confirmed'
+                            ? `registration_id: ${receipt.registration_code}\nscholar_number:  ${receipt.scholar_number}\nverified_email:  ${receipt.email}\namount_paid:     ₹0 (MANIT Bhopal Student Waiver)\nstatus:          CONFIRMED\nqr_pass_token:   ${receipt.qr_token}`
+                            : `registration_id: ${receipt.registration_code}\nscholar_number:  ${receipt.scholar_number}\nverified_email:  ${receipt.email}\namount_paid:     ₹${receipt.final_amount_inr} (MANIT Student Fee)\nstatus:          UNDER REVIEW`}
                         </div>
                       </div>
                       <p className="vc-manit-hint">
-                        A confirmation email with your registration details and portal login has
-                        been sent to <code>{receipt.email}</code>. Please bring your MANIT student
-                        ID card at the venue check-in desk.
+                        {receipt.status === 'confirmed' ? (
+                          <>A confirmation email with your registration details and portal login has been sent to <code>{receipt.email}</code>. Please bring your MANIT student ID card at the venue check-in desk.</>
+                        ) : (
+                          <>We received your payment screenshot for <code>{receipt.registration_code}</code>. Once our team verifies your payment, we will email your login password and QR pass to <code>{receipt.email}</code>. You can track status anytime on the Status page.</>
+                        )}
                       </p>
                       <div className="vc-manit-actions">
                         <button

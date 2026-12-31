@@ -54,6 +54,7 @@ from app.services.pricing import (
     get_coupon_qr_url,
     get_tier_qr_url,
     get_tier_upi_id,
+    media_url as _media_url,
     resolve_tier,
 )
 
@@ -567,7 +568,7 @@ def manit_request_verification(
     verify_url = f"{settings.frontend_base_url.rstrip('/')}/events/{event.id}/register/manit?token={raw_link_token}"
     email_body = (
         f"Hi MANIT Student,\n\n"
-        f"You requested free MANIT registration verification for {event.title}.\n\n"
+        f"You requested MANIT student verification for {event.title}.\n\n"
         f"Scholar Number: {scholar_no}\n"
         f"Verification Code: {otp_code}\n\n"
         f"Enter the 6-digit code above on the registration page, OR click the direct verification link below (valid for {OTP_EXPIRE_MINUTES} minutes):\n\n"
@@ -594,6 +595,16 @@ def manit_request_verification(
         resend_after_seconds=RESEND_COOLDOWN_SECONDS,
         delivery_mode=mode,
     )
+
+
+def _manit_pricing_payload(event: Event) -> tuple[bool, int, str, str | None]:
+    fee = int(getattr(event, "manit_fee_inr", 0) or 0)
+    is_paid = bool(getattr(event, "manit_is_paid", False)) and fee > 0
+    if not is_paid:
+        return False, 0, "", None
+    upi_id = str(getattr(event, "manit_upi_id", "") or event.upi_id or "").strip()
+    qr_url = _media_url(getattr(event, "manit_upi_qr_filename", None) or event.upi_qr_filename)
+    return True, fee, upi_id, qr_url
 
 
 def _issue_proof_token(db: Session, challenge: ManitEmailVerification, now: datetime) -> str:
@@ -671,12 +682,17 @@ def manit_verify_otp(
         )
 
     proof_token = _issue_proof_token(db, challenge, now)
+    m_paid, m_fee, m_upi, m_qr = _manit_pricing_payload(event)
     return ManitVerificationConfirmedResponse(
-        message="MANIT student email verified! Complete the form below for free registration.",
+        message="MANIT student email verified! Complete the registration form below.",
         verification_token=proof_token,
         email=challenge.email,
         scholar_number=challenge.scholar_number or scholar_no,
         expires_in_seconds=PROOF_EXPIRE_MINUTES * 60,
+        manit_is_paid=m_paid,
+        manit_fee_inr=m_fee,
+        manit_upi_id=m_upi,
+        manit_upi_qr_url=m_qr,
     )
 
 
@@ -722,12 +738,17 @@ def manit_verify_link(
         )
 
     proof_token = _issue_proof_token(db, challenge, now)
+    m_paid, m_fee, m_upi, m_qr = _manit_pricing_payload(event)
     return ManitVerificationConfirmedResponse(
-        message="MANIT student email verified via direct link! Complete the form below for free registration.",
+        message="MANIT student email verified via direct link! Complete the registration form below.",
         verification_token=proof_token,
         email=challenge.email,
         scholar_number=challenge.scholar_number,
         expires_in_seconds=PROOF_EXPIRE_MINUTES * 60,
+        manit_is_paid=m_paid,
+        manit_fee_inr=m_fee,
+        manit_upi_id=m_upi,
+        manit_upi_qr_url=m_qr,
     )
 
 
@@ -750,6 +771,12 @@ def manit_complete_registration(
             detail="MANIT student registration is not enabled for this event.",
         )
     _ensure_event_open_for_registration(db, event, "manit")
+    m_paid, m_fee, _m_upi, _m_qr = _manit_pricing_payload(event)
+    if m_paid:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"This event requires a MANIT registration fee of ₹{m_fee}. Please upload your payment screenshot to complete registration.",
+        )
 
     now = datetime.now(timezone.utc)
     proof_hash = hash_opaque_token(body.verification_token)
@@ -865,6 +892,172 @@ def manit_complete_registration(
     )
 
 
+@public_reg_router.post(
+    "/events/{event_id}/manit/register-paid",
+    response_model=ManitRegisterResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def manit_complete_paid_registration(
+    event_id: str,
+    verification_token: str = Form(...),
+    full_name: str = Form(...),
+    phone: str = Form(""),
+    custom_answers_json: str = Form("{}"),
+    team_name: str = Form(""),
+    team_members_json: str = Form("[]"),
+    coupon_code: str = Form(""),
+    screenshot: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    event = db.scalar(select(Event).where(Event.id == event_id, Event.is_published.is_(True)))
+    if not event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
+    if not bool(getattr(event, "free_for_manit", True)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="MANIT student registration is not enabled for this event.",
+        )
+    _ensure_event_open_for_registration(db, event, "manit")
+
+    m_paid, m_fee, _m_upi, _m_qr = _manit_pricing_payload(event)
+    if not m_paid:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This event is free for MANIT students. Use the free MANIT registration endpoint.",
+        )
+
+    now = datetime.now(timezone.utc)
+    proof_hash = hash_opaque_token(verification_token.strip())
+    challenge = db.scalar(
+        select(ManitEmailVerification).where(
+            ManitEmailVerification.event_id == event.id,
+            ManitEmailVerification.proof_token_hash == proof_hash,
+        )
+    )
+    if (
+        not challenge
+        or challenge.verified_at is None
+        or challenge.consumed_at is not None
+        or challenge.proof_expires_at is None
+        or as_utc(challenge.proof_expires_at) <= now
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email verification has expired or was already used. Please verify your @stu.manit.ac.in email again.",
+        )
+
+    clean_name = full_name.strip()
+    if len(re.sub(r"\D", "", phone)) < 7:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A valid mobile number is required.")
+    if len(clean_name) < 2:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please enter your full name.")
+
+    try:
+        custom_answers = json.loads(custom_answers_json) if custom_answers_json else {}
+        team_members = json.loads(team_members_json) if team_members_json else []
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid JSON payload.") from exc
+
+    # MANIT paid registration is strictly constant single fee: NO team, NO coupon
+    if team_name.strip() or (isinstance(team_members, list) and len(team_members) > 0):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Team registration is not allowed for MANIT students. Register individually.",
+        )
+    if coupon_code.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Discount coupons are not applicable to the flat MANIT student fee.",
+        )
+
+    existing = db.scalar(
+        select(Registration).where(
+            Registration.event_id == event.id,
+            (Registration.email == challenge.email) | (Registration.scholar_number == challenge.scholar_number),
+        )
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Scholar number {challenge.scholar_number} is already registered for this event ({existing.registration_code}).",
+        )
+
+    _validate_required_custom_fields(event, custom_answers if isinstance(custom_answers, dict) else {}, "manit")
+
+    stored_name, orig_name = save_private_screenshot(screenshot)
+    reg_code = generate_registration_code()
+    qr_token = generate_qr_token(reg_code)
+
+    reg = Registration(
+        registration_code=reg_code,
+        event_id=event.id,
+        user_id=None,
+        full_name=clean_name,
+        email=challenge.email,
+        phone=phone.strip(),
+        participant_type="manit",
+        scholar_number=challenge.scholar_number,
+        is_manit_verified=True,
+        email_verified_at=as_utc(challenge.verified_at),
+        registration_mode="individual",
+        tier_key="individual",
+        team_size=1,
+        team_name=None,
+        team_members=[],
+        custom_answers=custom_answers if isinstance(custom_answers, dict) else {},
+        coupon_id=None,
+        coupon_code=None,
+        base_amount_inr=m_fee,
+        discount_amount_inr=0,
+        final_amount_inr=m_fee,
+        status="under_review",
+        qr_token=qr_token,
+        confirmed_at=None,
+    )
+    challenge.consumed_at = now
+    db.add(reg)
+    db.flush()
+
+    db.add(
+        PaymentSubmission(
+            registration_id=reg.id,
+            event_id=event.id,
+            amount_inr=m_fee,
+            screenshot_filename=stored_name,
+            original_filename=orig_name,
+            attempt_number=1,
+            status="submitted",
+        )
+    )
+    db.commit()
+    db.refresh(reg)
+
+    send_email(
+        db,
+        recipient_email=reg.email,
+        subject=f"Payment Received — Under Review — {event.title} ({reg.registration_code})",
+        body_text=(
+            f"Hi {reg.full_name},\n\n"
+            f"We received your MANIT student registration ({reg.registration_code}) and payment screenshot for ₹{m_fee}.\n"
+            f"Scholar Number: {reg.scholar_number}\n\n"
+            f"Our team will verify your payment shortly and email your login password and QR pass once approved."
+        ),
+        email_type="payment_screenshot_received",
+        event_id=event.id,
+    )
+
+    return ManitRegisterResponse(
+        message="MANIT registration submitted! Your payment screenshot is under review.",
+        registration_code=reg.registration_code,
+        status=reg.status,
+        final_amount_inr=reg.final_amount_inr,
+        participant_type="manit",
+        scholar_number=challenge.scholar_number,
+        email=reg.email,
+        qr_token="",
+    )
+
+
 @public_reg_router.get("/registrations/status", response_model=PublicStatusLookupResponse)
 def public_lookup_registration_status(
     code: str = Query(...),
@@ -889,13 +1082,17 @@ def public_lookup_registration_status(
     resolved_qr: str | None = None
     resolved_upi = ev.upi_id if ev else ""
     if ev and reg.final_amount_inr > 0:
-        tier_obj = resolve_tier(ev, tier_key=getattr(reg, "tier_key", None), registration_type=reg.registration_mode)
-        resolved_upi = get_tier_upi_id(ev, tier_obj)
-        if reg.coupon_id:
-            cp = db.scalar(select(Coupon).where(Coupon.id == reg.coupon_id))
-            resolved_qr = get_coupon_qr_url(cp, getattr(reg, "tier_key", None))
-        if not resolved_qr:
-            resolved_qr = get_tier_qr_url(ev, tier_obj)
+        if getattr(reg, "participant_type", "outside") == "manit":
+            resolved_upi = str(getattr(ev, "manit_upi_id", "") or ev.upi_id or "").strip()
+            resolved_qr = _media_url(getattr(ev, "manit_upi_qr_filename", None) or ev.upi_qr_filename)
+        else:
+            tier_obj = resolve_tier(ev, tier_key=getattr(reg, "tier_key", None), registration_type=reg.registration_mode)
+            resolved_upi = get_tier_upi_id(ev, tier_obj)
+            if reg.coupon_id:
+                cp = db.scalar(select(Coupon).where(Coupon.id == reg.coupon_id))
+                resolved_qr = get_coupon_qr_url(cp, getattr(reg, "tier_key", None))
+            if not resolved_qr:
+                resolved_qr = get_tier_qr_url(ev, tier_obj)
     return PublicStatusLookupResponse(
         registration_id=reg.id,
         registration_code=reg.registration_code,

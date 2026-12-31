@@ -41,6 +41,10 @@ interface FormState {
   team_registration_enabled: boolean
   team_fee_inr: number
   free_for_manit: boolean
+  manit_is_paid: boolean
+  manit_fee_inr: number
+  manit_upi_id: string
+  manit_upi_qr_url: string | null
   registration_mode: RegMode
   max_team_size: number
   registration_tiers: TierDraft[]
@@ -159,6 +163,10 @@ const EMPTY_FORM: FormState = {
   team_registration_enabled: false,
   team_fee_inr: 0,
   free_for_manit: true,
+  manit_is_paid: false,
+  manit_fee_inr: 0,
+  manit_upi_id: '',
+  manit_upi_qr_url: null,
   registration_mode: 'individual',
   max_team_size: 1,
   registration_tiers: [
@@ -210,6 +218,10 @@ function toForm(e: EventRecord): FormState {
     team_registration_enabled: e.team_registration_enabled ?? false,
     team_fee_inr: e.team_fee_inr ?? 0,
     free_for_manit: e.free_for_manit ?? true,
+    manit_is_paid: Boolean(e.manit_is_paid),
+    manit_fee_inr: Number(e.manit_fee_inr ?? 0),
+    manit_upi_id: e.manit_upi_id ?? '',
+    manit_upi_qr_url: e.manit_upi_qr_url ?? null,
     registration_mode: e.registration_mode,
     max_team_size: e.team_registration_enabled ? Math.max(2, e.max_team_size || 3) : e.max_team_size,
     registration_tiers: existingTiers.map((t) => ({
@@ -245,6 +257,7 @@ export default function EventsManagePage() {
   const [saving, setSaving] = useState(false)
 
   const [bannerFile, setBannerFile] = useState<File | null>(null)
+  const [manitQrFile, setManitQrFile] = useState<File | null>(null)
   const [tierQrFiles, setTierQrFiles] = useState<Record<string, File>>({})
   const [customTeamSize, setCustomTeamSize] = useState(4)
 
@@ -283,6 +296,7 @@ export default function EventsManagePage() {
     setEditingId(null)
     setForm(EMPTY_FORM)
     setBannerFile(null)
+    setManitQrFile(null)
     setTierQrFiles({})
     setShowForm(true)
   }
@@ -291,6 +305,7 @@ export default function EventsManagePage() {
     setEditingId(ev.id)
     setForm(toForm(ev))
     setBannerFile(null)
+    setManitQrFile(null)
     setTierQrFiles({})
     setShowForm(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -399,6 +414,17 @@ export default function EventsManagePage() {
       return
     }
 
+    if (form.free_for_manit && form.manit_is_paid && form.is_published) {
+      if (form.manit_fee_inr <= 0) {
+        notify('Enter a valid MANIT fee (₹ > 0) or switch MANIT pricing to Free.', 'warn')
+        return
+      }
+      if (!form.manit_upi_qr_url && !manitQrFile) {
+        notify(`Please upload a MANIT UPI QR code for ₹${form.manit_fee_inr}.`, 'warn')
+        return
+      }
+    }
+
     if (form.is_paid && form.is_published) {
       const missingQrTier = normalizedTiers.find(
         (t) => t.fee_inr > 0 && !t.qr_url && !tierQrFiles[t.key],
@@ -430,6 +456,9 @@ export default function EventsManagePage() {
         team_registration_enabled: teamTiers.length > 0,
         team_fee_inr: form.is_paid && teamTiers.length > 0 ? teamTiers[0].fee_inr : 0,
         free_for_manit: form.free_for_manit,
+        manit_is_paid: form.free_for_manit && form.manit_is_paid,
+        manit_fee_inr: form.free_for_manit && form.manit_is_paid ? Math.max(0, Number(form.manit_fee_inr) || 0) : 0,
+        manit_upi_id: form.free_for_manit && form.manit_is_paid ? form.manit_upi_id.trim() : '',
         registration_mode: teamTiers.length > 0 ? 'team' : 'individual',
         max_team_size: teamTiers.length > 0 ? Math.max(...teamTiers.map((t) => t.team_size)) : 1,
         registration_tiers: normalizedTiers.map(({ key, label, team_size, fee_inr, upi_id }) => ({
@@ -459,6 +488,7 @@ export default function EventsManagePage() {
       }
 
       if (bannerFile) saved = await eventsUploadFile<EventRecord>(`/api/v1/admin/events/${saved.id}/banner`, bannerFile, 'admin')
+      if (manitQrFile) saved = await eventsUploadFile<EventRecord>(`/api/v1/admin/events/${saved.id}/manit-upi-qr`, manitQrFile, 'admin')
       for (const t of normalizedTiers) {
         const f = tierQrFiles[t.key]
         if (f) {
@@ -470,6 +500,7 @@ export default function EventsManagePage() {
       setShowForm(false)
       setEditingId(null)
       setBannerFile(null)
+      setManitQrFile(null)
       setTierQrFiles({})
       await loadEvents()
     } catch (err) {
@@ -760,8 +791,74 @@ export default function EventsManagePage() {
                 })}              </div>
             </div>
 
+            <div style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 10, border: '1px solid var(--ea-line)', background: 'rgba(255,255,255,0.02)' }}>
+              <label className="vc-ea-check">
+                <input
+                  type="checkbox"
+                  checked={form.free_for_manit}
+                  onChange={(e) => setForm({ ...form, free_for_manit: e.target.checked })}
+                />
+                <strong>Enable MANIT Student Portal (<code>@stu.manit.ac.in</code> verification)</strong>
+              </label>
+              <div className="vc-ea-small vc-ea-muted">
+                MANIT students always register individually with no team option and no discount coupons. Pricing is kept hidden until after OTP verification.
+              </div>
+              {form.free_for_manit && (
+                <div className="vc-ea-form-grid">
+                  <div className="vc-ea-field">
+                    <label>MANIT Pricing</label>
+                    <select
+                      value={form.manit_is_paid ? 'paid' : 'free'}
+                      onChange={(e) => setForm({ ...form, manit_is_paid: e.target.value === 'paid' })}
+                    >
+                      <option value="free">Free (₹0)</option>
+                      <option value="paid">Paid (Constant Single Fee)</option>
+                    </select>
+                  </div>
+                  {form.manit_is_paid && (
+                    <>
+                      <div className="vc-ea-field">
+                        <label>MANIT Fee (₹, flat single participant)</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={form.manit_fee_inr}
+                          onChange={(e) => setForm({ ...form, manit_fee_inr: Number(e.target.value) })}
+                        />
+                      </div>
+                      <div className="vc-ea-field">
+                        <label>MANIT UPI ID</label>
+                        <input
+                          placeholder={form.upi_id || 'manit-club@upi'}
+                          value={form.manit_upi_id}
+                          onChange={(e) => setForm({ ...form, manit_upi_id: e.target.value })}
+                        />
+                      </div>
+                      <div className="vc-ea-field">
+                        <label>
+                          MANIT UPI QR for ₹{form.manit_fee_inr}{' '}
+                          <span className={`vc-ea-pill ${(manitQrFile || form.manit_upi_qr_url) ? 'is-green' : 'is-red'}`} style={{ marginLeft: 4 }}>
+                            {(manitQrFile || form.manit_upi_qr_url) ? 'QR Ready' : 'Required'}
+                          </span>
+                        </label>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={(e) => setManitQrFile(e.target.files?.[0] ?? null)}
+                        />
+                        {(manitQrFile || form.manit_upi_qr_url) && (
+                          <span className="vc-ea-small vc-ea-muted">
+                            {manitQrFile ? `New: ${manitQrFile.name}` : <a href={eventsApiUrl(form.manit_upi_qr_url)} target="_blank" rel="noreferrer" style={{ color: 'var(--ea-accent)' }}>View uploaded MANIT QR</a>}
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="vc-ea-row" style={{ gap: 18 }}>
-              <label className="vc-ea-check"><input type="checkbox" checked={form.free_for_manit} onChange={(e) => setForm({ ...form, free_for_manit: e.target.checked })} /> Free for MANIT students (<code>@stu.manit.ac.in</code> verification)</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /> Active Event</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} /> Published on site</label>
               <label className="vc-ea-check"><input type="checkbox" checked={form.registrations_enabled} onChange={(e) => setForm({ ...form, registrations_enabled: e.target.checked })} /> Registrations Enabled</label>

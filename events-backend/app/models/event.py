@@ -33,6 +33,7 @@ class Event(Base):
         CheckConstraint("max_capacity >= 0", name="ck_events_capacity_nonneg"),
         CheckConstraint("manit_capacity >= 0", name="ck_events_manit_capacity_nonneg"),
         CheckConstraint("outside_capacity >= 0", name="ck_events_outside_capacity_nonneg"),
+        CheckConstraint("manit_fee_inr >= 0", name="ck_events_manit_fee_nonneg"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
@@ -55,6 +56,10 @@ class Event(Base):
     team_registration_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     team_fee_inr: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     free_for_manit: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    manit_is_paid: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    manit_fee_inr: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    manit_upi_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    manit_upi_qr_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
     registration_mode: Mapped[str] = mapped_column(String(20), default="individual", nullable=False)
     max_team_size: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
 

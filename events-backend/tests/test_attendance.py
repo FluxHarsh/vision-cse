@@ -9,6 +9,7 @@ from app.core.security import _failed_attempts, hash_password
 from app.main import app
 from app.models.auth import StaffUser, User
 from app.models.registration import Registration
+from app.services.event_lifecycle import today_ist
 
 
 @pytest.fixture()
@@ -48,8 +49,8 @@ def test_end_to_end_qr_attendance_and_duplicate_block(client):
 
     # Admin creates free event so user account is confirmed immediately
     tc.post("/api/v1/admin/auth/login", json={"email": "admin1@visioncse.in", "password": "AdminOne@2026"})
-    ev1 = tc.post("/api/v1/admin/events", json={"title": "Workshop A", "is_paid": False, "is_active": True, "status": "open"}).json()
-    ev2 = tc.post("/api/v1/admin/events", json={"title": "Workshop B", "is_paid": False, "is_active": False, "status": "upcoming"}).json()
+    ev1 = tc.post("/api/v1/admin/events", json={"title": "Workshop A", "event_date": today_ist().isoformat(), "is_paid": False, "is_active": True, "status": "open"}).json()
+    ev2 = tc.post("/api/v1/admin/events", json={"title": "Workshop B", "event_date": today_ist().isoformat(), "is_paid": False, "is_active": False, "status": "upcoming"}).json()
     tc.post("/api/v1/admin/auth/logout")
 
     # Public free registration

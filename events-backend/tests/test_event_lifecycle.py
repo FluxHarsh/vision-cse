@@ -96,11 +96,11 @@ def test_date_gates_for_registration_attendance_feedback_and_autocomplete(client
 
     att_block = tc.post("/api/v1/staff/attendance/scan", json={"qr_token": qr, "event_id": ev_upcoming["id"]})
     assert att_block.status_code == 400
-    assert "Cannot mark attendance before the event starts" in att_block.json()["detail"]
+    assert "Attendance opens on" in att_block.json()["detail"]
 
     att_manual_block = tc.post("/api/v1/staff/attendance/manual", json={"registration_id": reg_id})
     assert att_manual_block.status_code == 400
-    assert "Cannot mark attendance before the event starts" in att_manual_block.json()["detail"]
+    assert "Attendance opens on" in att_manual_block.json()["detail"]
 
     # 3. Past event auto-completes into `past` list and blocks new registrations
     ev_past = tc.post("/api/v1/admin/events", json={

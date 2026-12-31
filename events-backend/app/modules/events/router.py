@@ -137,6 +137,10 @@ def _to_event_out(e: Event, *, public: bool = False) -> EventOut:
         team_registration_enabled=bool(getattr(e, "team_registration_enabled", False)),
         team_fee_inr=int(getattr(e, "team_fee_inr", 0) or 0),
         free_for_manit=bool(getattr(e, "free_for_manit", True)),
+        manit_is_paid=False if public else bool(getattr(e, "manit_is_paid", False)),
+        manit_fee_inr=0 if public else int(getattr(e, "manit_fee_inr", 0) or 0),
+        manit_upi_id="" if public else str(getattr(e, "manit_upi_id", "") or ""),
+        manit_upi_qr_url=None if public else _media_url(getattr(e, "manit_upi_qr_filename", None)),
         manit_register_path=f"/events/{e.id}/register/manit",
         registration_mode=e.registration_mode,
         max_team_size=e.max_team_size,
@@ -179,6 +183,10 @@ def _to_public_card(e: Event) -> PublicEventCardOut:
         team_registration_enabled=bool(getattr(e, "team_registration_enabled", False)),
         team_fee_inr=int(getattr(e, "team_fee_inr", 0) or 0),
         free_for_manit=bool(getattr(e, "free_for_manit", True)),
+        manit_is_paid=False,
+        manit_fee_inr=0,
+        manit_upi_id="",
+        manit_upi_qr_url=None,
         manit_register_path=f"/events/{e.id}/register/manit",
         registration_mode=e.registration_mode,
         max_team_size=e.max_team_size,
@@ -322,6 +330,9 @@ def admin_create_event(
         team_registration_enabled=body.team_registration_enabled,
         team_fee_inr=body.team_fee_inr if (body.is_paid and body.team_registration_enabled) else 0,
         free_for_manit=body.free_for_manit,
+        manit_is_paid=body.manit_is_paid,
+        manit_fee_inr=body.manit_fee_inr if body.manit_is_paid else 0,
+        manit_upi_id=body.manit_upi_id.strip(),
         registration_mode=body.registration_mode,
         max_team_size=max(2, body.max_team_size) if body.team_registration_enabled else (body.max_team_size if body.registration_mode == "team" else 1),
         registration_tiers=normalized_tiers,
@@ -379,6 +390,8 @@ def admin_update_event(
         )
         _sync_legacy_fields_from_tiers(event)
 
+    if not event.manit_is_paid:
+        event.manit_fee_inr = 0
     if not event.is_paid:
         event.fee_inr = 0
         event.team_fee_inr = 0
@@ -472,6 +485,25 @@ def admin_upload_upi_qr(
     new_name = _save_image_upload(file, "upiqr")
     old_name = event.upi_qr_filename
     event.upi_qr_filename = new_name
+    db.commit()
+    db.refresh(event)
+    _delete_file_quietly(old_name)
+    return _to_event_out(event)
+
+
+@admin_events_router.post("/{event_id}/manit-upi-qr", response_model=EventOut)
+def admin_upload_manit_upi_qr(
+    event_id: str,
+    file: UploadFile = File(...),
+    _admin: AuthenticatedPrincipal = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    event = db.scalar(select(Event).where(Event.id == event_id))
+    if not event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
+    new_name = _save_image_upload(file, "manitqr")
+    old_name = event.manit_upi_qr_filename
+    event.manit_upi_qr_filename = new_name
     db.commit()
     db.refresh(event)
     _delete_file_quietly(old_name)

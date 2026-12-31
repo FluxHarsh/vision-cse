@@ -189,6 +189,10 @@ class ManitVerificationConfirmedResponse(BaseModel):
     email: str
     scholar_number: str
     expires_in_seconds: int
+    manit_is_paid: bool = False
+    manit_fee_inr: int = 0
+    manit_upi_id: str = ""
+    manit_upi_qr_url: str | None = None
 
 
 class ManitRegisterRequest(BaseModel):

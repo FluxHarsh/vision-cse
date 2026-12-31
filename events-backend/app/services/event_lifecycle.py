@@ -170,6 +170,43 @@ def get_registration_gate(event, now: datetime | None = None) -> tuple[bool, str
     return True, ""
 
 
+def get_event_days(event) -> list[date]:
+    """Expand `event.event_date` into ordered IST calendar dates (capped at 31 days)."""
+    start_d, end_d = parse_event_date_range(getattr(event, "event_date", ""))
+    if start_d is None or end_d is None:
+        return []
+    span = min((end_d - start_d).days + 1, 31)
+    return [start_d + timedelta(days=i) for i in range(max(1, span))]
+
+
+def get_attendance_gate(event, today: date | None = None) -> tuple[bool, str, str]:
+    """Return `(gate_open, gate_state, gate_message)` for event-day QR attendance.
+
+    States:
+      - 'open': today is strictly one of the event's scheduled IST dates.
+      - 'not_started': today is before Day 1.
+      - 'ended': event is archived or today is after Day N (past records remain read-only).
+      - 'no_date': event has no parseable date range configured.
+    """
+    ref_today = today or today_ist()
+    if bool(getattr(event, "is_archived", False)) or getattr(event, "status", "") == "archived":
+        return False, "ended", "This event is archived — viewing past attendance records (read-only)."
+
+    days = get_event_days(event)
+    if not days:
+        return False, "no_date", "No valid event date range configured. Set event dates in Manage Events to enable attendance."
+
+    first_day, last_day = days[0], days[-1]
+    if ref_today < first_day:
+        return False, "not_started", f"Attendance opens on {first_day.strftime('%d %b %Y')}."
+    if ref_today > last_day:
+        return False, "ended", f"Event ended on {last_day.strftime('%d %b %Y')} — viewing past attendance records (read-only)."
+
+    day_num = days.index(ref_today) + 1
+    total_days = len(days)
+    return True, "open", f"Day {day_num} of {total_days} is live ({ref_today.strftime('%d %b %Y')})."
+
+
 def is_feedback_open(event, today: date | None = None) -> bool:
     if bool(getattr(event, "feedback_enabled", False)):
         return True

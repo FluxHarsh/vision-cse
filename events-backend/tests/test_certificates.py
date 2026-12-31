@@ -13,6 +13,7 @@ from app.main import app
 from app.models.auth import StaffUser, User
 from app.models.registration import Registration
 from app.modules.certificates import router as cert_router
+from app.services.event_lifecycle import today_ist
 
 
 @pytest.fixture()
@@ -71,7 +72,7 @@ def test_admin_only_certificates_png_pdf_and_attendance_eligibility(client):
 
     # Admin creates free event
     tc.post("/api/v1/admin/auth/login", json={"email": "admin1@visioncse.in", "password": "AdminOne@2026"})
-    ev = tc.post("/api/v1/admin/events", json={"title": "Canva Cert Event", "is_paid": False, "is_active": True, "status": "open"}).json()
+    ev = tc.post("/api/v1/admin/events", json={"title": "Canva Cert Event", "event_date": today_ist().isoformat(), "is_paid": False, "is_active": True, "status": "open"}).json()
     ev_id = ev["id"]
 
     # Register 2 participants; mark ONLY Ananya present
