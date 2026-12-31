@@ -1,16 +1,66 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import Lenis from 'lenis'
 import { ClipboardList, Clock, LogOut, Moon, Shield, Sun, Trophy, User } from 'lucide-react'
 import { useArenaAuth } from '../context/ArenaAuthContext'
 import { useArenaTheme } from '../context/ArenaThemeContext'
 import { arenaApi } from '../lib/api'
 import { InteractiveGrid } from './InteractiveGrid'
 
-export function ArenaShell({ children }: { children: ReactNode }) {
+export function ArenaShell({ children, hideBackground = false }: { children: ReactNode; hideBackground?: boolean }) {
   const { user, logout } = useArenaAuth()
   const { theme, toggleTheme } = useArenaTheme()
   const { pathname } = useLocation()
   const [clock, setClock] = useState<string>('')
+  const progressRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  // Silky-smooth inertial scroll (Lenis) with zero-rerender scroll progress & parallax var
+  useEffect(() => {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    const updateScrollVars = (scrollY: number) => {
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+      const ratio = Math.min(1, Math.max(0, scrollY / maxScroll))
+      if (progressRef.current) {
+        progressRef.current.style.transform = `scaleX(${ratio})`
+      }
+      if (rootRef.current) {
+        rootRef.current.style.setProperty('--a-scroll-y', `${Math.min(scrollY, 900)}px`)
+      }
+    }
+
+    if (reducedMotion) {
+      const onScroll = () => updateScrollVars(window.scrollY)
+      window.addEventListener('scroll', onScroll, { passive: true })
+      onScroll()
+      return () => window.removeEventListener('scroll', onScroll)
+    }
+
+    const lenis = new Lenis({
+      lerp: 0.085,
+      smoothWheel: true,
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.5,
+    })
+
+    lenis.on('scroll', ({ scroll }: { scroll: number }) => {
+      updateScrollVars(scroll)
+    })
+
+    let rafId = 0
+    const raf = (time: number) => {
+      lenis.raf(time)
+      rafId = window.requestAnimationFrame(raf)
+    }
+    rafId = window.requestAnimationFrame(raf)
+    updateScrollVars(window.scrollY)
+
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      lenis.destroy()
+    }
+  }, [pathname])
 
   useEffect(() => {
     let offsetMs = 0
@@ -81,9 +131,10 @@ export function ArenaShell({ children }: { children: ReactNode }) {
     : ''
 
   return (
-    <div className="arena-root a-canvas" style={{ display: 'flex', flexDirection: 'column', position: 'relative' }}>
-      <InteractiveGrid />
+    <div ref={rootRef} className="arena-root a-canvas" style={{ display: 'flex', flexDirection: 'column', position: 'relative' }}>
+      {!hideBackground && <InteractiveGrid />}
       <header className="a-topbar">
+        <div ref={progressRef} className="a-scroll-progress" aria-hidden="true" />
         <div className="a-topbar-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
             <a href="https://visioncse.in" className="a-topbar-brand">
@@ -186,10 +237,10 @@ export function ArenaShell({ children }: { children: ReactNode }) {
         <div className="a-footer-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span className="arena-display" style={{ fontWeight: 600, color: 'var(--a-muted)' }}>
-              VISION CSE
+              VISION ARENA
             </span>
             <span>·</span>
-            <span>MANIT Bhopal</span>
+            <span>Designed & developed by Harsh Jagtap</span>
           </div>
           <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-dim)' }}>
             C++17 · JAVA · PYTHON 3 · NODE.JS
