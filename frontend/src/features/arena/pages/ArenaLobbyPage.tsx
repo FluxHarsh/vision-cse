@@ -1,80 +1,30 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   BarChart3,
   Calendar,
-  CheckCircle2,
   ClipboardList,
   Code2,
   History,
   Lock,
-  Play,
-  RotateCw,
   Search,
   Terminal,
   Trophy,
 } from 'lucide-react'
+import { ArenaHeroConsole } from '../components/ArenaHeroConsole'
 import { ArenaShell } from '../components/ArenaShell'
+import { Cubes } from '../components/Cubes'
+import { FadeContent } from '../components/FadeContent'
+import { FoldText } from '../components/FoldText'
+import { SplashCursor } from '../components/SplashCursor'
 import { useArenaAuth } from '../context/ArenaAuthContext'
+import { useArenaTheme } from '../context/ArenaThemeContext'
 import { arenaApi } from '../lib/api'
 import { formatDateTime } from '../lib/format'
 import type { StudentContest } from '../lib/types'
 
 type FilterTab = 'all' | 'running' | 'upcoming' | 'ended'
-type PreviewLang = 'CPP' | 'PYTHON' | 'JS'
-
-const PREVIEW_SNIPPETS: Record<PreviewLang, { file: string; badge: string; lines: string[]; times: [string, string, string] }> = {
-  CPP: {
-    file: 'A_two_sum.cpp',
-    badge: 'C++17',
-    lines: [
-      'vector<int> twoSum(vector<int>& nums, int target) {',
-      '    unordered_map<int, int> seen;',
-      '    for (int i = 0; i < nums.size(); ++i) {',
-      '        int need = target - nums[i];',
-      '        if (seen.count(need))',
-      '            return {seen[need], i};',
-      '        seen[nums[i]] = i;',
-      '    }',
-      '    return {};',
-      '}',
-    ],
-    times: ['11 ms', '16 ms', '19 ms'],
-  },
-  PYTHON: {
-    file: 'A_two_sum.py',
-    badge: 'PY 3.11',
-    lines: [
-      'def two_sum(nums: list[int], target: int) -> list[int]:',
-      '    seen: dict[int, int] = {}',
-      '    for i, x in enumerate(nums):',
-      '        need = target - x',
-      '        if need in seen:',
-      '            return [seen[need], i]',
-      '        seen[x] = i',
-      '    return []',
-    ],
-    times: ['24 ms', '31 ms', '38 ms'],
-  },
-  JS: {
-    file: 'A_two_sum.js',
-    badge: 'NODE 22',
-    lines: [
-      'function twoSum(nums, target) {',
-      '  const seen = new Map();',
-      '  for (let i = 0; i < nums.length; i++) {',
-      '    const need = target - nums[i];',
-      '    if (seen.has(need))',
-      '      return [seen.get(need), i];',
-      '    seen.set(nums[i], i);',
-      '  }',
-      '  return [];',
-      '}',
-    ],
-    times: ['18 ms', '22 ms', '29 ms'],
-  },
-}
 
 function KeycapCountdown({ seconds, live }: { seconds: number; live: boolean }) {
   const s = Math.max(0, Math.floor(seconds))
@@ -116,116 +66,47 @@ function KeycapCountdown({ seconds, live }: { seconds: number; live: boolean }) 
   )
 }
 
-function JudgePreviewCard() {
-  const [lang, setLang] = useState<PreviewLang>('CPP')
-  const [stage, setStage] = useState<number>(3) // 0=idle, 1=tc1, 2=tc2, 3=done
-  const [running, setRunning] = useState(false)
+function CountUpStat({ target, suffix = '', className = '' }: { target: number; suffix?: string; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [val, setVal] = useState(target)
 
-  const snippet = PREVIEW_SNIPPETS[lang]
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || target === 0) return
 
-  const runSimulation = () => {
-    if (running) return
-    setRunning(true)
-    setStage(0)
-    window.setTimeout(() => setStage(1), 240)
-    window.setTimeout(() => setStage(2), 560)
-    window.setTimeout(() => {
-      setStage(3)
-      setRunning(false)
-    }, 900)
-  }
+    let started = false
+    let raf = 0
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!started && entries.some((e) => e.isIntersecting)) {
+          started = true
+          observer.disconnect()
+          const duration = 900
+          const start = performance.now()
+          const step = (now: number) => {
+            const t = Math.min(1, (now - start) / duration)
+            const eased = 1 - Math.pow(1 - t, 3)
+            setVal(Math.round(eased * target))
+            if (t < 1) raf = window.requestAnimationFrame(step)
+          }
+          raf = window.requestAnimationFrame(step)
+        }
+      },
+      { threshold: 0.35 },
+    )
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      window.cancelAnimationFrame(raf)
+    }
+  }, [target])
 
   return (
-    <div className="a-preview-window a-spotlight a-corner-ticks a-hero-float a-enter a-enter-delay-1">
-      <i className="a-tick a-tick-tl" />
-      <i className="a-tick a-tick-tr" />
-      <i className="a-tick a-tick-bl" />
-      <i className="a-tick a-tick-br" />
-      <div className="a-preview-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="a-preview-dots">
-            <i />
-            <i />
-            <i className="is-green" />
-          </span>
-          <span>{snippet.file}</span>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          {(['CPP', 'PYTHON', 'JS'] as PreviewLang[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={`a-lang-pill ${lang === k ? 'is-active' : ''}`}
-              onClick={() => {
-                setLang(k)
-                runSimulation()
-              }}
-            >
-              {k === 'CPP' ? 'C++' : k === 'PYTHON' ? 'PY' : 'JS'}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="a-btn a-btn-sm"
-            style={{ height: 24, padding: '0 8px', fontSize: 10.5, marginLeft: 4 }}
-            onClick={runSimulation}
-            disabled={running}
-            title="Simulate Judge0 execution"
-          >
-            {running ? <RotateCw size={11} className="animate-spin" /> : <Play size={11} />}
-            Run
-          </button>
-        </div>
-      </div>
-
-      <pre className="a-preview-code" style={{ minHeight: 215 }}>
-        {snippet.lines.map((line, idx) => (
-          <div key={`${lang}-${idx}`}>
-            <span className="a-tok-dim" style={{ display: 'inline-block', width: 22, userSelect: 'none' }}>
-              {idx + 1}
-            </span>
-            <span>{line}</span>
-            {idx === snippet.lines.length - 1 && <span className="a-caret" />}
-          </div>
-        ))}
-      </pre>
-
-      <div className="a-preview-verdicts">
-        <div className="a-verdict-row">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: 'var(--a-text-secondary)' }}>
-            <CheckCircle2 size={13} color={stage >= 1 ? 'var(--a-green)' : 'var(--a-dim)'} />
-            Test Case #01 (Sample)
-          </span>
-          <span style={{ color: stage >= 1 ? 'var(--a-green)' : 'var(--a-dim)', fontWeight: 600 }}>
-            {stage >= 1 ? `AC · ${snippet.times[0]}` : 'JUDGING…'}
-          </span>
-        </div>
-        <div className="a-verdict-row">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: 'var(--a-text-secondary)' }}>
-            <CheckCircle2 size={13} color={stage >= 2 ? 'var(--a-green)' : 'var(--a-dim)'} />
-            Test Case #02 (Hidden)
-          </span>
-          <span style={{ color: stage >= 2 ? 'var(--a-green)' : 'var(--a-dim)', fontWeight: 600 }}>
-            {stage >= 2 ? `AC · ${snippet.times[1]}` : stage >= 1 ? 'RUNNING…' : 'QUEUED'}
-          </span>
-        </div>
-        <div
-          className="a-verdict-row"
-          style={{
-            borderColor: stage >= 3 ? 'var(--a-green-border)' : 'var(--a-border)',
-            background: stage >= 3 ? 'var(--a-green-soft)' : 'var(--a-bg)',
-            transition: 'all 220ms ease',
-          }}
-        >
-          <span style={{ color: stage >= 3 ? 'var(--a-green)' : 'var(--a-muted)', fontWeight: 600 }}>
-            {stage >= 3 ? 'FINAL VERDICT · ACCEPTED' : 'EVALUATING IN SANDBOX…'}
-          </span>
-          <span style={{ color: 'var(--a-text)', fontWeight: 600 }}>
-            {stage >= 3 ? '100 / 100' : '-- / 100'}
-          </span>
-        </div>
-      </div>
+    <div ref={ref} className={`a-big-stat-val arena-mono ${className}`}>
+      {val}
+      {suffix}
     </div>
   )
 }
@@ -296,6 +177,8 @@ const TRACKS = [
 
 export default function ArenaLobbyPage() {
   const { user, loading: authLoading } = useArenaAuth()
+  const { theme } = useArenaTheme()
+  const isLanding = !authLoading && !user
   const [tab, setTab] = useState<FilterTab>('all')
   const [query, setQuery] = useState('')
   const [contests, setContests] = useState<StudentContest[]>([])
@@ -328,6 +211,29 @@ export default function ArenaLobbyPage() {
     return () => window.clearInterval(id)
   }, [])
 
+  // IntersectionObserver scroll-reveal for landing page sections
+  useEffect(() => {
+    const elements = document.querySelectorAll<HTMLElement>('.a-reveal')
+    if (elements.length === 0) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      elements.forEach((el) => el.classList.add('is-in'))
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-in')
+            observer.unobserve(entry.target)
+          }
+        }
+      },
+      { threshold: 0.14, rootMargin: '0px 0px -40px 0px' },
+    )
+    elements.forEach((el) => observer.observe(el))
+    return () => observer.disconnect()
+  }, [authLoading, user])
+
   const counts = useMemo(
     () => ({
       all: contests.length,
@@ -359,64 +265,136 @@ export default function ArenaLobbyPage() {
     : 0
 
   return (
-    <ArenaShell>
-      <div className="a-container">
+    <ArenaShell hideBackground={isLanding}>
+      {isLanding && (
+        <>
+          <div className="a-landing-cubes-backdrop" aria-hidden="true">
+            <Cubes
+              gridSize={10}
+              faceColor={theme === 'light' ? '#eceee9' : '#0b0b0c'}
+              edgeColor={theme === 'light' ? 'rgba(12,18,14,0.28)' : '#ffffff'}
+              maxAngle={45}
+              radius={3}
+              rippleColor={theme === 'light' ? '#15803d' : '#ffffff'}
+              gap={0.18}
+              edgeStyle="solid"
+              edgeWidth={1}
+              faceOpacity={1}
+              shading={0.6}
+              perspective={0}
+              speed={1}
+              bounce={0.4}
+              brush={1}
+              rippleSpeed={1}
+              autoAnimate
+              rippleOnClick
+              intro
+            />
+          </div>
+          <SplashCursor
+            colors={theme === 'light' ? ['#15803d', '#16a34a', '#0c120e'] : ['#34d373', '#22c55e', '#f0f2f1']}
+            rainbow={false}
+            intensity={0.75}
+            theme={theme}
+            zIndex={2}
+          />
+        </>
+      )}
+      <div className="a-container" style={{ position: 'relative', zIndex: 4 }}>
         {/* ================= SIGNED-OUT LANDING ================= */}
-        {!authLoading && !user && (
+        {isLanding && (
           <>
             <section className="a-landing-hero">
-              <div className="a-enter">
-                <div
-                  className="arena-mono a-badge-breathe"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    fontSize: 11,
-                    letterSpacing: '0.12em',
-                    textTransform: 'uppercase',
-                    color: 'var(--a-green)',
-                    padding: '5px 10px',
-                    borderRadius: 999,
-                    border: '1px solid var(--a-green-border)',
-                    background: 'var(--a-green-soft)',
-                    marginBottom: 22,
-                  }}
-                >
-                  <span className="a-live-dot" />
-                  MANIT Bhopal · Competitive Platform
-                </div>
-
+              <div>
                 <h1
                   className="arena-display"
                   style={{
-                    fontSize: 'clamp(40px, 5.4vw, 60px)',
-                    fontWeight: 700,
-                    lineHeight: 1.03,
-                    letterSpacing: '-0.04em',
-                    margin: '0 0 18px',
+                    fontSize: 'clamp(56px, 7.4vw, 88px)',
+                    fontWeight: 400,
+                    lineHeight: 0.96,
+                    letterSpacing: '-0.025em',
+                    margin: '0 0 22px',
                   }}
                 >
-                  Where MANIT
+                  <FoldText
+                    text="Where MANIT"
+                    foldStyle="paper"
+                    splitBy="char"
+                    hinge="top"
+                    trigger="mount"
+                    foldAngle={92}
+                    duration={0.65}
+                    stagger={0.045}
+                    staggerFrom="start"
+                    ease="power3.out"
+                    hoverRefold
+                    refoldRadius={140}
+                    refoldAngle={45}
+                    perspective={700}
+                    creaseShading={0.55}
+                    fontSize="clamp(56px, 7.4vw, 88px)"
+                    fontWeight={400}
+                  />
                   <br />
-                  competes{' '}
-                  <span style={{ color: 'var(--a-dim)' }}>in code.</span>
+                  <FoldText
+                    text="competes "
+                    foldStyle="paper"
+                    splitBy="char"
+                    hinge="top"
+                    trigger="mount"
+                    foldAngle={92}
+                    duration={0.65}
+                    stagger={0.045}
+                    staggerFrom="start"
+                    ease="power3.out"
+                    hoverRefold
+                    refoldRadius={140}
+                    refoldAngle={45}
+                    perspective={700}
+                    creaseShading={0.55}
+                    fontSize="clamp(56px, 7.4vw, 88px)"
+                    fontWeight={400}
+                  />
+                  <em style={{ color: 'var(--a-green)', fontStyle: 'italic' }}>
+                    <FoldText
+                      text="in code."
+                      foldStyle="paper"
+                      splitBy="char"
+                      hinge="top"
+                      trigger="mount"
+                      foldAngle={92}
+                      duration={0.65}
+                      stagger={0.045}
+                      staggerFrom="start"
+                      ease="power3.out"
+                      hoverRefold
+                      refoldRadius={140}
+                      refoldAngle={45}
+                      perspective={700}
+                      creaseShading={0.55}
+                      fontSize="clamp(56px, 7.4vw, 88px)"
+                      fontWeight={400}
+                      color="var(--a-green)"
+                    />
+                  </em>
                 </h1>
 
                 <p
+                  className="a-hero-in-up"
                   style={{
-                    fontSize: 15.5,
-                    color: 'var(--a-muted)',
-                    lineHeight: 1.65,
+                    fontSize: 15,
+                    fontWeight: 400,
+                    color: 'var(--a-text-secondary)',
+                    lineHeight: '22px',
                     margin: '0 0 30px',
-                    maxWidth: 480,
+                    maxWidth: 460,
                   }}
                 >
                   Timed coding contests, sandboxed multi-language judging, and distraction-free MCQ assessments —
                   engineered by Vision CSE.
                 </p>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                <div className="a-hero-in-up-late" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   <Link to="/arena/login" className="a-btn a-btn-primary a-btn-lg">
                     Continue with Google
                     <ArrowRight size={16} className="a-arrow-nudge" />
@@ -428,7 +406,7 @@ export default function ArenaLobbyPage() {
                 </div>
 
                 <div
-                  className="arena-mono"
+                  className="arena-mono a-hero-in-up-late"
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -452,7 +430,9 @@ export default function ArenaLobbyPage() {
                 </div>
               </div>
 
-              <JudgePreviewCard />
+              <div>
+                <ArenaHeroConsole />
+              </div>
             </section>
 
             <div className="a-ticker a-enter a-enter-delay-1" aria-hidden="true">
@@ -467,27 +447,27 @@ export default function ArenaLobbyPage() {
             </div>
 
             {/* Loud Bold Metric Band */}
-            <section className="a-big-stats">
+            <section className="a-big-stats a-reveal">
               <div className="a-big-stat">
-                <div className="a-big-stat-val is-green">4</div>
+                <CountUpStat target={4} className="is-green" />
                 <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-muted)', marginTop: 8, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   Languages Supported
                 </div>
               </div>
               <div className="a-big-stat">
-                <div className="a-big-stat-val">1000+</div>
+                <CountUpStat target={1000} suffix="+" />
                 <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-muted)', marginTop: 8, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   Concurrent Ready
                 </div>
               </div>
               <div className="a-big-stat">
-                <div className="a-big-stat-val is-green">7</div>
+                <CountUpStat target={7} className="is-green" />
                 <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-muted)', marginTop: 8, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   Secure Mode Controls
                 </div>
               </div>
               <div className="a-big-stat">
-                <div className="a-big-stat-val">0</div>
+                <CountUpStat target={0} />
                 <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-muted)', marginTop: 8, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   Distractions or Clutter
                 </div>
@@ -495,51 +475,53 @@ export default function ArenaLobbyPage() {
             </section>
 
             {/* Loud Editorial USP Showcase */}
-            <section style={{ marginTop: 58 }}>
-              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
-                <div style={{ maxWidth: 660 }}>
-                  <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-green)', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 10 }}>
-                    Built Different · Our USPs
-                  </div>
-                  <h2 className="arena-display" style={{ fontSize: 'clamp(30px, 4.4vw, 46px)', fontWeight: 700, margin: 0, lineHeight: 1.04, letterSpacing: '-0.035em' }}>
-                    Not another boring judge.
-                    <br />
-                    <span style={{ color: 'var(--a-dim)' }}>Built to feel like a real sport.</span>
-                  </h2>
-                </div>
-                <Link to="/arena/login" className="a-btn a-btn-primary">
-                  Start Competing
-                  <ArrowRight size={14} className="a-arrow-nudge" />
-                </Link>
-              </div>
-
-              <div className="a-usp-stack">
-                {USPs.map((usp) => (
-                  <div key={usp.num} className="a-usp-row a-spotlight">
-                    <div className="a-usp-num">{usp.num}</div>
-                    <div>
-                      <div className="a-usp-kicker">{usp.kicker}</div>
-                      <h3 className="a-usp-title">{usp.title}</h3>
+            <section style={{ marginTop: 68 }}>
+              <FadeContent effect="mist" duration={1.8} ease="power2.out" stagger={0.1} threshold={0.1}>
+                <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
+                  <div style={{ maxWidth: 660 }}>
+                    <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-green)', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 10 }}>
+                      Built Different · Our USPs
                     </div>
-                    <div className="a-usp-proof">
-                      <p style={{ fontSize: 13.5, color: 'var(--a-muted)', lineHeight: 1.65, margin: 0 }}>
-                        {usp.desc}
-                      </p>
-                      <div className="a-usp-tags">
-                        {usp.tags.map((tag) => (
-                          <span key={tag} className="a-pill a-pill-zinc" style={{ height: 22, fontSize: 10 }}>
-                            {tag}
-                          </span>
-                        ))}
+                    <h2 className="arena-display" style={{ fontSize: 'clamp(36px, 5vw, 56px)', fontWeight: 400, margin: 0, lineHeight: 1.0, letterSpacing: '-0.02em' }}>
+                      Not another boring judge.
+                      <br />
+                      <em style={{ color: 'var(--a-dim)', fontStyle: 'italic' }}>Built to feel like a real sport.</em>
+                    </h2>
+                  </div>
+                  <Link to="/arena/login" className="a-btn a-btn-primary">
+                    Start Competing
+                    <ArrowRight size={14} className="a-arrow-nudge" />
+                  </Link>
+                </div>
+
+                <div className="a-usp-stack">
+                  {USPs.map((usp) => (
+                    <div key={usp.num} className="a-usp-row a-spotlight">
+                      <div className="a-usp-num">{usp.num}</div>
+                      <div>
+                        <div className="a-usp-kicker">{usp.kicker}</div>
+                        <h3 className="a-usp-title">{usp.title}</h3>
+                      </div>
+                      <div className="a-usp-proof">
+                        <p style={{ fontSize: 14, color: 'var(--a-text-secondary)', lineHeight: '20px', margin: 0 }}>
+                          {usp.desc}
+                        </p>
+                        <div className="a-usp-tags">
+                          {usp.tags.map((tag) => (
+                            <span key={tag} className="a-pill a-pill-zinc" style={{ height: 22, fontSize: 10 }}>
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              </FadeContent>
             </section>
 
             {/* Quick 3-Track Strip */}
-            <section className="a-track-grid a-enter a-enter-delay-2" style={{ marginTop: 48 }}>
+            <section className="a-track-grid a-reveal" style={{ marginTop: 52 }}>
               {TRACKS.map(({ code, icon: Icon, title, desc }) => (
                 <div key={code} className="a-track-card a-spotlight">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -572,7 +554,7 @@ export default function ArenaLobbyPage() {
             </section>
 
             {/* Final CTA Banner */}
-            <section className="a-panel a-spotlight a-lift" style={{ marginTop: 48, padding: '48px 32px', textAlign: 'center' }}>
+            <section className="a-panel a-spotlight a-lift a-reveal" style={{ marginTop: 52, padding: '54px 32px', textAlign: 'center' }}>
               <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-green)', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 10 }}>
                 MANIT Bhopal · Vision CSE
               </div>
