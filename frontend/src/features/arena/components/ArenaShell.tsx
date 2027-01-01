@@ -362,7 +362,7 @@ export function ArenaShell({ children, hideBackground = false }: { children: Rea
               VISION ARENA
             </span>
             <span>·</span>
-            <span>Arena engineering — Harsh Jagtap</span>
+            <span>Designed & developed by Harsh Jagtap</span>
           </div>
           <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-dim)' }}>
             MANIT BHOPAL · @STU.MANIT.AC.IN
