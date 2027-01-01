@@ -288,7 +288,7 @@ export function ArenaShell({ children, hideBackground = false }: { children: Rea
               </span>
             </a>
             <p className="a-footer-desc">
-              Competitive coding contests, sandboxed multi-language judging, and distraction-free MCQ assessments for MANIT Bhopal.
+              Competitive programming and technical assessments for the MANIT Bhopal community.
             </p>
           </div>
 
@@ -362,7 +362,7 @@ export function ArenaShell({ children, hideBackground = false }: { children: Rea
               VISION ARENA
             </span>
             <span>·</span>
-            <span>Designed &amp; developed by Harsh Jagtap</span>
+            <span>Arena engineering — Harsh Jagtap</span>
           </div>
           <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-dim)' }}>
             MANIT BHOPAL · @STU.MANIT.AC.IN

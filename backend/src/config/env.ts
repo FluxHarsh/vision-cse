@@ -54,6 +54,10 @@ const envSchema = z
       .default("stu.manit.ac.in"),
     SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(10),
+    // Use "none" only when frontend (e.g. arena.visioncse.in) and backend (e.g. *.onrender.com)
+    // are on different root domains. Keep "lax" when using a custom domain like api.arena.visioncse.in.
+    COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
+    COOKIE_DOMAIN: z.string().min(1).optional(),
 
     // --- Object storage for test data (Task 5). Any S3-compatible service: Cloudflare R2 in
     // production, MinIO on your laptop. Optional in development (test-case routes answer 503
@@ -82,7 +86,10 @@ const envSchema = z
       })
       .optional(),
 
-    // --- Judge0 (Tasks 8 & 9) ---
+    // --- Code execution provider switch ("judge0" | "onlinecompiler") ---
+    EXECUTION_PROVIDER: z.enum(["judge0", "onlinecompiler"]).default("judge0"),
+
+    // --- Judge0 (Tasks 8 & 9, kept intact for future migration) ---
     JUDGE0_URL: z.url().optional(),
     JUDGE0_AUTH_TOKEN: z.string().min(1).optional(),
     JUDGE0_AUTH_HEADER: z.string().min(1).default("X-Auth-Token"),
@@ -90,6 +97,15 @@ const envSchema = z
     JUDGE0_CALLBACK_BASE_URL: z.url().optional(),
     JUDGE0_WEBHOOK_SECRET: z.string().min(16).optional(),
     JUDGE0_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
+
+    // --- OnlineCompiler.io (https://onlinecompiler.io/docs) ---
+    ONLINECOMPILER_URL: z.url().default("https://api.onlinecompiler.io"),
+    ONLINECOMPILER_API_KEY: z.string().min(1).optional(),
+    ONLINECOMPILER_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(20_000),
+    ONLINECOMPILER_CPP_COMPILER: z.string().min(1).optional(),
+    ONLINECOMPILER_JAVA_COMPILER: z.string().min(1).optional(),
+    ONLINECOMPILER_PYTHON_COMPILER: z.string().min(1).optional(),
+    ONLINECOMPILER_JS_COMPILER: z.string().min(1).optional(),
 
     // --- Submission pipeline & reliability (Tasks 8 & 9) ---
     SUBMISSION_MAX_SOURCE_BYTES: z.coerce.number().int().min(1024).max(512 * 1024).default(64 * 1024),
@@ -122,12 +138,23 @@ const envSchema = z
         "S3_ACCESS_KEY_ID",
         "S3_SECRET_ACCESS_KEY",
         "REDIS_URL",
-        "JUDGE0_URL",
-        "JUDGE0_WEBHOOK_SECRET",
       ] as const) {
         if (!value[name]) {
           ctx.addIssue({ code: "custom", path: [name], message: "is required when NODE_ENV=production" });
         }
+      }
+      if (value.EXECUTION_PROVIDER === "judge0") {
+        for (const name of ["JUDGE0_URL", "JUDGE0_WEBHOOK_SECRET"] as const) {
+          if (!value[name]) {
+            ctx.addIssue({ code: "custom", path: [name], message: "is required when NODE_ENV=production" });
+          }
+        }
+      } else if (!value.ONLINECOMPILER_API_KEY) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ONLINECOMPILER_API_KEY"],
+          message: "is required when EXECUTION_PROVIDER=onlinecompiler in production",
+        });
       }
     }
   })

@@ -110,45 +110,42 @@ function CountUpStat({ target, suffix = '', className = '' }: { target: number; 
 }
 
 const TICKER_ITEMS = [
-  'VISION CSE · MANIT BHOPAL',
-  'WEEKLY CODING CONTESTS',
-  'INSTANT CODE FEEDBACK',
-  'C++ · JAVA · PYTHON · JS',
+  'TIMED ALGORITHMIC CONTESTS',
+  'MULTI-LANGUAGE CODE EXECUTION',
   'REAL-TIME LEADERBOARDS',
-  'FAIR & TIMED ROUNDS',
-  'PRACTICE PAST CONTESTS',
-  'TIMED MCQ QUIZZES',
-  'AUTO-SAVED PROGRESS',
+  'STRUCTURED MCQ ASSESSMENTS',
+  'SERVER-SYNCHRONIZED TIMERS',
+  'ARCHIVED CONTEST REPLAYS',
 ]
 
 const USPs = [
   {
     num: '01',
-    kicker: 'SECURE MODE · ANTI-CHEAT',
-    title: 'Zero cheating. Fair ranks. Zero creepy webcams.',
-    desc: 'Every live official round locks into fullscreen mode, blocks copy/paste/cut inside the editor, and logs tab switches and focus loss with timestamps for coordinator review — never unfair auto-bans.',
-    tags: ['Fullscreen Gate', 'Copy/Paste Blocked', 'Tab Alerts', 'CSV Audit Report'],
+    kicker: '01 / INTEGRITY',
+    title: 'A fair environment for every participant.',
+    desc: 'Official rounds can enforce fullscreen mode, restrict clipboard actions within the editor, and record focus changes for coordinator review. Every event is logged; no automatic disqualification based solely on a tab switch.',
+    tags: ['Fullscreen mode', 'Clipboard restrictions', 'Focus logs', 'Audit reports'],
   },
   {
     num: '02',
-    kicker: 'ISOLATED SANDBOX JUDGING',
-    title: 'Submit in 4 languages. Get verdicts in seconds.',
-    desc: 'Write in C++17, Java, Python 3, or Node.js inside a sleek Monaco editor with custom stdin testing, per-test pass/fail feedback, and rock-solid sandbox isolation.',
-    tags: ['C++17', 'Java', 'Python 3', 'Node.js', 'Custom Input'],
+    kicker: '02 / EXECUTION',
+    title: 'Write. Run. Submit. Get your verdict.',
+    desc: 'Code in your preferred language, test against custom input, and submit solutions for automated evaluation against problem test cases.',
+    tags: ['C++17', 'Java', 'Python 3', 'Node.js', 'Custom input'],
   },
   {
     num: '03',
-    kicker: 'MANIT BHOPAL ONLY',
-    title: 'Your campus. Your peers. No random bots.',
-    desc: 'Student access is strictly locked to verified @stu.manit.ac.in Google accounts, while pre-authorized club admins can manage rounds with their own assigned admin email.',
-    tags: ['@stu.manit.ac.in', 'Server Clock', 'Live Standings', 'Virtual Replay'],
+    kicker: '03 / ACCESS',
+    title: 'Built for the MANIT community.',
+    desc: 'A campus-focused platform with verified student sign-in and dedicated coordinator access. One place for students to compete, learn, and track their progress.',
+    tags: ['MANIT student login', 'Admin access', 'Live standings'],
   },
   {
     num: '04',
-    kicker: 'MCQ + CONTESTS IN ONE PLACE',
-    title: 'From coding sprints to club quizzes.',
-    desc: 'Take timed single- and multiple-choice assessments with shuffled questions, instant auto-save on every click, negative marking transparency, and clean result breakdowns.',
-    tags: ['Auto-Saved', 'Shuffled Per Student', 'Negative Marking', 'Instant Results'],
+    kicker: '04 / ASSESSMENTS',
+    title: 'Beyond competitive programming.',
+    desc: 'Take structured technical assessments with timed questions, shuffled options, automatic answer saving, transparent marking rules, and detailed results.',
+    tags: ['Timed assessments', 'Auto-save', 'Shuffled questions', 'Result breakdowns'],
   },
 ] as const
 
@@ -156,20 +153,20 @@ const TRACKS = [
   {
     code: '01',
     icon: Code2,
-    title: 'Algorithmic Rounds',
-    desc: 'Weekly timed contests with multi-language judging, custom test runner, and live standings.',
+    title: 'Algorithmic Contests',
+    desc: 'Timed coding rounds with automated judging, problem-wise verdicts, and competitive leaderboards.',
   },
   {
     code: '02',
     icon: ClipboardList,
-    title: 'MCQ Assessments',
-    desc: 'Focused quiz rooms with shuffled options, live autosave, negative marking, and integrity logs.',
+    title: 'Technical Assessments',
+    desc: 'Structured MCQ assessments with timed attempts, automatic saving, and transparent scoring.',
   },
   {
     code: '03',
     icon: History,
-    title: 'Virtual Replays',
-    desc: 'Re-enter archived contests under your own personal timer without affecting official rankings.',
+    title: 'Virtual Contests',
+    desc: 'Revisit archived rounds, solve problems at your own pace, and practice without affecting official rankings.',
   },
 ] as const
 
@@ -350,22 +347,36 @@ export default function ArenaLobbyPage() {
                     fontWeight: 400,
                     color: 'var(--a-text-secondary)',
                     lineHeight: '22px',
-                    margin: '0 0 30px',
+                    margin: '0 0 22px',
                     maxWidth: 460,
                   }}
                 >
-                  Timed coding contests, sandboxed multi-language judging, and distraction-free MCQ assessments —
-                  engineered by Vision CSE.
+                  A dedicated arena for competitive programming, technical assessments, and algorithmic problem-solving.
                 </p>
+
+                <div
+                  className="arena-mono a-hero-in-up"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                    marginBottom: 24,
+                  }}
+                >
+                  <span className="a-pill a-pill-zinc" style={{ height: 24, fontSize: 10.5 }}>MANIT students</span>
+                  <span className="a-pill a-pill-zinc" style={{ height: 24, fontSize: 10.5 }}>Timed contests</span>
+                  <span className="a-pill a-pill-zinc" style={{ height: 24, fontSize: 10.5 }}>Multi-language</span>
+                </div>
 
                 <div className="a-hero-in-up-late" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   <Link to="/arena/login" className="a-btn a-btn-primary a-btn-lg">
-                    Continue with Google
+                    Enter Arena
                     <ArrowRight size={16} className="a-arrow-nudge" />
                   </Link>
                   <Link to="/arena/assessments" className="a-btn a-btn-lg">
                     <ClipboardList size={15} />
-                    Assessments
+                    Explore assessments
                   </Link>
                 </div>
 
@@ -374,7 +385,7 @@ export default function ArenaLobbyPage() {
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 18,
+                    gap: 10,
                     flexWrap: 'wrap',
                     marginTop: 28,
                     paddingTop: 20,
@@ -383,14 +394,8 @@ export default function ArenaLobbyPage() {
                     color: 'var(--a-dim)',
                   }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <Lock size={12} color="var(--a-muted)" />
-                    @stu.manit.ac.in only
-                  </span>
-                  <span>·</span>
-                  <span>UTC Server Clock</span>
-                  <span>·</span>
-                  <span>Sandbox Isolated</span>
+                  <Lock size={12} color="var(--a-muted)" />
+                  <span>Sign in with your MANIT student account · Server-synchronized contest timers</span>
                 </div>
               </div>
 
@@ -444,12 +449,12 @@ export default function ArenaLobbyPage() {
                 <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
                   <div style={{ maxWidth: 660 }}>
                     <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-green)', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 10 }}>
-                      Built Different · Our USPs
+                      The Platform · Engineered for Competition
                     </div>
                     <h2 className="arena-display" style={{ fontSize: 'clamp(36px, 5vw, 56px)', fontWeight: 400, margin: 0, lineHeight: 1.0, letterSpacing: '-0.02em' }}>
-                      Not another boring judge.
+                      More than a code editor.
                       <br />
-                      <em style={{ color: 'var(--a-dim)', fontStyle: 'italic' }}>Built to feel like a real sport.</em>
+                      <em style={{ color: 'var(--a-dim)', fontStyle: 'italic' }}>A competitive environment.</em>
                     </h2>
                   </div>
                   <Link to="/arena/login" className="a-btn a-btn-primary">
@@ -520,22 +525,25 @@ export default function ArenaLobbyPage() {
             {/* Final CTA Banner */}
             <section className="a-panel a-spotlight a-lift a-reveal" style={{ marginTop: 52, padding: '54px 32px', textAlign: 'center' }}>
               <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-green)', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 10 }}>
-                MANIT Bhopal · Vision CSE
+                VISION CSE · MANIT BHOPAL
               </div>
-              <h2 className="arena-display" style={{ fontSize: 'clamp(28px, 4vw, 40px)', fontWeight: 700, margin: '0 0 12px', letterSpacing: '-0.03em' }}>
-                Ready to climb the board?
+              <h2 className="arena-display" style={{ fontSize: 'clamp(34px, 4.8vw, 52px)', fontWeight: 400, margin: '0 0 12px', letterSpacing: '-0.02em' }}>
+                Your next challenge starts here.
               </h2>
-              <p style={{ fontSize: 14.5, color: 'var(--a-muted)', maxWidth: 500, margin: '0 auto 26px', lineHeight: 1.6 }}>
-                Students sign in with <span className="arena-mono" style={{ color: 'var(--a-text)' }}>@stu.manit.ac.in</span>. Coordinators can sign in with their pre-authorized admin email.
+              <p style={{ fontSize: 14.5, color: 'var(--a-text-secondary)', maxWidth: 500, margin: '0 auto 26px', lineHeight: 1.6 }}>
+                Step into the arena. Solve problems, test your skills, and compete with the MANIT community.
               </p>
               <div style={{ display: 'inline-flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
                 <Link to="/arena/login" className="a-btn a-btn-primary a-btn-lg">
-                  Join Arena Now
+                  Enter the Arena
                   <ArrowRight size={16} className="a-arrow-nudge" />
                 </Link>
                 <Link to="/arena/assessments" className="a-btn a-btn-lg">
-                  Explore Quizzes
+                  Explore assessments
                 </Link>
+              </div>
+              <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-dim)', marginTop: 18 }}>
+                Student access · @stu.manit.ac.in
               </div>
             </section>
           </>

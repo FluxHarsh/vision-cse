@@ -10,8 +10,9 @@ const COOKIE_PATH = "/api/v1/arena";
 const baseOptions = {
   httpOnly: true, // JavaScript on the page cannot read it, so XSS cannot steal it
   secure: env.NODE_ENV === "production", // only over HTTPS in production
-  sameSite: "lax" as const, // not sent on cross-site POSTs (first line of CSRF defence)
+  sameSite: env.COOKIE_SAME_SITE, // "lax" for same-site (*.visioncse.in), "none" for cross-site (*.onrender.com)
   path: COOKIE_PATH,
+  ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
 };
 
 export function readSessionToken(req: Request): string | undefined {

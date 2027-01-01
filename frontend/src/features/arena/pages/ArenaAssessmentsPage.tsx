@@ -21,23 +21,23 @@ import type { StudentAssessmentItem } from '../lib/types'
 const HIGHLIGHTS = [
   {
     icon: Save,
-    title: 'Auto-Saved Every Click',
-    desc: 'Every answer you pick is saved instantly to our servers — if your internet drops or you refresh, pick up right where you left off.',
+    title: 'Your progress, automatically saved.',
+    desc: 'Every answer is saved to the server as you select it. Refresh the page or experience a temporary connection interruption without losing your saved responses, as long as the assessment remains active.',
   },
   {
     icon: Shuffle,
-    title: 'Fair, Shuffled Questions',
-    desc: 'Each student gets a unique question and option order that stays consistent across refreshes, keeping every test fair.',
+    title: 'Consistent questions. Fair attempts.',
+    desc: 'Questions and answer options can be shuffled individually for each student. Your assigned order remains consistent throughout the assessment, including after a refresh.',
   },
   {
     icon: ShieldCheck,
-    title: 'Focus & Integrity',
-    desc: 'Assessments run on a strict server timer with automatic submission when time runs out. Stay on the tab for a smooth attempt.',
+    title: 'A timer that means business.',
+    desc: 'Every assessment follows a server-controlled countdown. When time expires, your attempt is automatically submitted, ensuring consistent timing for every participant.',
   },
   {
     icon: Keyboard,
-    title: 'Keyboard Friendly',
-    desc: 'Fly through questions using number keys (1–4) to choose an option and N / P (or arrow keys) to move next and previous.',
+    title: 'Navigate at your pace.',
+    desc: 'Move through assessments efficiently using keyboard shortcuts. Use number keys 1–4 to select options and N / P or arrow keys to navigate between questions.',
   },
 ] as const
 
@@ -107,12 +107,13 @@ export default function ArenaAssessmentsPage() {
               <span className="a-live-dot" />
               Vision CSE · MCQ Assessments
             </div>
-            <h1 className="arena-display" style={{ fontSize: 'clamp(28px, 4vw, 40px)', fontWeight: 700, margin: '0 0 12px', lineHeight: 1.08 }}>
-              Test your fundamentals under a real clock.
+            <h1 className="arena-display" style={{ fontSize: 'clamp(38px, 5.2vw, 58px)', fontWeight: 400, margin: '0 0 12px', lineHeight: 1.02 }}>
+              Knowledge, under the clock.
             </h1>
-            <p style={{ fontSize: 14.5, color: 'var(--a-muted)', margin: 0, lineHeight: 1.65 }}>
-              Short, focused quizzes covering DSA, core CS subjects, and club screening rounds. Questions include
-              both single-choice and multiple-choice formats with transparent marking rules shown before you answer.
+            <p style={{ fontSize: 14.5, color: 'var(--a-text-secondary)', margin: 0, lineHeight: 1.65 }}>
+              Structured technical assessments designed to test your fundamentals, sharpen your understanding, and
+              challenge your problem-solving skills. From DSA and core CS subjects to club screening rounds, put your
+              knowledge to the test.
             </p>
           </div>
         </div>
@@ -162,16 +163,19 @@ export default function ArenaAssessmentsPage() {
               <Lock size={11} />
               MANIT Students Only
             </div>
-            <h2 className="arena-display" style={{ fontSize: 22, fontWeight: 600, margin: 0 }}>
-              Sign in with your @stu.manit.ac.in account to start
+            <h2 className="arena-display" style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 400, margin: 0 }}>
+              Sign in to access your assessments.
             </h2>
-            <p style={{ fontSize: 13.5, color: 'var(--a-muted)', margin: 0, maxWidth: 520, lineHeight: 1.6 }}>
-              Your live assessments, personal countdown timers, and submitted scores will appear here once you sign in.
+            <p style={{ fontSize: 14, color: 'var(--a-text-secondary)', margin: 0, maxWidth: 520, lineHeight: 1.6 }}>
+              Sign in with your MANIT student account to view available assessments, track your attempts, and review your results.
             </p>
             <Link to="/arena/login" className="a-btn a-btn-primary a-btn-lg" style={{ marginTop: 4 }}>
               Continue with Google
               <ArrowRight size={15} className="a-arrow-nudge" />
             </Link>
+            <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-dim)', marginTop: 2 }}>
+              VERIFIED ACCESS · @STU.MANIT.AC.IN
+            </div>
           </div>
         )}
 
@@ -290,8 +294,13 @@ export default function ArenaAssessmentsPage() {
 
         {/* How Assessments Work — 2x2 clean grid */}
         <section className="a-enter a-enter-delay-3">
-          <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-dim)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 12 }}>
-            How Assessments Work
+          <div style={{ marginBottom: 18 }}>
+            <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-green)', textTransform: 'uppercase', letterSpacing: '0.14em', marginBottom: 8 }}>
+              The Assessment Experience
+            </div>
+            <h2 className="arena-display" style={{ fontSize: 'clamp(28px, 3.8vw, 40px)', fontWeight: 400, margin: 0, lineHeight: 1.08 }}>
+              Designed for focused evaluation.
+            </h2>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
             {HIGHLIGHTS.map(({ icon: Icon, title, desc }) => (
@@ -310,16 +319,39 @@ export default function ArenaAssessmentsPage() {
                 >
                   <Icon size={15} strokeWidth={1.7} />
                 </span>
-                <div className="arena-display" style={{ fontSize: 15.5, fontWeight: 600, marginTop: 2 }}>
+                <div className="arena-display" style={{ fontSize: 19, fontWeight: 400, marginTop: 2 }}>
                   {title}
                 </div>
-                <p style={{ fontSize: 12.5, color: 'var(--a-muted)', lineHeight: 1.6, margin: 0 }}>
+                <p style={{ fontSize: 13.5, color: 'var(--a-text-secondary)', lineHeight: 1.6, margin: 0 }}>
                   {desc}
                 </p>
               </div>
             ))}
           </div>
         </section>
+
+        {!user && (
+          <section className="a-panel a-spotlight a-lift" style={{ marginTop: 44, padding: '46px 28px', textAlign: 'center' }}>
+            <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-green)', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 10 }}>
+              VISION CSE · MANIT BHOPAL
+            </div>
+            <h2 className="arena-display" style={{ fontSize: 'clamp(30px, 4.2vw, 44px)', fontWeight: 400, margin: '0 0 12px' }}>
+              Put your fundamentals to the test.
+            </h2>
+            <p style={{ fontSize: 14.5, color: 'var(--a-text-secondary)', maxWidth: 480, margin: '0 auto 24px', lineHeight: 1.6 }}>
+              Your next assessment is an opportunity to measure what you know and discover what to improve.
+            </p>
+            <div style={{ display: 'inline-flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <Link to="/arena/assessments" className="a-btn a-btn-lg">
+                Explore Assessments
+              </Link>
+              <Link to="/arena/login" className="a-btn a-btn-primary a-btn-lg">
+                Sign in
+                <ArrowRight size={15} className="a-arrow-nudge" />
+              </Link>
+            </div>
+          </section>
+        )}
       </div>
     </ArenaShell>
   )
