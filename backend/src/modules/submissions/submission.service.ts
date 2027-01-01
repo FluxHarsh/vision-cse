@@ -22,6 +22,7 @@ import {
   Judge0HttpError,
   type Judge0SubmissionPayload,
 } from "./judge0.client.js";
+import { runOnlineCompiler } from "./onlinecompiler.client.js";
 import {
   aggregateTestResults,
   isJudge0Finished,
@@ -209,6 +210,63 @@ export async function dispatchSubmission(submissionId: string): Promise<void> {
           submission.sourceCode,
         )
       : submission.sourceCode;
+
+  // Branch cleanly to OnlineCompiler.io when EXECUTION_PROVIDER=onlinecompiler.
+  // Existing Judge0 dispatch code below stays completely intact for future migration.
+  if (env.EXECUTION_PROVIDER === "onlinecompiler") {
+    for (const tr of pendingTests) {
+      const stdin = await loadTestBytes(tr.testCase.inputKey);
+      const expectedOutput = await loadTestBytes(tr.testCase.outputKey);
+      const result = await runOnlineCompiler({
+        sourceCode: codeToRun,
+        language: submission.language,
+        stdin,
+        cpuTimeLimitSec,
+        memoryLimitKb,
+      });
+
+      const actualStdout =
+        submission.problem.problemType === "FUNCTION"
+          ? extractMarkedResult(result.stdout)
+          : result.stdout;
+
+      const verdict = mapJudge0ResultToVerdict({
+        statusId: result.statusId,
+        stdout: actualStdout,
+        expectedOutput,
+        memoryKb: result.memoryKb,
+        memoryLimitKb,
+      });
+
+      if (verdict === "INFRA_ERROR") {
+        await markSubmissionInfraFailure(
+          submission.id,
+          result.message ?? `OnlineCompiler returned internal error status ${result.statusId}`,
+        );
+        return;
+      }
+
+      const timeMs = result.timeSeconds !== null ? Math.round(result.timeSeconds * 1000) : null;
+      const memoryKb = result.memoryKb !== null ? Math.round(result.memoryKb) : null;
+
+      await prisma.submissionTestResult.updateMany({
+        where: { id: tr.id, finishedAt: null },
+        data: {
+          verdict,
+          timeMs,
+          memoryKb,
+          stderr: tr.kind === "SAMPLE" ? (result.stderr?.slice(0, 4000) ?? null) : null,
+          compileOutput: result.compileOutput?.slice(0, 8000) ?? null,
+          judge0StatusId: result.statusId,
+          finishedAt: new Date(),
+        },
+      });
+    }
+
+    incCounter("arena_submissions_dispatched_total");
+    await finalizeSubmissionIfReady(submission.id);
+    return;
+  }
 
   const batchSize = env.JUDGE0_BATCH_SIZE;
   for (let i = 0; i < pendingTests.length; i += batchSize) {
