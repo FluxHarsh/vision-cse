@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import Lenis from 'lenis'
-import { ClipboardList, Clock, LogOut, Moon, Shield, Sun, Trophy, User } from 'lucide-react'
+import { ClipboardList, Clock, LogOut, Menu, Moon, Shield, Sun, Trophy, User, X } from 'lucide-react'
 import { useArenaAuth } from '../context/ArenaAuthContext'
 import { useArenaTheme } from '../context/ArenaThemeContext'
 import { arenaApi } from '../lib/api'
 import { InteractiveGrid } from './InteractiveGrid'
+import { ParticleText } from './ParticleText'
 
 export function ArenaShell({ children, hideBackground = false }: { children: ReactNode; hideBackground?: boolean }) {
   const { user, logout } = useArenaAuth()
   const { theme, toggleTheme } = useArenaTheme()
   const { pathname } = useLocation()
   const [clock, setClock] = useState<string>('')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const progressRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -199,7 +201,7 @@ export function ArenaShell({ children, hideBackground = false }: { children: Rea
                 >
                   <span className="a-avatar">{initials || 'U'}</span>
                   <span
-                    className="arena-mono"
+                    className="arena-mono a-user-chip-name"
                     style={{
                       fontSize: 11.5,
                       color: 'var(--a-text-secondary)',
@@ -223,27 +225,147 @@ export function ArenaShell({ children, hideBackground = false }: { children: Rea
                 </button>
               </div>
             ) : (
-              <Link to="/arena/login" className="a-btn a-btn-primary a-btn-sm">
+              <Link to="/arena/login" className="a-btn a-btn-primary a-btn-sm a-topbar-signin">
                 Sign in
               </Link>
             )}
+
+            <button
+              type="button"
+              className="a-btn a-btn-sm a-mobile-menu-btn"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X size={16} strokeWidth={1.8} /> : <Menu size={16} strokeWidth={1.8} />}
+            </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <nav className="a-mobile-drawer" aria-label="Mobile Arena navigation">
+            <Link to="/arena" className={`a-mobile-nav-link ${isContests ? 'is-active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
+              <Trophy size={15} strokeWidth={1.8} />
+              Contests
+            </Link>
+            <Link to="/arena/assessments" className={`a-mobile-nav-link ${isAssessments ? 'is-active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
+              <ClipboardList size={15} strokeWidth={1.8} />
+              Assessments
+            </Link>
+            {user && (
+              <Link to="/arena/profile" className={`a-mobile-nav-link ${pathname.startsWith('/arena/profile') ? 'is-active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
+                <User size={15} strokeWidth={1.8} />
+                Profile
+              </Link>
+            )}
+            {user?.role === 'ADMIN' && (
+              <Link to="/arena/admin" className={`a-mobile-nav-link ${isAdmin ? 'is-active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
+                <Shield size={15} strokeWidth={1.8} />
+                Admin
+              </Link>
+            )}
+            {!user && (
+              <Link to="/arena/login" className="a-btn a-btn-primary" style={{ marginTop: 6, justifyContent: 'center' }} onClick={() => setMobileMenuOpen(false)}>
+                Sign in with Google
+              </Link>
+            )}
+          </nav>
+        )}
       </header>
 
       <main style={{ flex: 1, position: 'relative', zIndex: 1 }}>{children}</main>
 
       <footer className="a-footer" style={{ position: 'relative', zIndex: 1 }}>
+        <div className="a-footer-top">
+          <div className="a-footer-brand">
+            <a href="https://visioncse.in" className="a-topbar-brand">
+              <span className="a-brand-mark">
+                <img src="/graphics/vision-mark.svg" alt="" width={16} height={16} />
+              </span>
+              <span>
+                VISION <span className="a-slash">/</span>{' '}
+                <span className="a-arena-tag">ARENA</span>
+              </span>
+            </a>
+            <p className="a-footer-desc">
+              Competitive coding contests, sandboxed multi-language judging, and distraction-free MCQ assessments for MANIT Bhopal.
+            </p>
+          </div>
+
+          <div className="a-footer-cols">
+            <div className="a-footer-col">
+              <div className="a-footer-heading">Platform</div>
+              <Link to="/arena" className="a-footer-link">Contests</Link>
+              <Link to="/arena/assessments" className="a-footer-link">Assessments</Link>
+              {user ? (
+                <Link to="/arena/profile" className="a-footer-link">Profile</Link>
+              ) : (
+                <Link to="/arena/login" className="a-footer-link">Sign in</Link>
+              )}
+              {user?.role === 'ADMIN' && (
+                <Link to="/arena/admin" className="a-footer-link">Admin</Link>
+              )}
+            </div>
+
+            <div className="a-footer-col">
+              <div className="a-footer-heading">Vision CSE</div>
+              <a href="https://visioncse.in" className="a-footer-link" target="_blank" rel="noreferrer">
+                Main Website
+              </a>
+              <a href="https://visioncse.in/events" className="a-footer-link" target="_blank" rel="noreferrer">
+                Events
+              </a>
+              <a href="https://visioncse.in/recruitment" className="a-footer-link" target="_blank" rel="noreferrer">
+                Recruitment
+              </a>
+            </div>
+
+            <div className="a-footer-col">
+              <div className="a-footer-heading">Engine</div>
+              <span className="a-footer-meta">C++17 · GCC 13</span>
+              <span className="a-footer-meta">Java · OpenJDK</span>
+              <span className="a-footer-meta">Python 3.11</span>
+              <span className="a-footer-meta">Node.js 22</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="a-footer-wordmark">
+          <ParticleText
+            text="VISION CSE"
+            particleSize={2.2}
+            density={4}
+            color={theme === 'light' ? '#18201b' : '#f0f2f1'}
+            highlightColor={theme === 'light' ? '#15803d' : '#34d373'}
+            highlightMode="motion"
+            shape="circle"
+            intro="gather"
+            scatter={180}
+            gatherDuration={1600}
+            stagger={420}
+            clickBurst
+            burstStrength={1}
+            pointerRepel={40}
+            repelRadius={120}
+            idleDrift={0.7}
+            trigger="hover"
+            fontSize="clamp(3.2rem, 15vw, 14rem)"
+            fontWeight={800}
+            fontFamily="Inter, system-ui, sans-serif"
+            glow
+          />
+        </div>
+
         <div className="a-footer-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span className="arena-display" style={{ fontWeight: 600, color: 'var(--a-muted)' }}>
               VISION ARENA
             </span>
             <span>·</span>
-            <span>Designed & developed by Harsh Jagtap</span>
+            <span>Designed &amp; developed by Harsh Jagtap</span>
           </div>
           <div className="arena-mono" style={{ fontSize: 11, color: 'var(--a-dim)' }}>
-            C++17 · JAVA · PYTHON 3 · NODE.JS
+            MANIT BHOPAL · @STU.MANIT.AC.IN
           </div>
         </div>
       </footer>

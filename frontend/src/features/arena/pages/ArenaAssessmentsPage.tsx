@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Shuffle,
 } from 'lucide-react'
+import { ArenaLandingAtmosphere } from '../components/ArenaLandingAtmosphere'
 import { ArenaShell } from '../components/ArenaShell'
 import { useArenaAuth } from '../context/ArenaAuthContext'
 import { arenaApi, ArenaApiError } from '../lib/api'
@@ -74,9 +75,12 @@ export default function ArenaAssessmentsPage() {
     [items],
   )
 
+  const isLanding = !authLoading && !user
+
   return (
-    <ArenaShell>
-      <div className="a-container">
+    <ArenaShell hideBackground={isLanding}>
+      {isLanding && <ArenaLandingAtmosphere />}
+      <div className="a-container" style={{ position: 'relative', zIndex: 4 }}>
         {/* Editorial Hero Header */}
         <div
           className="a-hero-frame a-spotlight a-enter"
