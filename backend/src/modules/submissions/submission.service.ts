@@ -592,6 +592,46 @@ export async function runOnSamples(input: {
           })),
         );
 
+  // Branch cleanly to OnlineCompiler.io when EXECUTION_PROVIDER=onlinecompiler.
+  // Existing Judge0 batch run below stays intact for future migration.
+  if (env.EXECUTION_PROVIDER === "onlinecompiler") {
+    return Promise.all(
+      cases.map(async (c) => {
+        const r = await runOnlineCompiler({
+          sourceCode: codeToRun,
+          language: input.language,
+          stdin: c.stdin,
+          cpuTimeLimitSec,
+          memoryLimitKb,
+        });
+        const actualOut =
+          link.problem.problemType === "FUNCTION" ? extractMarkedResult(r.stdout) : r.stdout;
+        const passed =
+          c.expectedOutput !== null
+            ? r.statusId === 3 && outputsMatch(actualOut, c.expectedOutput)
+            : null;
+        const status =
+          r.statusId === 3
+            ? "Accepted"
+            : r.statusId === 5
+              ? "Time Limit Exceeded"
+              : r.statusId === 6
+                ? "Compilation Error"
+                : "Runtime Error";
+        return {
+          label: c.label,
+          status,
+          stdout: actualOut,
+          stderr: r.stderr,
+          compileOutput: r.compileOutput,
+          timeMs: r.timeSeconds !== null ? Math.round(r.timeSeconds * 1000) : null,
+          memoryKb: r.memoryKb !== null ? Math.round(r.memoryKb) : null,
+          passed,
+        };
+      }),
+    );
+  }
+
   const created = await createJudge0Batch(
     cases.map((c) => ({
       sourceCode: codeToRun,
