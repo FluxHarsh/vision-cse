@@ -103,6 +103,7 @@ vision-cse/
 ### Recruitment (`/recruitment`)
 - Controlled by `RECRUITMENT_OPEN` in `frontend/src/config/siteConfig.ts`.
 - Displays the selection process timeline when closed, live application form (`/recruitment/form`), and admin dashboard (`/recruitment/admin`) backed by Supabase.
+- Successful applications receive a confirmation email through the `send-recruitment-confirmation` Supabase Edge Function. Configure the Supabase function secrets `RESEND_API_KEY` and `RESEND_FROM_EMAIL` with a Resend-verified sender, then deploy with `supabase functions deploy send-recruitment-confirmation --no-verify-jwt`.
 
 ---
 

@@ -29,6 +29,7 @@ export default function AdminLoginPortalPage() {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
+
     setSubmitting(true)
     try {
       await loginStaff(email, password)
