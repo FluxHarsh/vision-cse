@@ -22,10 +22,21 @@ export interface OnlineCompilerRawResponse {
   error?: string;
   status?: string;
   exit_code?: number;
-  time?: number;
-  memory?: number;
+  signal?: string | null;
+  // OnlineCompiler returns time (seconds) and memory (KB) as numeric strings (e.g. "0.0330", "14308").
+  time?: number | string;
+  memory?: number | string;
   detail?: string;
   message?: string;
+}
+
+function toFiniteNumber(value: number | string | undefined): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
 }
 
 export interface NormalizedExecutionResult {
@@ -99,18 +110,19 @@ function mapResponseToStatusId(
   }
 
   // Time limit exceeded
+  const timeSec = toFiniteNumber(data.time);
   if (
     statusText.includes("timeout") ||
     statusText.includes("time limit") ||
     errText.includes("time limit") ||
     errText.includes("timed out") ||
-    (typeof data.time === "number" && data.time > timeLimitSec)
+    (timeSec !== null && timeSec > timeLimitSec)
   ) {
     return { statusId: JUDGE0_STATUS.TIME_LIMIT_EXCEEDED, isCompileError: false };
   }
 
-  // Memory limit exceeded
-  const memKb = typeof data.memory === "number" ? data.memory / 1024 : null;
+  // Memory limit exceeded (OnlineCompiler returns memory in KB)
+  const memKb = toFiniteNumber(data.memory);
   if (
     statusText.includes("memory") ||
     errText.includes("memoryerror") ||
@@ -176,8 +188,8 @@ export async function runOnlineCompiler(params: {
     params.memoryLimitKb,
   );
 
-  const memoryKb = typeof data.memory === "number" ? data.memory / 1024 : null;
-  const timeSeconds = typeof data.time === "number" ? data.time : null;
+  const memoryKb = toFiniteNumber(data.memory);
+  const timeSeconds = toFiniteNumber(data.time);
   const rawError = data.error?.trim() ? data.error : null;
 
   return {

@@ -29,8 +29,6 @@ services:
       # Switch to "lax" once you attach custom domain api.arena.visioncse.in.
       - key: COOKIE_SAME_SITE
         value: none
-      - key: S3_REGION
-        value: auto
       - key: S3_FORCE_PATH_STYLE
         value: "false"
       - key: EXECUTION_PROVIDER
@@ -50,7 +48,10 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
+      # Backblaze B2 (S3-compatible) — e.g. S3_REGION=us-west-004, S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
       - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
         sync: false
       - key: S3_BUCKET
         sync: false
