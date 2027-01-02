@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useEventsStaffAuth } from '../../events/context/EventsAuthContext'
+import { signInRecruitment } from '../../recruitment/lib/auth'
 import { supabase } from '../../recruitment/lib/supabase'
 import '../../home/styles/home.css'
 
@@ -52,23 +53,18 @@ export default function AdminLoginPortalPage() {
     setError('')
 
     if (adminType === 'recruitment') {
-      if (!supabase) {
-        setError('Supabase is not configured for recruitment admin login.')
-        return
-      }
       setSubmitting(true)
       try {
-        const { error: authError } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        })
-        if (authError) {
-          setError('Sign in failed. Check your email and password.')
-        } else {
-          navigate('/recruitment/admin')
-        }
-      } catch {
-        setError('Could not connect to the authentication service. Please try again.')
+        await signInRecruitment(email.trim(), password)
+        navigate('/recruitment/admin')
+      } catch (err) {
+        setError(
+          err instanceof Error && (
+            err.message.includes('authorized') || err.message.startsWith('Could not verify recruitment role')
+          )
+            ? err.message
+            : 'Sign in failed. Check your email and password.',
+        )
       } finally {
         setSubmitting(false)
       }

@@ -47,7 +47,7 @@ export function Audit({ rows, onView }: { rows: Student[]; onView: (s:Student)=>
   </>
 }
 
-export function StudentDrawer({ student, onClose, onEdit, onDelete, notify }: { student: Student; onClose:()=>void; onEdit:()=>void; onDelete:()=>void; notify:(s:string)=>void }) {
+export function StudentDrawer({ student, onClose, onEdit, onDelete, notify }: { student: Student; onClose:()=>void; onEdit?:()=>void; onDelete?:()=>void; notify:(s:string)=>void }) {
   const copy=async(v:string)=>{try{await navigator.clipboard.writeText(v);notify('Copied to clipboard')}catch{notify('Could not copy to clipboard')}}
   return <div className="nx-overlay" onMouseDown={onClose}><aside className="nx-drawer" role="dialog" aria-modal="true" aria-label="Student details" onMouseDown={e=>e.stopPropagation()}>
     <header><div><small>STUDENT RECORD</small><h2>{student.full_name}</h2></div><button onClick={onClose} aria-label="Close details"><X size={18}/></button></header>
@@ -55,7 +55,7 @@ export function StudentDrawer({ student, onClose, onEdit, onDelete, notify }: { 
     <h3>Contact details</h3>{[['Scholar number',student.scholar_number],['Email',student.email],['Phone',student.contact]].map(([k,v])=><div className="nx-detail" key={k}><span>{k}<b>{v}</b></span><button onClick={()=>void copy(v)} aria-label={'Copy '+k}><Clipboard size={16}/></button></div>)}
     <h3>Optional profiles · {completeness(student)}/4</h3><div className="nx-progress"><i style={{width:completeness(student)*25+'%'}}/></div>
     {profiles.map(k=><div className="nx-detail" key={k}><span>{labels[k]}</span>{urlFor(k,student[k])?<ProfileLink field={k} value={student[k]}/>:<small>Not provided</small>}</div>)}
-    <footer><button className="nx-primary" onClick={onEdit}>Edit student</button><button className="nx-danger" onClick={onDelete}>Delete</button></footer>
+    {(onEdit||onDelete)&&<footer>{onEdit&&<button className="nx-primary" onClick={onEdit}>Edit student</button>}{onDelete&&<button className="nx-danger" onClick={onDelete}>Delete</button>}</footer>}
   </aside></div>
 }
 

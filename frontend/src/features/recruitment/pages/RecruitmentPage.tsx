@@ -241,7 +241,7 @@ export default function RecruitmentPage() {
       {draftId ? (
         <section className="terminal-success" role="status">
           <p className="success-title">&gt; compile complete</p>
-          <pre><span>✓ application received</span>{'\n'}id: {draftId}{'\n'}status: submitted</pre>
+          <pre><span>✓ application received</span>{'\n'}status: submitted</pre>
         </section>
       ) : (
         <form className="application-form" noValidate onSubmit={handleSubmit}>
