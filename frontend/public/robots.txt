@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /event/admin
+Disallow: /events/admin
+Disallow: /recruitment/admin
+Disallow: /login
+Disallow: /portal
+Disallow: /reset-password
+Disallow: /status
+Disallow: /api/
+
+Sitemap: https://visioncse.in/sitemap.xml

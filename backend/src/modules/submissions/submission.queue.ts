@@ -4,6 +4,7 @@ import { logger } from "../../lib/logger.js";
 import { prisma } from "../../lib/prisma.js";
 import { getRedisConnectionOptions, isRedisConfigured } from "../../lib/redis.js";
 import { Judge0HttpError } from "./judge0.client.js";
+import { OnlineCompilerHttpError } from "./onlinecompiler.client.js";
 import {
   dispatchSubmission,
   markSubmissionInfraFailure,
@@ -106,7 +107,9 @@ export function startBackgroundWorkers(): void {
 
     submissionWorker.on("failed", (job, err) => {
       const isFinalAttempt = job && job.attemptsMade >= (job.opts.attempts ?? 1);
-      const isNonRetryable = err instanceof Judge0HttpError && !err.retryable;
+      const isNonRetryable =
+        (err instanceof Judge0HttpError && !err.retryable) ||
+        (err instanceof OnlineCompilerHttpError && !err.retryable);
       logger.error(
         { err, jobId: job?.id, submissionId: job?.data.submissionId, attemptsMade: job?.attemptsMade },
         "submission dispatch job failed",

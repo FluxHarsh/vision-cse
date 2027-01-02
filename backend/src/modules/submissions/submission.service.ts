@@ -22,6 +22,7 @@ import {
   Judge0HttpError,
   type Judge0SubmissionPayload,
 } from "./judge0.client.js";
+import { runOnlineCompiler } from "./onlinecompiler.client.js";
 import {
   aggregateTestResults,
   isJudge0Finished,
@@ -209,6 +210,63 @@ export async function dispatchSubmission(submissionId: string): Promise<void> {
           submission.sourceCode,
         )
       : submission.sourceCode;
+
+  // Branch cleanly to OnlineCompiler.io when EXECUTION_PROVIDER=onlinecompiler.
+  // Existing Judge0 dispatch code below stays completely intact for future migration.
+  if (env.EXECUTION_PROVIDER === "onlinecompiler") {
+    for (const tr of pendingTests) {
+      const stdin = await loadTestBytes(tr.testCase.inputKey);
+      const expectedOutput = await loadTestBytes(tr.testCase.outputKey);
+      const result = await runOnlineCompiler({
+        sourceCode: codeToRun,
+        language: submission.language,
+        stdin,
+        cpuTimeLimitSec,
+        memoryLimitKb,
+      });
+
+      const actualStdout =
+        submission.problem.problemType === "FUNCTION"
+          ? extractMarkedResult(result.stdout)
+          : result.stdout;
+
+      const verdict = mapJudge0ResultToVerdict({
+        statusId: result.statusId,
+        stdout: actualStdout,
+        expectedOutput,
+        memoryKb: result.memoryKb,
+        memoryLimitKb,
+      });
+
+      if (verdict === "INFRA_ERROR") {
+        await markSubmissionInfraFailure(
+          submission.id,
+          result.message ?? `OnlineCompiler returned internal error status ${result.statusId}`,
+        );
+        return;
+      }
+
+      const timeMs = result.timeSeconds !== null ? Math.round(result.timeSeconds * 1000) : null;
+      const memoryKb = result.memoryKb !== null ? Math.round(result.memoryKb) : null;
+
+      await prisma.submissionTestResult.updateMany({
+        where: { id: tr.id, finishedAt: null },
+        data: {
+          verdict,
+          timeMs,
+          memoryKb,
+          stderr: tr.kind === "SAMPLE" ? (result.stderr?.slice(0, 4000) ?? null) : null,
+          compileOutput: result.compileOutput?.slice(0, 8000) ?? null,
+          judge0StatusId: result.statusId,
+          finishedAt: new Date(),
+        },
+      });
+    }
+
+    incCounter("arena_submissions_dispatched_total");
+    await finalizeSubmissionIfReady(submission.id);
+    return;
+  }
 
   const batchSize = env.JUDGE0_BATCH_SIZE;
   for (let i = 0; i < pendingTests.length; i += batchSize) {
@@ -533,6 +591,46 @@ export async function runOnSamples(input: {
             expectedOutput: await loadTestBytes(s.outputKey),
           })),
         );
+
+  // Branch cleanly to OnlineCompiler.io when EXECUTION_PROVIDER=onlinecompiler.
+  // Existing Judge0 batch run below stays intact for future migration.
+  if (env.EXECUTION_PROVIDER === "onlinecompiler") {
+    return Promise.all(
+      cases.map(async (c) => {
+        const r = await runOnlineCompiler({
+          sourceCode: codeToRun,
+          language: input.language,
+          stdin: c.stdin,
+          cpuTimeLimitSec,
+          memoryLimitKb,
+        });
+        const actualOut =
+          link.problem.problemType === "FUNCTION" ? extractMarkedResult(r.stdout) : r.stdout;
+        const passed =
+          c.expectedOutput !== null
+            ? r.statusId === 3 && outputsMatch(actualOut, c.expectedOutput)
+            : null;
+        const status =
+          r.statusId === 3
+            ? "Accepted"
+            : r.statusId === 5
+              ? "Time Limit Exceeded"
+              : r.statusId === 6
+                ? "Compilation Error"
+                : "Runtime Error";
+        return {
+          label: c.label,
+          status,
+          stdout: actualOut,
+          stderr: r.stderr,
+          compileOutput: r.compileOutput,
+          timeMs: r.timeSeconds !== null ? Math.round(r.timeSeconds * 1000) : null,
+          memoryKb: r.memoryKb !== null ? Math.round(r.memoryKb) : null,
+          passed,
+        };
+      }),
+    );
+  }
 
   const created = await createJudge0Batch(
     cases.map((c) => ({

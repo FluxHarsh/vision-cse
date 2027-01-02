@@ -839,7 +839,7 @@
 .vc-contact-row small { display: block; font-family: var(--vc-font-mono); font-size: var(--fs-small); color: var(--vc-muted-dim); letter-spacing: 0.08em; margin-bottom: 3px; }
 .vc-contact-row strong, .vc-contact-row a { font-size: var(--fs-body); color: var(--vc-text-pure); word-break: break-word; }
 .vc-copy-btn { margin-left: auto; padding: 6px 12px; border: 1px solid var(--vc-line); border-radius: var(--vc-radius-pill); background: transparent; font-family: var(--vc-font-mono); font-size: var(--fs-small); color: var(--vc-accent); cursor: pointer; }
-.vc-social-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.vc-social-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .vc-social-tile { display: flex; align-items: center; padding: 12px 14px; border: 1px solid var(--vc-line); border-radius: 12px; background: rgba(255,255,255,0.02); font-size: var(--fs-small); color: var(--vc-text); }
 .vc-social-tile:hover { border-color: var(--vc-accent-line); color: var(--vc-accent); background: var(--vc-accent-dim); }
 

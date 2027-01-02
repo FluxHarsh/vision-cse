@@ -5,6 +5,7 @@ import { renderPrometheusMetrics } from "../../lib/metrics.js";
 import { prisma } from "../../lib/prisma.js";
 import { parseParams, uuidParam } from "../../lib/validate.js";
 import { checkJudge0Health } from "../submissions/judge0.client.js";
+import { checkOnlineCompilerHealth } from "../submissions/onlinecompiler.client.js";
 import { getQueueStats } from "../submissions/submission.queue.js";
 
 /**
@@ -33,7 +34,12 @@ dashboardAdminRouter.get("/stats", async (_req, res) => {
     getQueueStats(),
   ]);
 
-  const judge0 = env.JUDGE0_URL ? await checkJudge0Health() : { ok: false, error: "not configured" };
+  const judge0 =
+    env.EXECUTION_PROVIDER === "onlinecompiler"
+      ? await checkOnlineCompilerHealth()
+      : env.JUDGE0_URL
+        ? await checkJudge0Health()
+        : { ok: false, error: "not configured" };
 
   res.json({
     counts: {

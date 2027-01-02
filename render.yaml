@@ -1,0 +1,63 @@
+services:
+  - type: web
+    name: vision-arena-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /api/v1/arena/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: PORT
+        value: 4000
+      - key: CORS_ORIGINS
+        value: https://arena.visioncse.in
+      - key: DB_POOL_MAX
+        value: 10
+      - key: STUDENT_EMAIL_DOMAIN
+        value: stu.manit.ac.in
+      - key: SESSION_TTL_DAYS
+        value: 7
+      - key: LOGIN_RATE_LIMIT_PER_MINUTE
+        value: 10
+      # Use "none" if calling *.onrender.com from arena.visioncse.in.
+      # Switch to "lax" once you attach custom domain api.arena.visioncse.in.
+      - key: COOKIE_SAME_SITE
+        value: none
+      - key: S3_FORCE_PATH_STYLE
+        value: "false"
+      - key: EXECUTION_PROVIDER
+        value: onlinecompiler
+      - key: ONLINECOMPILER_URL
+        value: https://api.onlinecompiler.io
+      - key: ONLINECOMPILER_TIMEOUT_MS
+        value: 20000
+      - key: WORKERS_ENABLED
+        value: "true"
+      - key: QUEUE_CONCURRENCY
+        value: 4
+      # Secrets — fill these in the Render Dashboard (Environment tab)
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      # Backblaze B2 (S3-compatible) — e.g. S3_REGION=us-west-004, S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: ONLINECOMPILER_API_KEY
+        sync: false

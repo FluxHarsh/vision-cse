@@ -264,6 +264,5 @@
 .nx-review-stack { display:flex; flex-direction:column; align-items:center; gap:4px; white-space:nowrap }
 .nx-review-stack>span:first-child { font-family:var(--nx-mono); line-height:1.45 }
 .nx-review-spacer { visibility:hidden }
-
 .nx-directory { display:grid; gap:16px }
 .nx-directory .nx-audit-grid article { display:grid; justify-items:start; gap:8px; overflow-wrap:anywhere }
