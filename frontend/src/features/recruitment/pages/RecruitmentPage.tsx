@@ -18,7 +18,8 @@ const headingPhrases = [
 const matrixGlyphs = '01アイウエオカキクケコサシスセソ'
 
 function makeDraftId() {
-  const token = globalThis.crypto?.randomUUID?.().slice(0, 8) ?? Math.random().toString(36).slice(2, 10)
+  const token = globalThis.crypto.randomUUID?.() ??
+    Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
   return 'VCS-' + token.toUpperCase()
 }
 
@@ -29,6 +30,7 @@ export default function RecruitmentPage() {
   const [isCompiling, setIsCompiling] = useState(false)
   const [draftId, setDraftId] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState('')
+  const [emailNotice, setEmailNotice] = useState('')
   const matrixRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -200,6 +202,7 @@ export default function RecruitmentPage() {
     const applicationCode = makeDraftId()
     setIsCompiling(true)
     setSubmitError('')
+    setEmailNotice('')
     try {
     const { error } = await supabase.from('recruitment_applications').insert({
       application_code: applicationCode,
@@ -209,12 +212,23 @@ export default function RecruitmentPage() {
       codeforces: values.get('codeforces') || null, codechef: values.get('codechef') || null,
       leetcode: values.get('leetcode') || null,
     })
-    setIsCompiling(false)
     if (error) { console.error('Supabase application insert failed:', error); setSubmitError(`error: submission failed (${error.code ?? 'unknown'}): ${error.message}`); return }
+
+    try {
+      const { error: emailError } = await supabase.functions.invoke('send-recruitment-confirmation', {
+        body: { application_code: applicationCode },
+      })
+      if (emailError) throw emailError
+    } catch (error) {
+      console.error('Recruitment confirmation email failed:', error)
+      setEmailNotice('Your application was received, but we could not send a confirmation email. Please contact Vision CSE if you need help.')
+    }
+
     setDraftId(applicationCode)
     } catch {
-      setIsCompiling(false)
       setSubmitError('error: could not connect to the application service. Please try again.')
+    } finally {
+      setIsCompiling(false)
     }
   }
 
@@ -242,6 +256,7 @@ export default function RecruitmentPage() {
         <section className="terminal-success" role="status">
           <p className="success-title">&gt; compile complete</p>
           <pre><span>✓ application received</span>{'\n'}status: submitted</pre>
+          {emailNotice && <p className="success-note" role="status">{emailNotice}</p>}
         </section>
       ) : (
         <form className="application-form" noValidate onSubmit={handleSubmit}>
