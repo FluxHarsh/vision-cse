@@ -1,12 +1,15 @@
+import time
+from collections import defaultdict
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import desc, or_, select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import AuthenticatedPrincipal, require_admin, require_staff, require_user
+from app.core.config import settings
 from app.core.database import get_db
 from app.models.attendance import AttendanceRecord
 from app.models.engagement import EventAnnouncement
@@ -14,10 +17,22 @@ from app.models.event import Event
 from app.models.registration import EmailLog, Registration
 from app.services.mailer import get_mailer_status, send_email
 
+public_contact_router = APIRouter(prefix="/api/v1/public", tags=["Public Contact"])
 public_announcements_router = APIRouter(prefix="/api/v1/public/events", tags=["Public Announcements"])
 user_announcements_router = APIRouter(prefix="/api/v1/user/announcements", tags=["User Announcements"])
 staff_emails_router = APIRouter(prefix="/api/v1/staff", tags=["Staff Emails & Announcements"])
 admin_emails_router = APIRouter(prefix="/api/v1/admin", tags=["Admin Emails & Announcements"])
+
+_contact_hits: dict[str, list[float]] = defaultdict(list)
+_CONTACT_WINDOW_S = 600.0
+_CONTACT_MAX_PER_WINDOW = 5
+
+
+class PublicContactRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    topic: str = Field(min_length=2, max_length=100)
+    message: str = Field(min_length=5, max_length=4000)
 
 AudienceType = Literal["all", "confirmed", "pending", "attended"]
 
@@ -26,6 +41,7 @@ class MailerStatusOut(BaseModel):
     provider: str
     resend_configured: bool
     mail_from: str
+    mail_noreply_from: str
     mail_reply_to: str | None
     test_override_active: bool
     test_override_to: str | None
@@ -109,7 +125,7 @@ def _resolve_recipients(db: Session, event_id: str, audience: AudienceType) -> l
     elif audience == "pending":
         stmt = stmt.where(Registration.status.in_(("under_review", "rejected")))
     elif audience == "attended":
-        attended_ids = select(AttendanceRecord.registration_id).where(AttendanceRecord.event_id == event_id)
+        attended_ids = select(AttendanceRecord.registration_id).where(AttendanceRecord.event_id == event_id).distinct()
         stmt = stmt.where(Registration.id.in_(attended_ids))
     regs = db.scalars(stmt).all()
     # Deduplicate by lowercased email while preserving order
@@ -351,7 +367,7 @@ def staff_create_announcement(
     ev = db.scalar(select(Event).where(Event.id == body.event_id))
     if not ev:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
-    if body.send_email_now and staff.role != "admin":
+    if body.send_email_now and staff.role not in ("admin", "superadmin"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only Admins can send email broadcasts.")
 
     row = EventAnnouncement(
@@ -395,3 +411,52 @@ def admin_delete_announcement(
     db.delete(row)
     db.commit()
     return {"message": "Announcement deleted."}
+
+
+@public_contact_router.post("/contact")
+def public_submit_contact(
+    body: PublicContactRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    ip = (
+        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        or (request.client.host if request.client else "unknown")
+    )
+    now = time.monotonic()
+    recent = [t for t in _contact_hits[ip] if now - t < _CONTACT_WINDOW_S]
+    if len(recent) >= _CONTACT_MAX_PER_WINDOW:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many messages sent recently. Please wait a few minutes and try again.",
+        )
+    recent.append(now)
+    _contact_hits[ip] = recent
+
+    inbox = settings.mail_reply_to.strip() or "event@visioncse.in"
+    sender_name = body.name.strip()
+    sender_email = str(body.email).strip().lower()
+    topic = body.topic.strip()
+    msg = body.message.strip()
+
+    mode = send_email(
+        db,
+        recipient_email=inbox,
+        subject=f"[Contact] {topic} — {sender_name}",
+        body_text=(
+            f"New message from Vision CSE website contact form:\n\n"
+            f"Name:  {sender_name}\n"
+            f"Email: {sender_email}\n"
+            f"Topic: {topic}\n\n"
+            f"Message:\n{msg}\n\n"
+            "Hit Reply to respond directly to the sender."
+        ),
+        email_type="contact_inquiry",
+        reply_to=sender_email,
+    )
+    if mode == "failed":
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Could not deliver your message right now. Please email {inbox} directly.",
+        )
+    return {"message": f"Message sent! We received your inquiry and will reply to {sender_email}.", "delivery_mode": mode}

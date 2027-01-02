@@ -1,45 +1,23 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useEventsStaffAuth } from '../../events/context/EventsAuthContext'
-import { signInRecruitment } from '../../recruitment/lib/auth'
-import { supabase } from '../../recruitment/lib/supabase'
 import '../../home/styles/home.css'
 
-type AdminType = 'event' | 'recruitment'
-
-const ADMIN_OPTIONS: { value: AdminType; label: string; hint: string }[] = [
-  { value: 'event', label: 'Event', hint: 'Workshops, registrations & galleries' },
-  { value: 'recruitment', label: 'Recruitment', hint: 'Applications & applicant dashboard' },
-]
-
 export default function AdminLoginPortalPage() {
-  const [adminType, setAdminType] = useState<AdminType>('event')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [dualSession, setDualSession] = useState(false)
   const navigate = useNavigate()
   const { identity, checked, checkSession, loginStaff } = useEventsStaffAuth()
 
   useEffect(() => {
     let active = true
     const verifyExistingSession = async () => {
-      const [eventsMe, recSession] = await Promise.all([
-        checked ? Promise.resolve(identity) : checkSession(),
-        supabase ? supabase.auth.getSession().then((r) => r.data.session).catch(() => null) : Promise.resolve(null),
-      ])
+      const eventsMe = checked ? identity : await checkSession()
       if (!active) return
-      if (eventsMe && recSession) {
-        setDualSession(true)
-        return
-      }
       if (eventsMe) {
-        navigate('/events/admin', { replace: true })
-        return
-      }
-      if (recSession) {
-        navigate('/recruitment/admin', { replace: true })
+        navigate('/event/admin', { replace: true })
       }
     }
     void verifyExistingSession()
@@ -52,29 +30,10 @@ export default function AdminLoginPortalPage() {
     e.preventDefault()
     setError('')
 
-    if (adminType === 'recruitment') {
-      setSubmitting(true)
-      try {
-        await signInRecruitment(email.trim(), password)
-        navigate('/recruitment/admin')
-      } catch (err) {
-        setError(
-          err instanceof Error && (
-            err.message.includes('authorized') || err.message.startsWith('Could not verify recruitment role')
-          )
-            ? err.message
-            : 'Sign in failed. Check your email and password.',
-        )
-      } finally {
-        setSubmitting(false)
-      }
-      return
-    }
-
     setSubmitting(true)
     try {
       await loginStaff(email, password)
-      navigate('/events/admin')
+      navigate('/event/admin')
     } catch (err) {
       setError(
         err instanceof Error
@@ -94,36 +53,14 @@ export default function AdminLoginPortalPage() {
             <img className="vc-brand-logo" src="/graphics/vision-mark.svg" alt="Vision CSE logo" />
             <span className="vc-brand-word">VISION</span>
           </div>
-          <span className="vc-admin-tag">ADMIN</span>
+          <span className="vc-admin-tag">EVENT ADMIN</span>
         </div>
 
         <div className="vc-admin-intro">
-          <h1>{dualSession ? 'Choose Admin Portal' : 'Admin Sign In'}</h1>
-          <p>
-            {dualSession
-              ? 'You are already signed in to both portals. Pick where to go:'
-              : 'Authorized access only. Select your portal type to continue.'}
-          </p>
+          <h1>Event Admin Sign In</h1>
+          <p>Authorized access only. Sign in to manage events, registrations, and passes.</p>
         </div>
 
-        {dualSession ? (
-          <div style={{ display: 'grid', gap: 12 }}>
-            <button
-              className="vc-btn vc-btn-primary vc-admin-submit"
-              type="button"
-              onClick={() => navigate('/events/admin')}
-            >
-              Open Event Admin →
-            </button>
-            <button
-              className="vc-btn vc-btn-ghost vc-admin-submit"
-              type="button"
-              onClick={() => navigate('/recruitment/admin')}
-            >
-              Open Recruitment Admin →
-            </button>
-          </div>
-        ) : (
         <form className="vc-admin-form" onSubmit={handleSubmit}>
           <div className="vc-field">
             <label htmlFor="admin-email">email <b>*</b></label>
@@ -133,7 +70,7 @@ export default function AdminLoginPortalPage() {
               type="email"
               autoComplete="username"
               required
-              placeholder="admin@visionmanit.com"
+              placeholder="admin@visioncse.in"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -153,29 +90,6 @@ export default function AdminLoginPortalPage() {
             />
           </div>
 
-          <div className="vc-field">
-            <label htmlFor="admin-type">type <b>*</b></label>
-            <select
-              id="admin-type"
-              name="type"
-              required
-              value={adminType}
-              onChange={(e) => {
-                setAdminType(e.target.value as AdminType)
-                setError('')
-              }}
-            >
-              {ADMIN_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <span className="vc-admin-hint">
-              {ADMIN_OPTIONS.find((o) => o.value === adminType)?.hint}
-            </span>
-          </div>
-
           {error && (
             <div className="vc-admin-alert is-error" role="alert">
               {error}
@@ -186,7 +100,6 @@ export default function AdminLoginPortalPage() {
             {submitting ? 'Signing in...' : 'Sign In →'}
           </button>
         </form>
-        )}
       </div>
     </div>
   )

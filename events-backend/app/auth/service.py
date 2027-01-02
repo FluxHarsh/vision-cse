@@ -88,8 +88,9 @@ def login_staff_realm(
     throttle_key = f"{realm.value}:{_client_ip(request)}:{normalized}"
     check_login_throttle(throttle_key)
 
+    allowed_roles = ("admin", "superadmin") if realm == AuthRealm.ADMIN else ("moderator",)
     account = db.scalar(
-        select(StaffUser).where(StaffUser.email == normalized, StaffUser.role == realm.value)
+        select(StaffUser).where(StaffUser.email == normalized, StaffUser.role.in_(allowed_roles))
     )
     if not account or not verify_password(password, account.password_hash):
         record_login_failure(throttle_key)
@@ -188,8 +189,9 @@ def rotate_realm_session(
 
     # Verify backing account is still active
     if realm in (AuthRealm.ADMIN, AuthRealm.MODERATOR):
+        allowed_roles = ("admin", "superadmin") if realm == AuthRealm.ADMIN else ("moderator",)
         account = db.scalar(
-            select(StaffUser).where(StaffUser.id == db_session.subject_id, StaffUser.role == realm.value)
+            select(StaffUser).where(StaffUser.id == db_session.subject_id, StaffUser.role.in_(allowed_roles))
         )
         if not account or not account.is_active:
             db_session.revoked_at = utc_now()

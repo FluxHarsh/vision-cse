@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import AdminModal from '../components/AdminModal'
-import { IconDownload } from '../components/Icons'
+import { IconDownload, IconRefresh } from '../components/Icons'
 import StatusPill from '../components/StatusPill'
 import { useEventsToast } from '../components/EventAdminLayout'
 import { useEventsStaffAuth } from '../context/EventsAuthContext'
@@ -21,26 +21,34 @@ export default function EventsPaymentsPage() {
   })
   const [filter, setFilter] = useState<'submitted' | 'approved' | 'rejected' | 'all'>('submitted')
   const [fetching, setFetching] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
 
   const [reviewing, setReviewing] = useState<PaymentRecord | null>(null)
   const [bankConfirmed, setBankConfirmed] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
   const [acting, setActing] = useState(false)
 
-  const loadPayments = useCallback(async (st = filter) => {
+  const loadPayments = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setRefreshing(true)
     try {
-      const res = await eventsRequest<PaymentSummaryResponse>(`/api/v1/staff/payments?status=${st}`, {}, activeRealm)
+      const res = await eventsRequest<PaymentSummaryResponse>('/api/v1/staff/payments?status=all', {}, activeRealm)
       setSummary(res)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to load payments', 'err')
     } finally {
       setFetching(false)
+      setRefreshing(false)
     }
-  }, [activeRealm, filter, notify])
+  }, [activeRealm, notify])
 
   useEffect(() => {
-    loadPayments('submitted')
+    void loadPayments(false)
   }, [loadPayments])
+
+  const filteredPayments = useMemo(
+    () => (filter === 'all' ? summary.payments : summary.payments.filter((p) => p.status === filter)),
+    [filter, summary.payments],
+  )
 
   const openReview = (p: PaymentRecord) => {
     setReviewing(p)
@@ -63,7 +71,7 @@ export default function EventsPaymentsPage() {
       )
       notify(`${res.message} (${res.email_delivery_mode})`, 'ok')
       setReviewing(null)
-      await loadPayments()
+      await loadPayments(true)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Approve failed', 'err')
     } finally {
@@ -86,7 +94,7 @@ export default function EventsPaymentsPage() {
       )
       notify(res.message, 'warn')
       setReviewing(null)
-      await loadPayments()
+      await loadPayments(true)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Reject failed', 'err')
     } finally {
@@ -101,9 +109,14 @@ export default function EventsPaymentsPage() {
           <h1 className="vc-ea-title">Payment Verification</h1>
           <p className="vc-ea-sub">Inspect private screenshots and confirm bank/UPI credit before approving.</p>
         </div>
-        <a href={eventsApiUrl('/api/v1/staff/payments/export')} className="vc-ea-btn vc-ea-btn-sm">
-          <IconDownload size={13} /> Export CSV
-        </a>
+        <div className="vc-ea-row">
+          <button type="button" className="vc-ea-btn vc-ea-btn-sm" disabled={refreshing} onClick={() => void loadPayments(true)}>
+            <IconRefresh size={13} /> {refreshing ? 'Refreshing...' : 'Refresh'}
+          </button>
+          <a href={eventsApiUrl('/api/v1/staff/payments/export')} className="vc-ea-btn vc-ea-btn-sm">
+            <IconDownload size={13} /> Export CSV
+          </a>
+        </div>
       </div>
 
       <div className="vc-ea-grid-4">
@@ -125,10 +138,7 @@ export default function EventsPaymentsPage() {
               key={k}
               type="button"
               className={`vc-ea-tab ${filter === k ? 'is-active' : ''}`}
-              onClick={() => {
-                setFilter(k)
-                loadPayments(k)
-              }}
+              onClick={() => setFilter(k)}
             >
               {lbl}
             </button>
@@ -136,15 +146,15 @@ export default function EventsPaymentsPage() {
         </div>
 
         {fetching ? (
-          <div className="vc-ea-muted">Loading payments...</div>
-        ) : summary.payments.length === 0 ? (
+          <div className="vc-ea-loading-row"><span className="vc-ea-spin" /> Loading payments...</div>
+        ) : filteredPayments.length === 0 ? (
           <div className="vc-ea-empty">No payment submissions in this view.</div>
         ) : (
           <div className="vc-ea-table-wrap">
             <table>
               <thead><tr><th>Reg ID</th><th>Participant</th><th>Event</th><th>Amount</th><th>Attempt</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
-                {summary.payments.map((p) => (
+                {filteredPayments.map((p) => (
                   <tr key={p.id}>
                     <td><code>{p.registration_code}</code></td>
                     <td>
@@ -194,7 +204,7 @@ export default function EventsPaymentsPage() {
                 style={{ maxWidth: '100%', maxHeight: 280, borderRadius: 8 }}
               />
             </div>
-            <div style={{ display: 'grid', gap: 8, alignContent: 'start', fontSize: '0.84rem' }}>
+            <div style={{ display: 'grid', gap: 8, alignContent: 'start', fontSize: 'var(--fs-body)' }}>
               <div><strong>Participant:</strong> {reviewing.participant_name}</div>
               <div><strong>Email:</strong> {reviewing.participant_email}</div>
               <div><strong>Expected:</strong> <strong>₹{reviewing.amount_inr}</strong></div>

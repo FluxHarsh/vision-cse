@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import AdminModal from '../components/AdminModal'
-import { IconDownload } from '../components/Icons'
+import { IconDownload, IconRefresh } from '../components/Icons'
 import StatusPill from '../components/StatusPill'
 import { useEventsToast } from '../components/EventAdminLayout'
 import { useEventsStaffAuth } from '../context/EventsAuthContext'
@@ -13,35 +13,54 @@ export default function EventsRegistrationsPage() {
   const activeRealm = realm ?? 'admin'
   const isAdmin = realm === 'admin'
 
-  const [rows, setRows] = useState<RegistrationRecord[]>([])
+  const [allRows, setAllRows] = useState<RegistrationRecord[]>([])
   const [fetching, setFetching] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [typeFilter, setTypeFilter] = useState('all')
   const [selected, setSelected] = useState<RegistrationRecord | null>(null)
 
-  const loadRows = useCallback(async (q = search, st = statusFilter, pt = typeFilter) => {
+  const loadRows = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setRefreshing(true)
     try {
-      const params = new URLSearchParams()
-      if (st !== 'all') params.set('status', st)
-      if (pt !== 'all') params.set('participant_type', pt)
-      if (q.trim()) params.set('search', q.trim())
       const list = await eventsRequest<RegistrationRecord[]>(
-        `/api/v1/staff/registrations${params.toString() ? `?${params.toString()}` : ''}`,
+        '/api/v1/staff/registrations',
         {},
         activeRealm,
       )
-      setRows(list)
+      setAllRows(list)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to load registrations', 'err')
     } finally {
       setFetching(false)
+      setRefreshing(false)
     }
-  }, [activeRealm, notify, search, statusFilter, typeFilter])
+  }, [activeRealm, notify])
 
   useEffect(() => {
-    loadRows('', 'all', 'all')
+    void loadRows(false)
   }, [loadRows])
+
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return allRows.filter((r) => {
+      if (statusFilter !== 'all' && r.status !== statusFilter) return false
+      if (typeFilter !== 'all' && r.participant_type !== typeFilter) return false
+      if (q) {
+        const hit =
+          r.full_name.toLowerCase().includes(q) ||
+          r.email.toLowerCase().includes(q) ||
+          r.registration_code.toLowerCase().includes(q) ||
+          (r.scholar_number && r.scholar_number.toLowerCase().includes(q)) ||
+          (r.phone && r.phone.toLowerCase().includes(q))
+        if (!hit) return false
+      }
+      return true
+    })
+  }, [allRows, search, statusFilter, typeFilter])
+
+  const isFiltered = statusFilter !== 'all' || typeFilter !== 'all' || search.trim().length > 0
 
   const handleCancel = async (reg: RegistrationRecord) => {
     if (!confirm(`Cancel registration ${reg.registration_code}?`)) return
@@ -49,27 +68,43 @@ export default function EventsRegistrationsPage() {
       await eventsRequest(`/api/v1/staff/registrations/${reg.id}/cancel`, { method: 'POST' }, 'admin')
       notify('Registration cancelled.', 'warn')
       setSelected(null)
-      await loadRows()
+      await loadRows(true)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Cancel failed', 'err')
     }
   }
 
+  const exportParams = new URLSearchParams()
+  if (statusFilter !== 'all') exportParams.set('status', statusFilter)
+  if (typeFilter !== 'all') exportParams.set('participant_type', typeFilter)
+  if (search.trim()) exportParams.set('search', search.trim())
+  const exportQs = exportParams.toString()
+
   return (
     <>
       <div className="vc-ea-head">
         <div>
-          <h1 className="vc-ea-title">Registrations ({rows.length})</h1>
-          <p className="vc-ea-sub">Search, filter, inspect custom answers, and export participant CSV.</p>
+          <h1 className="vc-ea-title">
+            Registrations ({isFiltered ? `${rows.length} / ${allRows.length}` : allRows.length})
+          </h1>
+          <p className="vc-ea-sub">Instant search &amp; filter, inspect custom answers, and export participant CSV.</p>
         </div>
-        <a
-          href={eventsApiUrl(
-            `/api/v1/staff/registrations/export${typeFilter !== 'all' ? `?participant_type=${typeFilter}` : ''}`,
-          )}
-          className="vc-ea-btn vc-ea-btn-sm"
-        >
-          <IconDownload size={13} /> Export CSV
-        </a>
+        <div className="vc-ea-row">
+          <button
+            type="button"
+            className="vc-ea-btn vc-ea-btn-sm"
+            disabled={refreshing}
+            onClick={() => void loadRows(true)}
+          >
+            <IconRefresh size={13} /> {refreshing ? 'Refreshing...' : 'Refresh'}
+          </button>
+          <a
+            href={eventsApiUrl(`/api/v1/staff/registrations/export${exportQs ? `?${exportQs}` : ''}`)}
+            className="vc-ea-btn vc-ea-btn-sm"
+          >
+            <IconDownload size={13} /> Export CSV
+          </a>
+        </div>
       </div>
 
       <div className="vc-ea-card">
@@ -79,19 +114,13 @@ export default function EventsRegistrationsPage() {
             style={{ maxWidth: 280 }}
             placeholder="Search name, email, scholar no, or code..."
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              loadRows(e.target.value, statusFilter, typeFilter)
-            }}
+            onChange={(e) => setSearch(e.target.value)}
           />
           <select
             className="vc-ea-select"
             style={{ maxWidth: 190 }}
             value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value)
-              loadRows(search, e.target.value, typeFilter)
-            }}
+            onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="all">All Statuses</option>
             <option value="under_review">Under Review</option>
@@ -103,21 +132,31 @@ export default function EventsRegistrationsPage() {
             className="vc-ea-select"
             style={{ maxWidth: 180 }}
             value={typeFilter}
-            onChange={(e) => {
-              setTypeFilter(e.target.value)
-              loadRows(search, statusFilter, e.target.value)
-            }}
+            onChange={(e) => setTypeFilter(e.target.value)}
           >
             <option value="all">All Students</option>
             <option value="manit">MANIT (Free)</option>
             <option value="outside">Outside College</option>
           </select>
+          {isFiltered && (
+            <button
+              type="button"
+              className="vc-ea-btn vc-ea-btn-sm"
+              onClick={() => {
+                setSearch('')
+                setStatusFilter('all')
+                setTypeFilter('all')
+              }}
+            >
+              Clear
+            </button>
+          )}
         </div>
 
         {fetching ? (
-          <div className="vc-ea-muted">Loading registrations...</div>
+          <div className="vc-ea-loading-row"><span className="vc-ea-spin" /> Loading registrations...</div>
         ) : rows.length === 0 ? (
-          <div className="vc-ea-empty">No registrations found.</div>
+          <div className="vc-ea-empty">{isFiltered ? 'No registrations match the selected filters.' : 'No registrations found.'}</div>
         ) : (
           <div className="vc-ea-table-wrap">
             <table>
@@ -168,7 +207,7 @@ export default function EventsRegistrationsPage() {
             </>
           }
         >
-          <div style={{ display: 'grid', gap: 6, fontSize: '0.84rem' }}>
+          <div style={{ display: 'grid', gap: 6, fontSize: 'var(--fs-body)' }}>
             <div><strong>Name:</strong> {selected.full_name}</div>
             <div><strong>Email:</strong> {selected.email}</div>
             <div><strong>Phone:</strong> {selected.phone || '—'}</div>

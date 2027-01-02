@@ -32,8 +32,9 @@ class Settings(BaseSettings):
     mail_provider: str = "auto"
     resend_api_key: str = ""
     resend_api_url: str = "https://api.resend.com/emails"
-    mail_from: str = "Vision CSE Events <onboarding@resend.dev>"
-    mail_reply_to: str = ""
+    mail_from: str = "Vision CSE Events <event@visioncse.in>"
+    mail_noreply_from: str = "Vision CSE <noreply@visioncse.in>"
+    mail_reply_to: str = "event@visioncse.in"
     # Testing helper for Resend's onboarding@resend.dev sandbox sender:
     # When set, ALL outbound emails are delivered to this single verified email
     # with [TEST -> original@email] in the subject. Leave EMPTY in production!

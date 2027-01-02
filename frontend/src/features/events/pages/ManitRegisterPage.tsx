@@ -1,10 +1,12 @@
+
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import PcbBackground from '../../home/components/PcbBackground'
 import SiteHeader from '../../home/components/SiteHeader'
 import '../../home/styles/home.css'
 import '../styles/manitRegister.css'
-import { eventsApiUrl, eventsRequest } from '../lib/eventsApi'
+import { eventsApiUrl, eventsRequest, eventsUploadForm } from '../lib/eventsApi'
+import { isDuplicateBuiltInField } from '../lib/customFields'
 import type {
   EventRecord,
   ManitRegisterResponse,
@@ -46,10 +48,18 @@ export default function ManitRegisterPage() {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
 
-  // Registration form fields (MANIT is always individual; team is outside-only)
+  // Registration form fields (MANIT is always individual; no team, no coupon)
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [customAnswers, setCustomAnswers] = useState<Record<string, string | boolean>>({})
+  const [verifiedPricing, setVerifiedPricing] = useState<{
+    isPaid: boolean
+    feeInr: number
+    upiId: string
+    qrUrl: string | null
+  }>({ isPaid: false, feeInr: 0, upiId: '', qrUrl: null })
+  const [screenshotFile, setScreenshotFile] = useState<File | null>(null)
+  const [copiedUpi, setCopiedUpi] = useState(false)
 
   const [receipt, setReceipt] = useState<ManitRegisterResponse | null>(null)
   const [copiedCode, setCopiedCode] = useState(false)
@@ -113,6 +123,12 @@ export default function ManitRegisterPage() {
         setVerifiedEmail(res.email)
         setVerifiedScholar(res.scholar_number)
         setScholarInput(res.scholar_number)
+        setVerifiedPricing({
+          isPaid: Boolean(res.manit_is_paid && (res.manit_fee_inr ?? 0) > 0),
+          feeInr: Number(res.manit_fee_inr ?? 0),
+          upiId: res.manit_upi_id ?? '',
+          qrUrl: res.manit_upi_qr_url ?? null,
+        })
         setInfo(res.message)
         setStep('form')
       } catch (err) {
@@ -148,7 +164,12 @@ export default function ManitRegisterPage() {
   const normalizedScholar = extractScholarInput(scholarInput)
   const previewEmail = normalizedScholar ? `${normalizedScholar}@${MANIT_DOMAIN}` : ''
   const isClosed =
-    !event || !event.registrations_enabled || event.is_archived || event.status === 'closed'
+    !event ||
+    !event.registrations_enabled ||
+    event.is_archived ||
+    event.is_completed === true ||
+    event.is_reg_open === false ||
+    event.status === 'closed'
   const manitFreeDisabled = Boolean(event && !event.free_for_manit)
 
   const handleRequestVerification = async (e?: FormEvent) => {
@@ -215,6 +236,12 @@ export default function ManitRegisterPage() {
       setVerificationToken(res.verification_token)
       setVerifiedEmail(res.email)
       setVerifiedScholar(res.scholar_number)
+      setVerifiedPricing({
+        isPaid: Boolean(res.manit_is_paid && (res.manit_fee_inr ?? 0) > 0),
+        feeInr: Number(res.manit_fee_inr ?? 0),
+        upiId: res.manit_upi_id ?? '',
+        qrUrl: res.manit_upi_qr_url ?? null,
+      })
       setInfo(res.message)
       setStep('form')
     } catch (err) {
@@ -232,20 +259,39 @@ export default function ManitRegisterPage() {
 
     setBusy(true)
     try {
-      const res = await eventsRequest<ManitRegisterResponse>(
-        `/api/v1/public/events/${encodeURIComponent(event.id)}/manit/register`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            verification_token: verificationToken,
-            full_name: fullName.trim(),
-            phone: phone.trim(),
-            team_name: '',
-            team_members: [],
-            custom_answers: customAnswers,
-          }),
-        },
-      )
+      let res: ManitRegisterResponse
+      if (verifiedPricing.isPaid && verifiedPricing.feeInr > 0) {
+        if (!screenshotFile) {
+          setError('Please upload your payment screenshot to submit your registration.')
+          setBusy(false)
+          return
+        }
+        const form = new FormData()
+        form.append('verification_token', verificationToken)
+        form.append('full_name', fullName.trim())
+        form.append('phone', phone.trim())
+        form.append('custom_answers_json', JSON.stringify(customAnswers))
+        form.append('screenshot', screenshotFile)
+        res = await eventsUploadForm<ManitRegisterResponse>(
+          `/api/v1/public/events/${encodeURIComponent(event.id)}/manit/register-paid`,
+          form,
+        )
+      } else {
+        res = await eventsRequest<ManitRegisterResponse>(
+          `/api/v1/public/events/${encodeURIComponent(event.id)}/manit/register`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              verification_token: verificationToken,
+              full_name: fullName.trim(),
+              phone: phone.trim(),
+              team_name: '',
+              team_members: [],
+              custom_answers: customAnswers,
+            }),
+          },
+        )
+      }
       setReceipt(res)
       setStep('done')
     } catch (err) {
@@ -265,8 +311,6 @@ export default function ManitRegisterPage() {
       // ignore clipboard errors
     }
   }
-
-  const stepIndex = step === 'email' ? 0 : step === 'otp' ? 1 : 2
 
   return (
     <div className="vc-site vc-reg-shell">
@@ -353,9 +397,9 @@ export default function ManitRegisterPage() {
 
             {manitFreeDisabled ? (
               <div className="vc-card vc-manit-card">
-                <h2>MANIT Waiver Not Enabled</h2>
+                <h2>MANIT Portal Unavailable</h2>
                 <div className="vc-admin-alert is-info">
-                  Free MANIT student registration is not enabled for this event. Please register
+                  MANIT student registration is not enabled for this event. Please register
                   through the standard events portal.
                 </div>
                 <div>
@@ -366,8 +410,9 @@ export default function ManitRegisterPage() {
               </div>
             ) : isClosed ? (
               <div className="vc-card vc-manit-card">
-                <h2>Registrations Closed</h2>
+                <h2>{event?.is_completed ? 'Event Completed' : event?.reg_status_message ? 'Registrations Not Open' : 'Registrations Closed'}</h2>
                 <div className="vc-admin-alert is-error">
+                  {event?.reg_status_message || 'Registrations are currently closed for this event.'}
                   Registrations are currently closed for {event.title}.
                 </div>
                 <div>
@@ -378,23 +423,19 @@ export default function ManitRegisterPage() {
               </div>
             ) : (
               <>
-                {step !== 'done' && (
+                {step === 'form' && (
                   <div className="vc-manit-steps" aria-label="Registration steps">
-                    <div className={`vc-manit-step ${stepIndex === 0 ? 'is-active' : 'is-done'}`}>
+                    <div className="vc-manit-step is-done">
                       <small>STEP 01</small>
                       <strong>Student Email</strong>
                     </div>
-                    <div
-                      className={`vc-manit-step ${
-                        stepIndex === 1 ? 'is-active' : stepIndex > 1 ? 'is-done' : ''
-                      }`}
-                    >
+                    <div className="vc-manit-step is-done">
                       <small>STEP 02</small>
                       <strong>OTP / Email Link</strong>
                     </div>
-                    <div className={`vc-manit-step ${stepIndex === 2 ? 'is-active' : ''}`}>
+                    <div className="vc-manit-step is-active">
                       <small>STEP 03</small>
-                      <strong>Free Seat (₹0)</strong>
+                      <strong>{verifiedPricing.isPaid ? `Payment (₹${verifiedPricing.feeInr})` : 'Free Seat (₹0)'}</strong>
                     </div>
                   </div>
                 )}
@@ -423,10 +464,9 @@ export default function ManitRegisterPage() {
                       <div>
                         <h2>Verify Your MANIT Student ID</h2>
                         <p className="vc-manit-hint" style={{ marginTop: 6 }}>
-                          MANIT Bhopal students register for <strong>₹0</strong> (no payment
-                          screenshot needed). Enter your scholar number to receive a{' '}
-                          <strong>6-digit OTP</strong> and a <strong>direct verification link</strong>{' '}
-                          on your official <code>@{MANIT_DOMAIN}</code> email.
+                          Enter your scholar number to receive a <strong>6-digit OTP</strong> and a{' '}
+                          <strong>direct verification link</strong> on your official{' '}
+                          <code>@{MANIT_DOMAIN}</code> email to continue your registration.
                         </p>
                       </div>
 
@@ -526,10 +566,12 @@ export default function ManitRegisterPage() {
                         <span>
                           <strong>✓ VERIFIED:</strong> {verifiedEmail} · Scholar number: {verifiedScholar}
                         </span>
-                        <strong>FEE: ₹0 (FREE)</strong>
+                        <strong>
+                          {verifiedPricing.isPaid ? `FEE: ₹${verifiedPricing.feeInr} (INDIVIDUAL)` : 'FEE: ₹0 (FREE)'}
+                        </strong>
                       </div>
 
-                      <h2>Complete Your Free Registration</h2>
+                      <h2>{verifiedPricing.isPaid ? 'Complete Your Registration & Payment' : 'Complete Your Free Registration'}</h2>
 
                       <div className="vc-form-row-2">
                         <div className="vc-field">
@@ -552,80 +594,140 @@ export default function ManitRegisterPage() {
                         </div>
                       </div>
 
-                      {event.custom_fields.filter((cf) => !cf.audience || cf.audience === 'all' || cf.audience === 'manit').map((cf) => (
-                        <div className="vc-field" key={cf.key}>
-                          <label htmlFor={`vc-m-cf-${cf.key}`}>
-                            {cf.label.toLowerCase()} {cf.required && <b>*</b>}
-                          </label>
-                          {cf.type === 'select' ? (
-                            <select
-                              id={`vc-m-cf-${cf.key}`}
-                              required={cf.required}
-                              value={String(customAnswers[cf.key] ?? '')}
-                              onChange={(e) =>
-                                setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
-                              }
-                            >
-                              <option value="">Select</option>
-                              {cf.options.map((opt) => (
-                                <option key={opt} value={opt}>
-                                  {opt}
-                                </option>
-                              ))}
-                            </select>
-                          ) : cf.type === 'textarea' ? (
-                            <textarea
-                              id={`vc-m-cf-${cf.key}`}
-                              required={cf.required}
-                              value={String(customAnswers[cf.key] ?? '')}
-                              onChange={(e) =>
-                                setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
-                              }
-                            />
-                          ) : cf.type === 'checkbox' ? (
-                            <label
-                              style={{
-                                display: 'flex',
-                                gap: 8,
-                                alignItems: 'center',
-                                fontSize: '0.84rem',
-                                color: 'var(--vc-text)',
-                              }}
-                            >
-                              <input
-                                type="checkbox"
-                                style={{ width: 'auto', height: 'auto' }}
+                      {event.custom_fields
+                        .filter(
+                          (cf) =>
+                            (!cf.audience ||
+                              cf.audience === 'all' ||
+                              cf.audience === 'manit') &&
+                            !isDuplicateBuiltInField(cf, { isManit: true }),
+                        )
+                        .map((cf) => (
+                          <div className="vc-field" key={cf.key}>
+                            <label htmlFor={`vc-m-cf-${cf.key}`}>
+                              {cf.label.toLowerCase()} {cf.required && <b>*</b>}
+                            </label>
+                            {cf.type === 'select' ? (
+                              <select
+                                id={`vc-m-cf-${cf.key}`}
                                 required={cf.required}
-                                checked={Boolean(customAnswers[cf.key])}
+                                value={String(customAnswers[cf.key] ?? '')}
                                 onChange={(e) =>
-                                  setCustomAnswers((prev) => ({
-                                    ...prev,
-                                    [cf.key]: e.target.checked,
-                                  }))
+                                  setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
+                                }
+                              >
+                                <option value="">Select</option>
+                                {cf.options.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : cf.type === 'textarea' ? (
+                              <textarea
+                                id={`vc-m-cf-${cf.key}`}
+                                required={cf.required}
+                                value={String(customAnswers[cf.key] ?? '')}
+                                onChange={(e) =>
+                                  setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
                                 }
                               />
-                              <span>Yes</span>
-                            </label>
-                          ) : (
-                            <input
-                              id={`vc-m-cf-${cf.key}`}
-                              type={
-                                cf.type === 'number' || cf.type === 'email' || cf.type === 'url'
-                                  ? cf.type
-                                  : 'text'
-                              }
-                              required={cf.required}
-                              value={String(customAnswers[cf.key] ?? '')}
-                              onChange={(e) =>
-                                setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
-                              }
-                            />
+                            ) : cf.type === 'checkbox' ? (
+                              <label
+                                style={{
+                                  display: 'flex',
+                                  gap: 8,
+                                  alignItems: 'center',
+                                  fontSize: 'var(--fs-body)',
+                                  color: 'var(--vc-text)',
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  style={{ width: 'auto', height: 'auto' }}
+                                  required={cf.required}
+                                  checked={Boolean(customAnswers[cf.key])}
+                                  onChange={(e) =>
+                                    setCustomAnswers((prev) => ({
+                                      ...prev,
+                                      [cf.key]: e.target.checked,
+                                    }))
+                                  }
+                                />
+                                <span>Yes</span>
+                              </label>
+                            ) : (
+                              <input
+                                id={`vc-m-cf-${cf.key}`}
+                                type={
+                                  cf.type === 'number' || cf.type === 'email' || cf.type === 'url'
+                                    ? cf.type
+                                    : 'text'
+                                }
+                                required={cf.required}
+                                value={String(customAnswers[cf.key] ?? '')}
+                                onChange={(e) =>
+                                  setCustomAnswers((prev) => ({ ...prev, [cf.key]: e.target.value }))
+                                }
+                              />
+                            )}
+                          </div>
+                        ))}
+
+                      {verifiedPricing.isPaid && (
+                        <div className="vc-receipt" style={{ display: 'grid', gap: 12 }}>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <strong>MANIT Student Fee: ₹{verifiedPricing.feeInr}</strong>
+                            <span className="vc-manit-hint">Individual only · No teams · No coupons</span>
+                          </div>
+                          {verifiedPricing.qrUrl && (
+                            <div style={{ display: 'grid', justifyItems: 'start', gap: 6 }}>
+                              <img
+                                src={eventsApiUrl(verifiedPricing.qrUrl)}
+                                alt={`UPI QR for ₹${verifiedPricing.feeInr}`}
+                                style={{ width: 220, maxWidth: '100%', borderRadius: 10, border: '1px solid var(--vc-border)', background: '#fff', padding: 6 }}
+                              />
+                            </div>
                           )}
+                          {verifiedPricing.upiId && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                              <span>UPI ID: <code>{verifiedPricing.upiId}</code></span>
+                              <button
+                                type="button"
+                                className="vc-btn vc-btn-ghost vc-btn-sm"
+                                onClick={async () => {
+                                  try {
+                                    await navigator.clipboard.writeText(verifiedPricing.upiId)
+                                    setCopiedUpi(true)
+                                    window.setTimeout(() => setCopiedUpi(false), 1800)
+                                  } catch {
+                                    // ignore clipboard errors
+                                  }
+                                }}
+                              >
+                                {copiedUpi ? 'Copied UPI ✓' : 'Copy UPI ID'}
+                              </button>
+                            </div>
+                          )}
+                          <div className="vc-field">
+                            <label htmlFor="vc-m-screenshot">
+                              payment_screenshot (PNG / JPG / WEBP) <b>*</b>
+                            </label>
+                            <input
+                              id="vc-m-screenshot"
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              required
+                              onChange={(e) => setScreenshotFile(e.target.files?.[0] ?? null)}
+                            />
+                          </div>
                         </div>
-                      ))}
+                      )}
 
                       <button type="submit" className="vc-btn vc-btn-primary" disabled={busy}>
-                        {busy ? 'Confirming Seat...' : 'Confirm FREE MANIT Seat →'}
+                        {busy
+                          ? (verifiedPricing.isPaid ? 'Submitting Payment...' : 'Confirming Seat...')
+                          : (verifiedPricing.isPaid ? `Submit Registration & Payment (₹${verifiedPricing.feeInr}) →` : 'Confirm FREE MANIT Seat →')}
                       </button>
                     </form>
                   )}
@@ -633,17 +735,23 @@ export default function ManitRegisterPage() {
                   {step === 'done' && receipt && (
                     <div style={{ display: 'grid', gap: 16 }}>
                       <div className="vc-receipt" style={{ display: 'grid', gap: 8 }}>
-                        <strong style={{ fontSize: '0.92rem' }}>
-                          ✓ MANIT FREE REGISTRATION CONFIRMED
+                        <strong style={{ fontSize: 'var(--fs-body)' }}>
+                          {receipt.status === 'confirmed'
+                            ? '✓ MANIT FREE REGISTRATION CONFIRMED'
+                            : '⏳ REGISTRATION SUBMITTED — UNDER REVIEW'}
                         </strong>
-                        <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7 }}>
-                          {`registration_id: ${receipt.registration_code}\nscholar_number:  ${receipt.scholar_number}\nverified_email:  ${receipt.email}\namount_paid:     ₹0 (MANIT Bhopal Student Waiver)\nstatus:          CONFIRMED\nqr_pass_token:   ${receipt.qr_token}`}
+                        <div style={{ whiteSpace: 'pre-line', lineHeight: 1.7, overflowX: 'auto', overflowWrap: 'anywhere' }}>
+                          {receipt.status === 'confirmed'
+                            ? `registration_id: ${receipt.registration_code}\nscholar_number:  ${receipt.scholar_number}\nverified_email:  ${receipt.email}\namount_paid:     ₹0 (MANIT Bhopal Student Waiver)\nstatus:          CONFIRMED\nqr_pass_token:   ${receipt.qr_token}`
+                            : `registration_id: ${receipt.registration_code}\nscholar_number:  ${receipt.scholar_number}\nverified_email:  ${receipt.email}\namount_paid:     ₹${receipt.final_amount_inr} (MANIT Student Fee)\nstatus:          UNDER REVIEW`}
                         </div>
                       </div>
                       <p className="vc-manit-hint">
-                        A confirmation email with your registration details and portal login has
-                        been sent to <code>{receipt.email}</code>. Please bring your MANIT student
-                        ID card at the venue check-in desk.
+                        {receipt.status === 'confirmed' ? (
+                          <>A confirmation email with your registration details and portal login has been sent to <code>{receipt.email}</code>. Please bring your MANIT student ID card at the venue check-in desk.</>
+                        ) : (
+                          <>We received your payment screenshot for <code>{receipt.registration_code}</code>. Once our team verifies your payment, we will email your login password and QR pass to <code>{receipt.email}</code>. You can track status anytime on the Status page.</>
+                        )}
                       </p>
                       <div className="vc-manit-actions">
                         <button
