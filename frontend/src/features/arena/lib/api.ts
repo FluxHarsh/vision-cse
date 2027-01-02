@@ -63,10 +63,24 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const errObj = (data?.error ?? {}) as { code?: string; message?: string; details?: unknown }
+    let message = errObj.message ?? `Request failed (${res.status})`
+    // Surface exact field-level Zod issues instead of generic "Request validation failed."
+    if (Array.isArray(errObj.details) && errObj.details.length > 0) {
+      const first = errObj.details
+        .slice(0, 3)
+        .map((issue) => {
+          const item = issue as { path?: string; message?: string }
+          if (item.path && item.message) return `${item.path}: ${item.message}`
+          return item.message ?? ''
+        })
+        .filter(Boolean)
+        .join(' · ')
+      if (first) message = `${message} (${first})`
+    }
     throw new ArenaApiError(
       res.status,
       errObj.code ?? 'HTTP_ERROR',
-      errObj.message ?? `Request failed (${res.status})`,
+      message,
       errObj.details,
     )
   }
